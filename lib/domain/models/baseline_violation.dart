@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_io/crux_io.dart' show CruxSignature;
+import 'package:lintcrux/domain/models/reworded_finding_messages.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:meta/meta.dart';
 
@@ -159,6 +160,41 @@ class BaselineViolation {
         line: line,
         message: message,
       );
+
+  /// This entry in its current words, when its [message] is an earlier
+  /// release's wording of a finding LintCrux has since reworded
+  /// ([currentFindingMessage]); otherwise this entry unchanged.
+  ///
+  /// The upgraded entry carries the fingerprint the current words have
+  /// against [projectRoot] (the root the baseline was set against), so the
+  /// finding a run reports in those words still matches it. The upgrade is
+  /// made only when the stored [fingerprint] is the one the stored fields
+  /// give against [projectRoot]; an entry that does not check out keeps its
+  /// stored fingerprint, so it can never come to match something it did not
+  /// match before.
+  BaselineViolation withCurrentWording(String projectRoot) {
+    final current = currentFindingMessage(ruleId, message);
+    if (current == null) return this;
+    final stored = BaselineFingerprint.forProject(
+      ruleId: ruleId,
+      filePath: filePath,
+      message: message,
+      projectRoot: projectRoot,
+    );
+    if (stored != fingerprint) return this;
+    return BaselineViolation(
+      fingerprint: BaselineFingerprint.forProject(
+        ruleId: ruleId,
+        filePath: filePath,
+        message: current,
+        projectRoot: projectRoot,
+      ),
+      ruleId: ruleId,
+      filePath: filePath,
+      line: line,
+      message: current,
+    );
+  }
 
   @override
   bool operator ==(Object other) {

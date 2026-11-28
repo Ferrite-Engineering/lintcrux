@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:lintcrux/domain/models/baseline_violation.dart';
+import 'package:lintcrux/domain/models/reworded_finding_messages.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:meta/meta.dart';
 
@@ -243,7 +244,40 @@ class BookmarkedViolation {
   /// bookmark's fingerprint is recomputed from its stored rule, absolute
   /// file and snippet — the snippet is the violation message the old
   /// fingerprint hashed — so the upgrade is exact.
-  BookmarkedViolation withProjectFingerprint(String projectRoot) {
+  ///
+  /// Either way, a bookmark whose snippet is an earlier release's wording of
+  /// a finding LintCrux has since reworded is then brought to the current
+  /// words and their fingerprint ([currentFindingMessage]), so it still finds
+  /// its finding. That is done only when the stored fingerprint is the one
+  /// the stored fields give against [projectRoot]; otherwise the bookmark is
+  /// left as it is.
+  BookmarkedViolation withProjectFingerprint(String projectRoot) =>
+      _withRootRelativeFingerprint(
+        projectRoot,
+      )._withCurrentWording(projectRoot);
+
+  BookmarkedViolation _withCurrentWording(String projectRoot) {
+    final current = currentFindingMessage(ruleId, snippet);
+    if (current == null) return this;
+    final stored = BaselineFingerprint.forProject(
+      ruleId: ruleId,
+      filePath: filePath,
+      message: snippet,
+      projectRoot: projectRoot,
+    );
+    if (stored != fingerprint) return this;
+    return copyWith(
+      fingerprint: BaselineFingerprint.forProject(
+        ruleId: ruleId,
+        filePath: filePath,
+        message: current,
+        projectRoot: projectRoot,
+      ),
+      snippet: current,
+    );
+  }
+
+  BookmarkedViolation _withRootRelativeFingerprint(String projectRoot) {
     if (version == currentVersion) return this;
     return BookmarkedViolation(
       id: id,

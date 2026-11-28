@@ -452,7 +452,7 @@ class CdcEngine implements LintEngine {
         'cdc/combo-in-sync',
         Severity.error,
         'Combinational logic inside the synchronizer between '
-            '${crossing.sourceClock} and ${crossing.destClock} — the two-flop '
+            '${crossing.sourceClock} and ${crossing.destClock}. The two-flop '
             'chain no longer provides the settling time it exists for.',
       ),
       // Every bit individually two-flop synchronized, which is why this one is
@@ -465,7 +465,7 @@ class CdcEngine implements LintEngine {
         'cdc/per-bit-sync-bus',
         Severity.error,
         '$subject crosses $src → $dst with a separate two-flop '
-            'synchronizer per bit. Each bit is safe; the bus is not — bits '
+            'synchronizer per bit. Each bit is safe, but the bus is not. Bits '
             'can resolve in different cycles and the receiver sees a value '
             'that never existed. Use a handshake or an async FIFO.',
       ),
@@ -478,7 +478,7 @@ class CdcEngine implements LintEngine {
         'cdc/unsync-multi-bit',
         Severity.error,
         '$subject crosses $src → $dst with no synchronizer. The '
-            'destination can latch a mix of old and new bits — a value never '
+            'destination can latch a mix of old and new bits, a value never '
             'present in the source domain.',
       ),
       _ => (

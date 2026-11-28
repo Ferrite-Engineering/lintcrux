@@ -2188,7 +2188,12 @@ convenience, the code is the contract.
       and run there → still `0 new`, exit `0`: fingerprints are
       project-relative, so a baseline set on a desktop gates a CI checkout;
     - **a version 1 baseline** (written by an earlier build) → read,
-      migrated, and it gates exactly as before.
+      migrated, and it gates exactly as before;
+    - **a baseline set by LintCrux 1.2 on a design with CDC findings**
+      (their 1.2 messages had em dashes; 2.0 reworded them) → still
+      `0 new`, exit `0`. Automated in
+      `test/services/baseline/baseline_1_2_compatibility_test.dart`
+      against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`.
 15. **Corrupt baseline.** Truncate `.lintcrux-baseline.json`. Expected:
     exit `3`, not a silent pass. A gate that cannot read its baseline
     must not wave the build through.

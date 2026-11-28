@@ -42,6 +42,12 @@ final Expando<Set<String>> _fingerprintSetCache = Expando<Set<String>>(
 ///   recomputed exactly. The next write stores v2. A build that
 ///   understands only v1 refuses a v2 file loudly rather than matching
 ///   nothing.
+///
+/// Reworded messages need no new version. An entry whose message is an
+/// earlier release's wording of a finding LintCrux has since reworded (the
+/// 1.2 CDC messages) is read in the current words, with the fingerprint
+/// those words have (`BaselineViolation.withCurrentWording`); every other
+/// entry is read as stored.
 @immutable
 class LintBaseline {
   /// Creates a [LintBaseline].
@@ -99,15 +105,20 @@ class LintBaseline {
       );
     }
     final migrate = version == _absolutePathVersion;
+    // Every entry is also brought to the current words of a reworded finding
+    // message (`withCurrentWording`), after the v1 fingerprint upgrade so
+    // that the check it makes sees a root-relative fingerprint. Without it a
+    // finding frozen by an earlier release in words that have since changed
+    // would count as new on unchanged code.
     final frozen = <BaselineViolation>[
       for (final entry in frozenRaw)
         if (entry is Map<String, dynamic>)
-          if (migrate)
-            BaselineViolation.fromJson(
-              entry,
-            ).withProjectFingerprint(projectPath)
-          else
-            BaselineViolation.fromJson(entry),
+          (migrate
+                  ? BaselineViolation.fromJson(
+                      entry,
+                    ).withProjectFingerprint(projectPath)
+                  : BaselineViolation.fromJson(entry))
+              .withCurrentWording(projectPath),
     ];
     return LintBaseline(
       baselineId: baselineId,

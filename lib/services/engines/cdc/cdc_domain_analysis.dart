@@ -640,7 +640,8 @@ class CdcDomainAnalysis {
       // One domain cannot cross itself. Reported rather than silently empty so
       // a user who expected two clocks learns their design elaborated to one.
       diagnostics.add(
-        'only ${domains.length} clock domain(s) found — no crossings possible',
+        'only ${domains.length} clock domain(s) found, so no crossings are '
+        'possible',
       );
       return CdcAnalysisResult(
         domains: domains,

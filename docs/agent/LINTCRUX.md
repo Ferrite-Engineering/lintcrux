@@ -127,7 +127,10 @@ with `suppressed: true` is waived and is not counted by severity. `raw`
 carries an engine's own facts, such as a CDC crossing's clock domains and
 registers. `signature` is the finding's identity across runs (the baseline's
 fingerprint: rule, file and message, never the line). `baseline` is `new` or
-`existing` against the project's baseline, and `null` when there is none.
+`existing` against the project's baseline, and `null` when there is none. A
+baseline set by an earlier release still matches a finding whose message has
+since been reworded; that finding's `signature` is the one its current words
+give.
 
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
 `cdc` or `constraints` rule its `description` is one sentence saying what the
