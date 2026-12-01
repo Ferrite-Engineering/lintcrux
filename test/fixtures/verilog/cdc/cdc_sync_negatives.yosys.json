@@ -1,0 +1,753 @@
+{
+ "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+ "modules": {
+  "cdc_sync_negatives": {
+   "attributes": {
+    "top": "00000000000000000000000000000001",
+    "src": "cdc_sync_negatives.sv:5.1-38.10"
+   },
+   "ports": {
+    "clk_a": {
+     "direction": "input",
+     "bits": [
+      2
+     ]
+    },
+    "clk_b": {
+     "direction": "input",
+     "bits": [
+      3
+     ]
+    },
+    "rst_b": {
+     "direction": "input",
+     "bits": [
+      4
+     ]
+    },
+    "x": {
+     "direction": "input",
+     "bits": [
+      5
+     ]
+    },
+    "d": {
+     "direction": "input",
+     "bits": [
+      6,
+      7,
+      8,
+      9
+     ]
+    },
+    "q": {
+     "direction": "output",
+     "bits": [
+      10,
+      11,
+      12,
+      13
+     ]
+    }
+   },
+   "cells": {
+    "$procdff$21": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:34.3-35.23"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       14
+      ],
+      "Q": [
+       10
+      ]
+     }
+    },
+    "$procdff$22": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:29.3-30.40"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       15
+      ],
+      "Q": [
+       11
+      ]
+     }
+    },
+    "$procdff$23": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000010"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:25.3-25.50"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       16,
+       17
+      ],
+      "Q": [
+       17,
+       18
+      ]
+     }
+    },
+    "$procdff$24": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:21.3-21.47"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       19
+      ],
+      "Q": [
+       20
+      ]
+     }
+    },
+    "$procdff$25": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:18.3-20.44"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       21
+      ],
+      "Q": [
+       22
+      ]
+     }
+    },
+    "$procdff$26": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:18.3-20.44"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       23
+      ],
+      "Q": [
+       24
+      ]
+     }
+    },
+    "$procdff$27": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "1",
+      "WIDTH": "00000000000000000000000000000100"
+     },
+     "attributes": {
+      "always_ff": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:14.3-14.37"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       2
+      ],
+      "D": [
+       6,
+       7,
+       8,
+       9
+      ],
+      "Q": [
+       25,
+       16,
+       26,
+       27
+      ]
+     }
+    },
+    "$procmux$10": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:35.9-35.13|cdc_sync_negatives.sv:35.5-35.23"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       10
+      ],
+      "B": [
+       5
+      ],
+      "S": [
+       27
+      ],
+      "Y": [
+       14
+      ]
+     }
+    },
+    "$procmux$13": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:30.9-30.13|cdc_sync_negatives.sv:30.5-30.40"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       5
+      ],
+      "B": [
+       "0"
+      ],
+      "S": [
+       26
+      ],
+      "Y": [
+       15
+      ]
+     }
+    },
+    "$procmux$16": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:19.9-19.14|cdc_sync_negatives.sv:19.5-20.44"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       22
+      ],
+      "B": [
+       "0"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       23
+      ]
+     }
+    },
+    "$procmux$19": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_sync_negatives.sv:19.9-19.14|cdc_sync_negatives.sv:19.5-20.44"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       25
+      ],
+      "B": [
+       "0"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       21
+      ]
+     }
+    },
+    "$xor$cdc_sync_negatives.sv:21$4": {
+     "hide_name": 1,
+     "type": "$xor",
+     "parameters": {
+      "A_SIGNED": "00000000000000000000000000000000",
+      "A_WIDTH": "00000000000000000000000000000001",
+      "B_SIGNED": "00000000000000000000000000000000",
+      "B_WIDTH": "00000000000000000000000000000001",
+      "Y_WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:21.39-21.46"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       22
+      ],
+      "B": [
+       5
+      ],
+      "Y": [
+       19
+      ]
+     }
+    },
+    "$xor$cdc_sync_negatives.sv:37$8": {
+     "hide_name": 1,
+     "type": "$xor",
+     "parameters": {
+      "A_SIGNED": "00000000000000000000000000000000",
+      "A_WIDTH": "00000000000000000000000000000001",
+      "B_SIGNED": "00000000000000000000000000000000",
+      "B_WIDTH": "00000000000000000000000000000001",
+      "Y_WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:37.28-37.41"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       17
+      ],
+      "B": [
+       18
+      ],
+      "Y": [
+       12
+      ]
+     }
+    },
+    "$xor$cdc_sync_negatives.sv:37$9": {
+     "hide_name": 1,
+     "type": "$xor",
+     "parameters": {
+      "A_SIGNED": "00000000000000000000000000000000",
+      "A_WIDTH": "00000000000000000000000000000001",
+      "B_SIGNED": "00000000000000000000000000000000",
+      "B_WIDTH": "00000000000000000000000000000001",
+      "Y_WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:37.15-37.26"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       24
+      ],
+      "B": [
+       20
+      ],
+      "Y": [
+       13
+      ]
+     }
+    }
+   },
+   "netnames": {
+    "$0\\a[3:0]": {
+     "hide_name": 1,
+     "bits": [
+      6,
+      7,
+      8,
+      9
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:14.3-14.37"
+     }
+    },
+    "$0\\n0a[0:0]": {
+     "hide_name": 1,
+     "bits": [
+      21
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:18.3-20.44"
+     }
+    },
+    "$0\\n0b[0:0]": {
+     "hide_name": 1,
+     "bits": [
+      23
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:18.3-20.44"
+     }
+    },
+    "$0\\n0use[0:0]": {
+     "hide_name": 1,
+     "bits": [
+      19
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:21.3-21.47"
+     }
+    },
+    "$0\\n2[0:0]": {
+     "hide_name": 1,
+     "bits": [
+      15
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:29.3-30.40"
+     }
+    },
+    "$0\\n3[0:0]": {
+     "hide_name": 1,
+     "bits": [
+      14
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:34.3-35.23"
+     }
+    },
+    "$0\\v1[1:0]": {
+     "hide_name": 1,
+     "bits": [
+      16,
+      17
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:25.3-25.50"
+     }
+    },
+    "$procmux$10_Y": {
+     "hide_name": 1,
+     "bits": [
+      14
+     ],
+     "attributes": {}
+    },
+    "$procmux$11_CMP": {
+     "hide_name": 1,
+     "bits": [
+      27
+     ],
+     "attributes": {}
+    },
+    "$procmux$13_Y": {
+     "hide_name": 1,
+     "bits": [
+      15
+     ],
+     "attributes": {}
+    },
+    "$procmux$14_CMP": {
+     "hide_name": 1,
+     "bits": [
+      26
+     ],
+     "attributes": {}
+    },
+    "$procmux$16_Y": {
+     "hide_name": 1,
+     "bits": [
+      23
+     ],
+     "attributes": {}
+    },
+    "$procmux$17_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$procmux$19_Y": {
+     "hide_name": 1,
+     "bits": [
+      21
+     ],
+     "attributes": {}
+    },
+    "$procmux$20_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$xor$cdc_sync_negatives.sv:21$4_Y": {
+     "hide_name": 1,
+     "bits": [
+      19
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:21.39-21.46"
+     }
+    },
+    "$xor$cdc_sync_negatives.sv:37$8_Y": {
+     "hide_name": 1,
+     "bits": [
+      12
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:37.28-37.41"
+     }
+    },
+    "$xor$cdc_sync_negatives.sv:37$9_Y": {
+     "hide_name": 1,
+     "bits": [
+      13
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:37.15-37.26"
+     }
+    },
+    "a": {
+     "hide_name": 0,
+     "bits": [
+      25,
+      16,
+      26,
+      27
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:13.15-13.16"
+     }
+    },
+    "clk_a": {
+     "hide_name": 0,
+     "bits": [
+      2
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:6.24-6.29"
+     }
+    },
+    "clk_b": {
+     "hide_name": 0,
+     "bits": [
+      3
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:7.24-7.29"
+     }
+    },
+    "d": {
+     "hide_name": 0,
+     "bits": [
+      6,
+      7,
+      8,
+      9
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:10.24-10.25"
+     }
+    },
+    "n0a": {
+     "hide_name": 0,
+     "bits": [
+      22
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:17.9-17.12"
+     }
+    },
+    "n0b": {
+     "hide_name": 0,
+     "bits": [
+      24
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:17.14-17.17"
+     }
+    },
+    "n0use": {
+     "hide_name": 0,
+     "bits": [
+      20
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:17.19-17.24"
+     }
+    },
+    "n2": {
+     "hide_name": 0,
+     "bits": [
+      11
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:28.9-28.11"
+     }
+    },
+    "n3": {
+     "hide_name": 0,
+     "bits": [
+      10
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:33.9-33.11"
+     }
+    },
+    "q": {
+     "hide_name": 0,
+     "bits": [
+      10,
+      11,
+      12,
+      13
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:11.24-11.25"
+     }
+    },
+    "rst_b": {
+     "hide_name": 0,
+     "bits": [
+      4
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:8.24-8.29"
+     }
+    },
+    "v1": {
+     "hide_name": 0,
+     "bits": [
+      17,
+      18
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:24.15-24.17"
+     }
+    },
+    "x": {
+     "hide_name": 0,
+     "bits": [
+      5
+     ],
+     "attributes": {
+      "src": "cdc_sync_negatives.sv:9.24-9.25"
+     }
+    }
+   }
+  }
+ }
+}
