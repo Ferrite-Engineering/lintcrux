@@ -32,11 +32,12 @@ the same inputs:
 lintcrux_pro mcp --root <project directory> [--license-file <path>]
 ```
 
-Under a Pro licence its `lint` applies the project's managed waivers and the
-Pro CDC analysis (clock-tree tracing and `cdc.yaml`), and its `waivers` lists
-the managed waivers too. It reads the licence again on every call: the
+Under a Pro license its `lint` applies the project's managed waivers and the
+Pro CDC analysis (clock-tree tracing, and the `cdc.yaml` beside the first
+Verilog or SystemVerilog source), and its `waivers` lists
+the managed waivers too. It reads the license again on every call: the
 `--license-file` given, then the `LINTCRUX_LICENSE_FILE` variable, then the
-organisation's policy file. Below Pro it answers the free part and says what
+organization's policy file. Below Pro it answers the free part and says what
 it left out (see the warnings below).
 
 Each tool is also a command, with the same inputs as flags and the same output
@@ -69,7 +70,7 @@ agent read the same document.
 |---|---|---|
 | `lint` | Every engine's run, the counts by severity, and the findings: rule, severity, message, `file:line`, whether a waiver suppressed it, its baseline state | `limit`: default 100, at most 1000; `offset` for the next page |
 | `rule` | A rule's default severity and the engine's help link, by the `engineId/ruleId` a finding gives | |
-| `waivers` | The waivers in force: inline `lint_off` pragmas, the Verilator configuration files' `lint_off` lines, the baseline's frozen findings, and, from LintCrux Pro under a Pro licence, the project's managed waivers with their reason, author and expiry | |
+| `waivers` | The waivers in force: inline `lint_off` pragmas, the Verilator configuration files' `lint_off` lines, the baseline's frozen findings, and, from LintCrux Pro under a Pro license, the project's managed waivers with their reason, author and expiry | |
 
 `lint` takes a `.lintcrux` `project`, or `files` (Verilog, SystemVerilog or
 VHDL sources) with an optional `top`. `engines` runs only the engines named;
@@ -99,11 +100,11 @@ exactly when there is no answer.
 | Outcome | Exit code (`lint`) | Exit code (`rule`, `waivers`) | Means |
 |---|---|---|---|
 | `completed` | 0 | 0 | The engines ran and no gate fired |
-| `failed_gate` | 1, 2 or 4 | | A gate fired: `--exit-code`, `new_only` (`--fail-on-new-violations`), or the organisation's threshold |
+| `failed_gate` | 1, 2 or 4 | | A gate fired: `--exit-code`, `new_only` (`--fail-on-new-violations`), or the organization's threshold |
 | `usage_error` | 64 | 64 | A bad input or a path outside the root; nothing ran |
 | `input_error` | 3, or 65 for an import | 65 | A project that cannot be read, or a source it lists is missing |
-| `engine_error` | 3 | | An engine failed, timed out, was missing, or could not analyse the design |
-| `licence_error` | 64 | 64 | LintCrux Pro only: the licence file it was told to read cannot be read (`licence.unreadable`); nothing ran |
+| `engine_error` | 3 | | An engine failed, timed out, was missing, or could not analyze the design |
+| `licence_error` | 64 | 64 | LintCrux Pro only: the license file it was told to read cannot be read (`licence.unreadable`); nothing ran |
 
 **An `engine_error` is never a clean result.** Its body still lists the
 findings the other engines returned, and `engine_runs` says which engine did
@@ -115,7 +116,12 @@ the design is lint clean.
 the analysis needs LintCrux Pro and was left out of this answer, for example a
 project's managed waivers or the Pro CDC analysis; the rest of the answer
 stands. From LintCrux Pro, `licence.source` notes beside it say why the
-licence found did not admit it (expired, another product's, no licence). A
+license found did not admit it (expired, another product's, no license). A
+`waivers.unreadable` warning in a `lint` answer from LintCrux Pro means the
+project's managed waiver file could not be read, so none of its waivers was
+applied and the findings they cover are counted; a `waivers.outside_root`
+warning names a managed waiver whose file is outside the project root, which
+applies only where that file sits at that path. A
 `rule.not_catalogued` warning means the rule is not in LintCrux's rule
 database, so its help link has not been checked.
 

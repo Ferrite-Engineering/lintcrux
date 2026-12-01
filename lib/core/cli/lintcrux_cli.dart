@@ -755,7 +755,7 @@ class LintcruxCli {
         'license-file',
         valueHelp: 'path',
         help:
-            'A licence file for the tools that need one. The three tools of '
+            'A license file for the tools that need one. The three tools of '
             'this binary are free and read none.',
       )
       ..addFlag('help', abbr: 'h', negatable: false, help: 'This text.');

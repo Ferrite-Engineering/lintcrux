@@ -127,6 +127,32 @@ void main() {
       expect(d.severity, McpSeverity.warning);
       expect(d.message, contains('cdc.yaml'));
     });
+
+    test('a cdc.yaml the Pro analysis would not read is not withheld', () {
+      // In the root only, with the sources in rtl/: Pro reads the one beside
+      // the first Verilog or SystemVerilog source, so this one is ignored.
+      File(p.join(tmp.path, 'cdc.yaml')).writeAsStringSync('clocks: []\n');
+      expect(openCoreWithheld(project(), cdcRan: true), isEmpty);
+
+      // Beside a VHDL first source: CDC never receives it, so the file Pro
+      // reads is the one beside the first Verilog source after it.
+      File(p.join(tmp.path, 'vhdl', 'cdc.yaml'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('clocks: []\n');
+      final mixed = LintProject(
+        name: 'x',
+        rootPath: tmp.path,
+        sourceFiles: <String>[
+          p.join(tmp.path, 'vhdl', 'top.vhd'),
+          p.join(tmp.path, 'rtl', 'a.sv'),
+        ],
+      );
+      expect(openCoreWithheld(mixed, cdcRan: true), isEmpty);
+      File(p.join(tmp.path, 'rtl', 'cdc.yaml'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('clocks: []\n');
+      expect(openCoreWithheld(mixed, cdcRan: true), hasLength(1));
+    });
   });
 
   group('parseVltLintOff', () {

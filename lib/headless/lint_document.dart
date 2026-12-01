@@ -25,6 +25,7 @@ import 'package:lintcrux/domain/models/engine_run_outcome.dart';
 import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_constraints_location.dart';
 import 'package:lintcrux/services/export/violation_exporters.dart';
 import 'package:lintcrux/services/headless/headless_run_result.dart';
 import 'package:lintcrux/services/sarif/sarif_writer.dart' show SarifWriter;
@@ -121,7 +122,7 @@ LintClassification classifyLintRun(HeadlessRunResult result) {
         McpDiagnostic.error(
           'gate.threshold',
           '$reportable ${_findings(reportable)} remain, over the '
-              "organisation's ciGateThreshold.",
+              "organization's ciGateThreshold.",
         ),
       ]);
     default:
@@ -345,7 +346,8 @@ McpDesignFingerprint? lintSourcesFingerprint(LintProject project) {
 
 /// The parts of a lint answer the open-core binary leaves out, each a
 /// `licence.withheld` warning: the project's managed waivers, and, when the
-/// CDC engine ran beside a `cdc.yaml`, the Pro CDC analysis. This binary
+/// CDC engine ran and the `cdc.yaml` the Pro analysis reads exists
+/// ([cdcConstraintsPathForProject]), the Pro CDC analysis. This binary
 /// holds no Pro code and reads no licence, so the fix names LintCrux Pro.
 List<McpDiagnostic> openCoreWithheld(
   LintProject project, {
@@ -358,16 +360,16 @@ List<McpDiagnostic> openCoreWithheld(
       d.code,
       d.message,
       fix:
-          'LintCrux Pro does this under a Pro licence; this open-core '
-          'command line reads no licence.',
+          'LintCrux Pro does this under a Pro license; this open-core '
+          'command line reads no license.',
     );
   }
 
   final managed = File(p.join(project.rootPath, kManagedWaiverFileName));
-  final cdcYaml = <String>{
-    p.join(project.rootPath, 'cdc.yaml'),
-    for (final f in project.sourceFiles) p.join(p.dirname(f), 'cdc.yaml'),
-  }.any((path) => File(path).existsSync());
+  // The file the Pro CDC analysis would read, by the rule it reads it by:
+  // a `cdc.yaml` anywhere else is not one Pro would apply.
+  final constraints = cdcConstraintsPathForProject(project);
+  final cdcYaml = constraints != null && File(constraints).existsSync();
   return <McpDiagnostic>[
     if (managed.existsSync())
       withheld(

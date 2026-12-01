@@ -101,7 +101,7 @@
       "severity": "warning",
       "code": "licence.withheld",
       "message": "Applying the project's managed waivers (.lintcrux-waivers.json) needs a Pro licence and was left out of this answer; the rest of the answer stands.",
-      "fix": "LintCrux Pro does this under a Pro licence; this open-core command line reads no licence.",
+      "fix": "LintCrux Pro does this under a Pro license; this open-core command line reads no license.",
       "location": null
     }
   ]
