@@ -25,7 +25,6 @@ import 'dart:io';
 
 import 'package:crux_mcp/crux_mcp.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
-import 'package:lintcrux/headless/lint_document.dart';
 import 'package:lintcrux/services/headless/cli_baseline_reader.dart';
 import 'package:lintcrux/services/headless/headless_input_resolver.dart';
 import 'package:lintcrux/services/waivers/pragma_waiver_reader.dart';
@@ -40,8 +39,10 @@ const String kVerilatorWaiverFilesOption = 'waiverFiles';
 
 /// The document `lintcrux waivers <projectPath> --json` writes.
 ///
-/// [extra] are warnings the caller adds; the open-core binary passes the
-/// managed-waiver withholding from [openCoreManagedWaiversWithheld].
+/// [extra] are warnings the caller adds; the open-core binary passes its
+/// `withheld` parts with no CDC run (`openCoreWithheld(project, cdcRan:
+/// false)`), which name the managed waivers when the project has a
+/// `.lintcrux-waivers.json`.
 Future<McpDocument> waiversDocument({
   required McpProgram program,
   required String projectPath,
@@ -232,8 +233,3 @@ VltLintOff? parseVltLintOff(String line) {
   final rule = _ruleArg.firstMatch(code)?.group(1) ?? '*';
   return VltLintOff('verilator/$rule', code);
 }
-
-/// The open-core binary's word on managed waivers: a `licence.withheld`
-/// warning when the project has a `.lintcrux-waivers.json`.
-List<McpDiagnostic> openCoreManagedWaiversWithheld(LintProject project) =>
-    openCoreWithheld(project, cdcRan: false);
