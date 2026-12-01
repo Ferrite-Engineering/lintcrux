@@ -258,15 +258,39 @@ void main() {
 
   group('TabDiagnosticsDrawer.open', () {
     late Directory tempDir;
+    // The workspace document's own directory, apart from the project's: its
+    // autosave writes `workspace.json.*.tmp` on the real clock, after the
+    // fake-clock test body has finished, and one landing in the project
+    // directory while tearDown walked it failed the delete with "Directory
+    // not empty".
+    late Directory workspaceDir;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('lintcrux_tdd_test_');
+      workspaceDir = await Directory.systemTemp.createTemp(
+        'lintcrux_tdd_workspace_',
+      );
     });
 
-    tearDown(() async {
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
+    /// Deletes [dir], retrying once after a short real delay: a save that
+    /// started as the tree unmounted can still be writing. A second failure
+    /// is reported.
+    Future<void> deleteAfterLastSave(Directory dir) async {
+      for (var attempt = 0; ; attempt++) {
+        if (!dir.existsSync()) return;
+        try {
+          await dir.delete(recursive: true);
+          return;
+        } on FileSystemException {
+          if (attempt > 0) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
       }
+    }
+
+    tearDown(() async {
+      await deleteAfterLastSave(workspaceDir);
+      await deleteAfterLastSave(tempDir);
     });
 
     testWidgets(
@@ -295,7 +319,7 @@ void main() {
             workspaceServiceProvider.overrideWithValue(
               WorkspaceService(
                 codec: const LintcruxWorkspaceCodec(),
-                directoryFactory: () async => tempDir,
+                directoryFactory: () async => workspaceDir,
               ),
             ),
             engineRegistryProvider.overrideWithValue(
@@ -419,6 +443,11 @@ void main() {
         }
         expect(find.byType(TabDiagnosticsDrawer), findsNothing);
         expect(tester.takeException(), isNull);
+
+        // Unmount here rather than after tearDown, so the workspace
+        // notifier's last save (disposing it queues one) starts before the
+        // directories are deleted.
+        await tester.pumpWidget(const SizedBox());
       },
     );
   });
