@@ -8,6 +8,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -227,6 +228,25 @@ void main() {
       expect(out.join('\n'), contains('lintcrux mcp [--root <dir>]'));
       expect(LintcruxCli.isHelpOrVersion(<String>['mcp', '--help']), isTrue);
       expect(LintcruxCli.isHelpOrVersion(<String>['mcp']), isFalse);
+    });
+
+    test('a broken input ends the session with a failure', () async {
+      // crux_mcp's serve completes with the input's error once the requests
+      // already read are answered; the command says so and exits 3, never 0.
+      final err = <String>[];
+      final out = StreamController<List<int>>();
+      final drained = out.stream.drain<void>();
+      final code = await cli.run(
+        <String>['mcp', '--root', root],
+        stdoutSink: (_) {},
+        stderrSink: err.add,
+        input: Stream<List<int>>.error(const FileSystemException('read')),
+        output: out.sink,
+      );
+      await out.close();
+      await drained;
+      expect(code, 3);
+      expect(err.join('\n'), contains('lintcrux mcp: the input failed'));
     });
   });
 

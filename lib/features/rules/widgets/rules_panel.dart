@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_theme/crux_theme.dart' show cruxTechnicalValueTextStyle;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -302,9 +303,7 @@ class _RuleRow extends ConsumerWidget {
       focusNode: focusNode,
       title: Text(
         rule.id,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
+        style: cruxTechnicalValueTextStyle(context),
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: rule.tags.isEmpty

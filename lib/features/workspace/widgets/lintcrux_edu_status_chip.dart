@@ -8,7 +8,7 @@ import 'package:crux_status_bar/crux_status_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:lintcrux/core/license/lintcrux_edu_notice_strings.dart';
 import 'package:lintcrux/core/license/lintcrux_license_badge_strings.dart';
-import 'package:lintcrux/features/settings/screens/settings_screen.dart';
+import 'package:lintcrux/features/settings/open_license_settings.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 
 /// The status bar's statement that this copy runs on an educational licence:
@@ -35,12 +35,7 @@ class LintcruxEduStatusChip extends StatelessWidget {
       strings: LintCruxEduNoticeStrings(l10n),
       badgeStrings: LintCruxLicenseBadgeStrings(l10n),
       textStyle: CruxStatusBar.resolveTextStyle(context),
-      onTap: () => unawaited(
-        SettingsScreen.openAdaptive(
-          context,
-          initialCategoryId: kCruxLicenseCategoryId,
-        ),
-      ),
+      onTap: () => unawaited(openLicenseSettings(context)),
     );
   }
 }

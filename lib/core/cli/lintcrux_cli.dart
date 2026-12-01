@@ -792,7 +792,14 @@ class LintcruxCli {
     }
     // A signal reaps the engines a call started, as it does for a run.
     return await signalGuard.run(stderrSink: stderrSink, () async {
-      await server.serve(input ?? stdin, output ?? stdout);
+      try {
+        await server.serve(input ?? stdin, output ?? stdout);
+      } on Object catch (e) {
+        // A broken stdin ends the session after the requests already read
+        // were answered; say so and fail, never exit as if the client hung up.
+        stderrSink('lintcrux mcp: the input failed: $e');
+        return CliExitCode.runFailed;
+      }
       return CliExitCode.clean;
     });
   }

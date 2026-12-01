@@ -49,10 +49,11 @@ void main() {
     final overrides = _read(
       'lib/features/remote/providers/lintcrux_cxp_overrides.dart',
     );
+    // crux_cxp_ui's desktop hand-off is over crux_window_chrome's
+    // windowForegroundHandoff; its own tests hold that half.
     for (final needle in const <String>[
       'cruxCxpForegroundHandoffProvider.overrideWith(',
-      'windowForegroundHandoff.yieldForegroundTo(',
-      'windowForegroundHandoff.takeForeground(',
+      'cruxCxpDesktopForegroundHandoff()',
     ]) {
       expect(overrides, contains(needle), reason: needle);
     }

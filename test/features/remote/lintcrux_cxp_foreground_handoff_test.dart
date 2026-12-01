@@ -1,12 +1,16 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_cxp/crux_cxp.dart' show PeerIdentity;
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
+import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/features/remote/providers/lintcrux_cxp_overrides.dart';
+
+import '../../support/telemetry_test_store.dart';
 
 /// Records what the CXP runtime asked the platform for.
 class _RecordingHandoff implements WindowForegroundHandoff {
@@ -84,4 +88,65 @@ void main() {
     },
     variant: TargetPlatformVariant.mobile(),
   );
+
+  group('the root scope records the outbound cross-probe event', () {
+    const peer = PeerIdentity(
+      peerId: 'wavecrux-100-1',
+      productName: 'wavecrux',
+      productVersion: '2.0.0',
+    );
+
+    ({List<TelemetryEvent> events, void Function(CrossProbeSendRecord) send})
+    observe() {
+      final telemetry = RecordingTelemetryService();
+      final container = ProviderContainer(
+        overrides: [
+          ...lintcruxCxpOverrides(
+            launchSettings: const CruxCxpSettings(enabled: false, port: 0),
+          ),
+          telemetryServiceProvider.overrideWithValue(telemetry),
+        ],
+      );
+      addTearDown(container.dispose);
+      final observer = container.read(crossProbeSendObserverProvider);
+      expect(observer, isNotNull, reason: 'bootstrap() must wire the observer');
+      return (events: telemetry.events, send: observer!);
+    }
+
+    CrossProbeSendRecord sent(CrossProbeOutcomeKind kind) => (
+      peer: peer,
+      element: null,
+      outcome: CrossProbeOutcome(kind, target: 'WaveCrux'),
+    );
+
+    test('a landed send is one honored funnel step', () {
+      final o = observe();
+      o.send(sent(CrossProbeOutcomeKind.sent));
+      expect(o.events, hasLength(1));
+      expect(o.events.single.name, 'cxp.crossprobe');
+      expect(o.events.single.properties, <String, Object?>{
+        'direction': 'outbound',
+        'honored': true,
+      });
+    });
+
+    test('a refused send is a step the peer did not honor', () {
+      final o = observe();
+      o.send(sent(CrossProbeOutcomeKind.refused));
+      expect(o.events.single.properties['honored'], isFalse);
+    });
+
+    test('a send that never left records nothing', () {
+      final o = observe();
+      for (final kind in <CrossProbeOutcomeKind>[
+        CrossProbeOutcomeKind.denied,
+        CrossProbeOutcomeKind.nothingSelected,
+        CrossProbeOutcomeKind.serverOff,
+        CrossProbeOutcomeKind.noPeers,
+      ]) {
+        o.send(sent(kind));
+      }
+      expect(o.events, isEmpty);
+    });
+  });
 }

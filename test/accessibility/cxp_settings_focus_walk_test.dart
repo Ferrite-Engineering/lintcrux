@@ -18,8 +18,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lintcrux/features/remote/providers/lintcrux_cxp_overrides.dart'
-    show kLintcruxForegroundHandoff;
 import 'package:lintcrux/features/settings/widgets/settings_remote_control_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/remote/cxp/lintcrux_cxp_binding.dart';
@@ -54,7 +52,7 @@ void main() {
               problem: null,
             )),
             cruxCxpForegroundHandoffProvider.overrideWithValue(
-              kLintcruxForegroundHandoff,
+              kCruxCxpWindowForegroundHandoff,
             ),
           ],
           child: MaterialApp(

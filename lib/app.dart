@@ -74,6 +74,7 @@ import 'package:lintcrux/features/remote/providers/cross_probe_selection.dart';
 import 'package:lintcrux/features/remote/providers/lintcrux_cxp_overrides.dart';
 import 'package:lintcrux/features/run/providers/lint_run_notifier.dart';
 import 'package:lintcrux/features/search/widgets/search_dialog.dart';
+import 'package:lintcrux/features/settings/open_license_settings.dart';
 import 'package:lintcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:lintcrux/features/settings/screens/settings_screen.dart';
 import 'package:lintcrux/features/telemetry/lintcrux_telemetry_overrides.dart';
@@ -299,8 +300,13 @@ Future<bool> bootstrap({
   // and Tab as printable keys; this turns them back into the control keys.
   installLinuxKeyEventRepair();
   // file_picker's Linux dialogs need a desktop session's DBus portal, which a
-  // remotely displayed host often lacks; the runner draws them with GTK.
-  useGtkFileDialogsOnLinux();
+  // remotely displayed host often lacks; the runner draws them with GTK. On
+  // Windows every open, folder and save dialog is owned by the app's window,
+  // so it can never open behind it.
+  useCruxFileDialogs();
+  // JetBrains Mono's OFL on the license page: the font every technical value
+  // is set in ships inside the app.
+  cruxRegisterBundledFontLicenses();
 
   // `--reset-telemetry-consent` puts this installation back to "never
   // answered", so the one-time disclosure mounts again this launch rather than
@@ -1940,12 +1946,7 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
     final router = ref.read(appRouterProvider);
     final ctx = router.routerDelegate.navigatorKey.currentState?.context;
     if (ctx == null) return;
-    unawaited(
-      SettingsScreen.openAdaptive(
-        ctx,
-        initialCategoryId: kCruxLicenseCategoryId,
-      ),
-    );
+    unawaited(openLicenseSettings(ctx));
   }
 
   Future<void> _handleOpenSettings(BuildContext context) async {

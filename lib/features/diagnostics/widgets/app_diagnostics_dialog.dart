@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_theme/crux_theme.dart' show kCruxTechnicalValueStyle;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,7 +106,7 @@ class _AppDiagnosticsDialogState extends ConsumerState<AppDiagnosticsDialog> {
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 fullReport.toString(),
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: kCruxTechnicalValueStyle,
               ),
             ),
           ),
