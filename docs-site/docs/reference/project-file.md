@@ -86,7 +86,7 @@ Each engine that elaborates the design receives them:
 
 `verible`, `svlint` and `ghdl` read files without elaborating a top module, so the parameters do not apply to them. The Yosys-based engines apply a parameter to the module `topModule` names, so a project that sets `parameters` for them needs a `topModule` (or `--top`); without one their run fails rather than linting the default configuration.
 
-On the command line, `--param NAME=VALUE` (repeatable) sets a parameter for one run, on top of the project's own. See [Lint every configuration of a parameterised core](../cookbook-parameterised-core.md).
+On the command line, `--param NAME=VALUE` (repeatable) sets a parameter for one run, on top of the project's own. See [Lint every configuration of a parameterized core](../cookbook-parameterised-core.md).
 
 ## `constraintFiles` {#constraint-files}
 
@@ -145,7 +145,7 @@ Svlint has no structured output mode; LintCrux parses its default report, which 
 | Key | Type | Meaning |
 |---|---|---|
 | `workingDirectory` | string | As for `yosys`: CDC drives Yosys and resolves memory images the same way. |
-| `blackboxedModules` | list of strings | From LintCrux 1.2. Modules yosys-slang reads as black boxes (ports kept, contents not elaborated), for a behavioural model it cannot lower, such as an analog macro's. Each entry is a bare module name; anything else fails the run before Yosys starts. Applies only when CDC reads SystemVerilog with yosys-slang (see [CDC](../cdc.md#systemverilog)). |
+| `blackboxedModules` | list of strings | From LintCrux 1.2. Modules yosys-slang reads as black boxes (ports kept, contents not elaborated), for a behavioral model it cannot lower, such as an analog macro's. Each entry is a bare module name; anything else fails the run before Yosys starts. Applies only when CDC reads SystemVerilog with yosys-slang (see [CDC](../cdc.md#systemverilog)). |
 
 Both Yosys-backed engines read each source under the language the project resolved for it (a declared language, else the extension), and pass the project's `includePaths` and `defines`.
 

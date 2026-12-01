@@ -45,7 +45,7 @@ An engine whose binary is not installed is reported as **Binary not available** 
 
 ## First launch {#first-launch}
 
-With nothing open, LintCrux shows a welcome screen with **Open Project…**, **Open Workspace…**, **Open Session…**, **New Project…** and **Import SARIF report…** buttons, and a **Recent projects** list of the projects you opened most recently. Click one to reopen it, or click the X at the end of its row to remove it from the list. A project whose file has been moved or deleted is shown greyed as "Project file not found". `File → Clear Recent Projects` (also in the command palette) empties the list. From LintCrux 1.2, opening a project whose file is gone also removes it from the list and says which file could not be opened. You do not need a project loaded to explore: the toolbar, status bar, menu bar, command palette and Settings are all reachable from the welcome screen. LintCrux is localized in English, Simplified Chinese, Japanese and Korean: the **Language** picker lives in `Settings → Appearance`.
+With nothing open, LintCrux shows a welcome screen with **Open Project…**, **Open Workspace…**, **Open Session…**, **New Project…** and **Import SARIF report…** buttons, and a **Recent projects** list of the projects you opened most recently. Click one to reopen it, or click the X at the end of its row to remove it from the list. A project whose file has been moved or deleted is shown grayed as "Project file not found". `File → Clear Recent Projects` (also in the command palette) empties the list. From LintCrux 1.2, opening a project whose file is gone also removes it from the list and says which file could not be opened. You do not need a project loaded to explore: the toolbar, status bar, menu bar, command palette and Settings are all reachable from the welcome screen. LintCrux is localized in English, Simplified Chinese, Japanese and Korean: the **Language** picker lives in `Settings → Appearance`.
 
 ## Run your first lint {#run-first-lint}
 
@@ -55,7 +55,7 @@ With nothing open, LintCrux shows a welcome screen with **Open Project…**, **O
 
 2. **Run all engines.**
 
-    Opening a project, or adding sources to it, runs the engines immediately. To run again, press ++f5++, click the run button on the toolbar, or choose `Tools → Run All Engines`. Engines run in parallel; while no violation is selected, the **Details** pane on the right lists each engine's status (Pending, Running, Completed, Failed, Binary not available, Cancelled), and violations stream into the center table as each engine finishes. Each engine receives only the sources in a language it supports, and an engine with no compatible file is skipped.
+    Opening a project, or adding sources to it, runs the engines immediately. To run again, press ++f5++, click the run button on the toolbar, or choose `Tools → Run All Engines`. Engines run in parallel; while no violation is selected, the **Details** pane on the right lists each engine's status (Pending, Running, Completed, Failed, Binary not available, Canceled), and violations stream into the center table as each engine finishes. Each engine receives only the sources in a language it supports, and an engine with no compatible file is skipped.
 
 3. **Read the result.**
 

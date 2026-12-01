@@ -39,7 +39,7 @@ The map goes inside the key's `value` member: a map-valued key is always written
 
 The project file wins. A rule the project's `severityOverrides` names keeps the project's severity; every other rule in the map takes the organization's. That is the defaults reading on purpose: an organization setting a default should not overrule a project that stated its own, and a project that needs to opt out of a default states its own value. A value that is not a map, a rule id without its engine prefix (`verilator/WIDTH`, never `WIDTH`), or a severity that is not one of the five names refuses the whole key with a diagnostic rather than applying half of it.
 
-The desktop app applies the defaults to every run of every tab, and `lintcrux_pro` to every headless run, so a CI gate and a developer's table agree. On a licence below Enterprise the key is read and reported (`lintcrux_pro` says so on stderr every run) and not applied.
+The desktop app applies the defaults to every run of every tab, and `lintcrux_pro` to every headless run, so a CI gate and a developer's table agree. On a license below Enterprise the key is read and reported (`lintcrux_pro` says so on stderr every run) and not applied.
 
 ## Mandatory engines {#mandatory-engines}
 
@@ -57,12 +57,12 @@ A list of engine ids (`verilator`, `verible`, `slang`, `yosys`, `ghdl`, `svlint`
 
 **A mandated engine that is not available fails the run.** `lintcrux_pro` exits `3` with `mandated engine "cdc" is not available: …`, and `--allow-missing-engines` does not reach it: a mandate is the administrator's statement and the flag is the pipeline's, and a run that silently omitted a mandated engine is the failure the mandate exists to prevent. An id nothing registers (a typo in the policy) fails the same way. The desktop app answers differently on purpose: the engine shows as **Binary not available** in the run status and the other engines run, because blocking every run on a developer's machine would stop work rather than enforce policy.
 
-On a licence below Enterprise the key is read and reported (`lintcrux_pro` says so on stderr every run) and not applied; the project's own engine selection stands.
+On a license below Enterprise the key is read and reported (`lintcrux_pro` says so on stderr every run) and not applied; the project's own engine selection stands.
 
 ## CI gating: what is free and what is Enterprise {#ci-gate}
 
 !!! tip "The plain gates are free, at every tier"
-    `lintcrux --exit-code` and `lintcrux --fail-on-new-violations` ship in the open-core headless binary. **A team gating its own pull requests needs no licence from us.**
+    `lintcrux --exit-code` and `lintcrux --fail-on-new-violations` ship in the open-core headless binary. **A team gating its own pull requests needs no license from us.**
 
 What Enterprise adds is the **organization-wide threshold**: a number you sign into `.crux-policy.json`, which every project in the fleet is measured against when it runs through `lintcrux_pro`.
 
@@ -76,7 +76,7 @@ What Enterprise adds is the **organization-wide threshold**: a number you sign i
 
 The value is a whole count of surviving (non-suppressed) violations; `0` means none may survive. A configured threshold applies on every `lintcrux_pro` run without any flag: an administrator's ceiling is not something a pipeline opts into.
 
-**There is no command-line flag for it.** A number a pipeline can pass is a number a pipeline can raise, which would make it a preference rather than a policy. The open-core `lintcrux` binary never populates the threshold: open core owns the mechanism that honours a ceiling, and only a licensed build knows what the ceiling is.
+**There is no command-line flag for it.** A number a pipeline can pass is a number a pipeline can raise, which would make it a preference rather than a policy. The open-core `lintcrux` binary never populates the threshold: open core owns the mechanism that honors a ceiling, and only a licensed build knows what the ceiling is.
 
 ### Exit codes {#exit-codes}
 
@@ -92,10 +92,10 @@ The value is a whole count of surviving (non-suppressed) violations; `0` means n
 
 **Why `4` is separate from `2`, and why it wins.** Code `2` says "you added these; take them back out": it is the team's own gate against its own baseline. Code `4` says "this project is over the organization's budget", which may be nobody-on-this-PR's fault and may need a conversation rather than a revert. Collapsing them into one number would leave a developer reading a CI log unable to tell which of those they are looking at.
 
-### Two behaviours to know before you deploy a ceiling {#gate-failure-modes}
+### Two behaviors to know before you deploy a ceiling {#gate-failure-modes}
 
 - **A policy file that will not verify yields no threshold**, and that is the safe direction rather than the strict one. A tampered or corrupt file must not be able to *invent* a ceiling: failing a build on a number nobody signed is worse than failing to enforce one somebody did, because the second shows up on the next passing run and the first looks like the linter is broken.
-- **A threshold on a build whose licence does not include it says so, on stderr, every run.** It does not silently ignore it. An administrator who signed a ceiling into the fleet and finds a pipeline sailing past it needs to know the licence is why: silence there is indistinguishable from a threshold that was never set, and the two need completely different fixes. The plain gates are unaffected.
+- **A threshold on a build whose license does not include it says so, on stderr, every run.** It does not silently ignore it. An administrator who signed a ceiling into the fleet and finds a pipeline sailing past it needs to know the license is why: silence there is indistinguishable from a threshold that was never set, and the two need completely different fixes. The plain gates are unaffected.
 
 ## The shared waiver repository {#waivers}
 
@@ -110,7 +110,7 @@ Waiving a violation from the desktop app always writes to the project's own file
 
 **That separation is not a missing checkbox.** Waiving something in front of you is a project decision; deciding it applies everywhere is a different decision, usually made by a different person, and a checkbox on the **Waive…** dialog would erase exactly that distinction. Org waivers are entered by rule and path, because there is no violation in front of you to pre-fill from. They record to the suite audit log only, never into whichever repository happened to be open.
 
-**An unreachable org list degrades to "the project's own waivers still work"**: unlicensed, unconfigured, no keyring, unreachable, schema refused: every one of those resolves to the local behaviour rather than to an error in front of a lint run.
+**An unreachable org list degrades to "the project's own waivers still work"**: unlicensed, unconfigured, no keyring, unreachable, schema refused: every one of those resolves to the local behavior rather than to an error in front of a lint run.
 
 ### The approval workflow is not built {#waiver-approval}
 
@@ -125,14 +125,14 @@ Every project in the shared database in one read-only view, under **Across the o
 
 How it is built:
 
-- **Rendered in the desktop app. No web app, nothing hosted.** Every engineer already has a client that can reach your database; a dashboard would be a second artefact to build, host, authenticate and keep alive in order to render a query this one already runs.
+- **Rendered in the desktop app. No web app, nothing hosted.** Every engineer already has a client that can reach your database; a dashboard would be a second artifact to build, host, authenticate and keep alive in order to render a query this one already runs.
 - **Read-only, and structurally so.** Every statement is a `SELECT`. The rollup reads across projects this machine has never opened, and a view with that reach must not be able to write.
 - **Projects are ordered by change, not by count**, and the rules table counts each project's latest run once, so the loudest rule is not simply whichever one fires in your busiest repository.
 - Projects are identified by the path the client that pushed them recorded, not by a prettier invented label: two checkouts of one repository would otherwise look like two projects.
 
 ## Audit events LintCrux records {#audit}
 
-Turned on with `suite.audit.path`, suite-wide. The envelope, the format, rotation and failure behaviour are in [the audit log reference](https://edacrux.app/audit-log). LintCrux registers six kinds:
+Turned on with `suite.audit.path`, suite-wide. The envelope, the format, rotation and failure behavior are in [the audit log reference](https://edacrux.app/audit-log). LintCrux registers six kinds:
 
 | Kind | When | Payload |
 |---|---|---|
@@ -153,7 +153,7 @@ The suite's rule is that an audit payload carries no design source path: a path 
 
 ## Managed installs and updates {#packaging}
 
-**A managed install does not update itself.** An application installed by MSI, `.deb` or `.rpm` will not offer an in-app update and will not nag. That behaviour outranks every policy key, including `suite.updateChannel`, because it describes how the application was installed rather than what you configured.
+**A managed install does not update itself.** An application installed by MSI, `.deb` or `.rpm` will not offer an in-app update and will not nag. That behavior outranks every policy key, including `suite.updateChannel`, because it describes how the application was installed rather than what you configured.
 
 !!! tip "See also"
     [Team trend database](team-database.md) for the connection, TLS and schema handshake · [Policy file reference](https://edacrux.app/policy-reference) · [Audit log](https://edacrux.app/audit-log) · [Deployment](https://edacrux.app/deployment) · [The end-to-end administrator workflow](https://edacrux.app/for/devops-engineers) · [Exports & CI](exports-and-ci.md) for the pipeline side

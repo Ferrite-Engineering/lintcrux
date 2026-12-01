@@ -1,6 +1,6 @@
 # Severity & pragmas
 
-Not every rule matters equally to every project. LintCrux lets you reshape severity per rule and honours the inline pragmas your RTL already carries. This page covers both.
+Not every rule matters equally to every project. LintCrux lets you reshape severity per rule and honors the inline pragmas your RTL already carries. This page covers both.
 
 ## Per-rule severity override {#override}
 
@@ -25,11 +25,11 @@ To stop a check from running at all, configure the engine itself (Verilator `war
 
 ## Severity colors {#colors}
 
-Severities map to a traffic-light palette (dark red for fatal, red for errors, amber for warnings, blue for notes, grey for unclassified) applied to the severity icons in the table's Severity column and the Inspector. You can change each color under `Settings → Appearance → Color overrides → Severity` to match your house style or accessibility needs, and ship the result to your team as a theme pack: see [Appearance & themes](appearance-and-themes.md#overrides).
+Severities map to a traffic-light palette (dark red for fatal, red for errors, amber for warnings, blue for notes, gray for unclassified) applied to the severity icons in the table's Severity column and the Inspector. You can change each color under `Settings → Appearance → Color overrides → Severity` to match your house style or accessibility needs, and ship the result to your team as a theme pack: see [Appearance & themes](appearance-and-themes.md#overrides).
 
 ## Inline pragma waivers {#pragmas}
 
-LintCrux honours **Verilator's source-embedded pragmas**:
+LintCrux honors **Verilator's source-embedded pragmas**:
 
 ```verilog
 // verilator lint_off UNUSEDSIGNAL

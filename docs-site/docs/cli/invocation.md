@@ -33,7 +33,7 @@ Prebuilt archives ship with each desktop release: see
 [Getting the binary](../cookbook/ci-integration.md#getting-the-binary).
 To build from source, use the `dart` that comes with the Flutter SDK
 (the package's dependency graph includes Flutter, so a standalone Dart
-SDK cannot resolve it) and initialise the `crux-shared` submodule first:
+SDK cannot resolve it) and initialize the `crux-shared` submodule first:
 
 ```bash
 git submodule update --init --recursive
@@ -77,7 +77,7 @@ clean run over zero files.
 | Flag | Description |
 | --- | --- |
 | `--top <module>` | Top module / entity. Sets it for an ad-hoc source-file run; overrides the project file's `topModule` when a project is loaded. |
-| `--param <NAME=VALUE>` | From 1.2: set a top-level parameter for this run (repeatable), on top of the project file's [`parameters`](../reference/project-file.md#parameters). Passed to Verilator and Slang as `-G` and to the Yosys-based engines as `hierarchy -chparam`, which needs a top module. A malformed value is a usage error (`64`). See [Lint every configuration of a parameterised core](../cookbook-parameterised-core.md). |
+| `--param <NAME=VALUE>` | From 1.2: set a top-level parameter for this run (repeatable), on top of the project file's [`parameters`](../reference/project-file.md#parameters). Passed to Verilator and Slang as `-G` and to the Yosys-based engines as `hierarchy -chparam`, which needs a top module. A malformed value is a usage error (`64`). See [Lint every configuration of a parameterized core](../cookbook-parameterised-core.md). |
 | `--engine <id>` | Run only this engine. Repeatable. One of `verilator`, `verible`, `slang`, `yosys`, `ghdl`, `svlint`, `cdc`, and from 1.2 `constraints`. Overrides the project's `enabledEngineIds` for this invocation: the usual shape for a CI image that installs one engine. |
 | `--constraints <file>` | From 1.2. Check this FPGA pin-constraint file (`.pcf`, `.lpf` or `.cst`; the extension picks the format) against the top module's ports. Repeatable, and added to the project's own `constraintFiles`. Needs a top module: a run with none exits `3`, it is never clean. An extension that is none of the three, or a path that does not exist, is a usage error. See [Pin constraints](../pin-constraints.md). |
 | `--config <path>`, `-c` | Overlay a partial `.lintcrux` document (JSON) on the loaded project. Only the keys present are replaced. See [Config overlay](#config-overlay). |
@@ -201,17 +201,17 @@ This is the part a pipeline depends on, so it is spelled out in full.
 | `0` | `clean` | Nothing to report, **or** findings present that no gate failed on: no gate was requested, every finding is in the baseline, or the count is within the organization's ceiling. |
 | `1` | `violations` | `--exit-code` was passed and at least one non-suppressed violation remains. |
 | `2` | `new-violations` | `--fail-on-new-violations` was passed and at least one violation is absent from the baseline. |
-| `3` | `run-failed` | An engine failed, timed out, was cancelled, or was unavailable (an engine the organization's policy mandates is unavailable whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but reported that it could not analyse the design (CDC's `cdc/elaboration-failed` and `cdc/unsupported-sources`, from 1.2 `cdc/needs-slang-frontend` and the Yosys engine's `yosys/frontend-failed`, and from 1.2 the `constraints/no-top-module`, `constraints/unsupported-sources`, `constraints/elaboration-failed` and `constraints/constraint-file-unreadable` of the pin-constraint check); no engine had a compatible source file; the project file named on the command line could not be loaded (unparseable, no source files, or a listed source file missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. From 1.2, a run that ends with this code writes no export (see [Exports & CI](../exports-and-ci.md#exports)). |
+| `3` | `run-failed` | An engine failed, timed out, was canceled, or was unavailable (an engine the organization's policy mandates is unavailable whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but reported that it could not analyze the design (CDC's `cdc/elaboration-failed` and `cdc/unsupported-sources`, from 1.2 `cdc/needs-slang-frontend` and the Yosys engine's `yosys/frontend-failed`, and from 1.2 the `constraints/no-top-module`, `constraints/unsupported-sources`, `constraints/elaboration-failed` and `constraints/constraint-file-unreadable` of the pin-constraint check); no engine had a compatible source file; the project file named on the command line could not be loaded (unparseable, no source files, or a listed source file missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. From 1.2, a run that ends with this code writes no export (see [Exports & CI](../exports-and-ci.md#exports)). |
 | `4` | `over-threshold` | Never returned by the open-core binary. The Pro/Enterprise `lintcrux_pro` binary returns it when an organization's signed policy file sets a violation ceiling and the run exceeds it. |
 | `64` | `usage-error` | Bad flag, `--export` without `--out`, an unknown `--engine` id, no positional argument, an unusable positional argument, or a project or source path that does not exist. |
 | `65` | `data-error` | `--import-filelist` could not read or convert the filelist, or `--import-edam` could not read or convert the EDAM file. |
-| `130` | – | **Cancelled.** `SIGINT`, reported as `128 + 2` the way a shell expects. Ctrl+C, and what a CI runner sends on a cancelled job. Any engine process still running is reaped first. |
+| `130` | – | **Canceled.** `SIGINT`, reported as `128 + 2` the way a shell expects. Ctrl+C, and what a CI runner sends on a canceled job. Any engine process still running is reaped first. |
 | `143` | – | **Terminated.** `SIGTERM`, reported as `128 + 15`. A runner timeout or a scheduler kill. Same reaping. |
 
-`130` and `143` carry no label on the summary line, because a signalled run is
-stopped rather than finished: there is no result to summarise. A pipeline that
+`130` and `143` carry no label on the summary line, because a signaled run is
+stopped rather than finished: there is no result to summarize. A pipeline that
 branches on the code must handle them explicitly: a catch-all that reads
-"usage error" turns every cancelled job into a hunt for a typo. See the
+"usage error" turns every canceled job into a hunt for a typo. See the
 [CI cookbook](../cookbook/ci-integration.md#the-exit-code-contract).
 
 !!! note "A refused policy file is said out loud, and yields no threshold"

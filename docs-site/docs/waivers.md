@@ -29,7 +29,7 @@ On an Enterprise seat with a [team database](team-database.md), an organization-
 
 ## Waivers in CI {#ci}
 
-The Pro command line applies the same committed `.lintcrux-waivers.json` in your pipeline, the way the desktop app does, so a waiver a reviewer approved in the app does not fail the build. Applying managed waivers in CI is part of Pro, like the rest of this page: without a Pro licence the file is not applied, the violations it waives count toward the exit code, and the run says so on stderr. The free `lintcrux` binary applies inline pragma waivers only. See [Managed waivers in CI](exports-and-ci.md#waivers-in-ci) for the command and the licence a build agent runs as.
+The Pro command line applies the same committed `.lintcrux-waivers.json` in your pipeline, the way the desktop app does, so a waiver a reviewer approved in the app does not fail the build. Applying managed waivers in CI is part of Pro, like the rest of this page: without a Pro license the file is not applied, the violations it waives count toward the exit code, and the run says so on stderr. The free `lintcrux` binary applies inline pragma waivers only. See [Managed waivers in CI](exports-and-ci.md#waivers-in-ci) for the command and the license a build agent runs as.
 
 Because the file names paths relative to the project root, the runner's checkout path does not matter. A waiver whose file is outside the project root is the exception: it applies only where that file sits at the same absolute path, and the run names it on stderr.
 

@@ -37,7 +37,7 @@ The exit codes are disjoint on purpose. Most lint binaries exit non-zero *becaus
 | `0` | Clean, or findings present that no gate failed on: no gate requested, every finding in the baseline, or within the organization's ceiling. |
 | `1` | `--exit-code` was passed and findings remain. |
 | `2` | `--fail-on-new-violations` was passed and a finding is absent from the baseline. |
-| `3` | **The run itself failed**: an engine died, timed out, or was not installed (an engine the organization's policy [mandates](administration.md#mandatory-engines) is not installed whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but could not analyse the design (CDC's `cdc/elaboration-failed`); the project file could not be loaded (unparseable, no sources, or a listed source missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. Whatever count was printed is a partial result. |
+| `3` | **The run itself failed**: an engine died, timed out, or was not installed (an engine the organization's policy [mandates](administration.md#mandatory-engines) is not installed whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but could not analyze the design (CDC's `cdc/elaboration-failed`); the project file could not be loaded (unparseable, no sources, or a listed source missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. Whatever count was printed is a partial result. |
 | `4` | Returned only by `lintcrux_pro`, when an organization's signed `ciGateThreshold` is exceeded <span class="tier tier-enterprise">Enterprise</span>: see [Administration](administration.md#ci-gate). |
 | `5`, `6` | Returned only by `lintcrux_pro push-trends` after a clean lint, when the shared team database was unreachable (`5`, retry) or refused the schema (`6`, do not retry) <span class="tier tier-enterprise">Enterprise</span>: see [Team database](team-database.md#ci). |
 | `64` | Bad command line, including a positional argument LintCrux cannot use, or a path that does not exist. |
@@ -56,7 +56,7 @@ A run where one engine died and another found violations reports `3`, not `1`. T
 lintcrux_pro project.lintcrux --fail-on-new-violations
 ```
 
-It applies the file when the licence the run resolved is Pro, EDU or Enterprise; a build agent supplies one with `--license-file` or `LINTCRUX_LICENSE_FILE` (see [the licence a CI agent runs as](team-database.md#ci-license)). Without one the file is not applied: the findings it waives are reported and count toward `--exit-code` and `--fail-on-new-violations`, and one line on stderr says why:
+It applies the file when the license the run resolved is Pro, EDU or Enterprise; a build agent supplies one with `--license-file` or `LINTCRUX_LICENSE_FILE` (see [the license a CI agent runs as](team-database.md#ci-license)). Without one the file is not applied: the findings it waives are reported and count toward `--exit-code` and `--fail-on-new-violations`, and one line on stderr says why:
 
 ```
 lintcrux_pro: rtl/.lintcrux-waivers.json was not applied: managed waivers require a LintCrux Pro license, so this run reports the violations it waives (inline pragma waivers still apply). See https://lintcrux.app/pricing
@@ -103,7 +103,7 @@ A CI job produces a SARIF file; the desktop app can read it back. **Import SARIF
 
 Pro adds a lint result cache at `.lintcrux/cache.db` in the project root. When the inputs to an engine run (the files, the project and engine configuration (including a project-root `.rules.verible_lint` or `.svlint.toml`), and the engine binary's version) are unchanged since the last run, LintCrux serves the cached result instead of re-running the engine. (CDC is never cached; see [Clock-domain crossings](cdc.md#running).)
 
-The cache is part of Pro. Without a Pro licence every run executes every engine and nothing is written to `.lintcrux/`; a project that already has a cache from a licensed session says so in the banner above the violation table. The cache is the desktop app's: the command-line binaries never cache, because a CI job starts from a fresh checkout where a cache would never hit.
+The cache is part of Pro. Without a Pro license every run executes every engine and nothing is written to `.lintcrux/`; a project that already has a cache from a licensed session says so in the banner above the violation table. The cache is the desktop app's: the command-line binaries never cache, because a CI job starts from a fresh checkout where a cache would never hit.
 
 `Settings → Lint Cache` has **Enable lint result cache**, a **Maximum cache size** in MB, **Cache statistics** (cached entries, disk usage, hits, misses, hit rate and estimated time saved), **Show invalidations log**, and **Clear cache now**. From the `Tools` menu, **Clear Lint Cache…** and **Show Lint Cache Stats…** do the same, and **Run Lint (Bypass Cache)** runs once with the cache ignored in both directions when you want to be certain.
 

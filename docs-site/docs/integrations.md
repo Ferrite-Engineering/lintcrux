@@ -49,7 +49,7 @@ Large efforts span many projects. Open Core already opens several projects as ta
 
 The project switcher, **Switch Project…** (++cmd+p++ / ++ctrl+p++), lists your open projects and your recents together, so reopening one lands in the same place rather than in a second dialog showing half the picture. **Search Across Projects…** (++cmd+shift+f++ / ++ctrl+shift+f++) searches every open project's violations at once. These actions are in the `File` and `Search` menus and the command palette.
 
-All of them are Pro. In Open Core they are visible and badged, and choosing one tells you it requires LintCrux Pro rather than doing nothing: a press answered with silence is indistinguishable from a broken build. The Open Core **Close All Tabs** and **Close Active Project** actions work at every tier.
+All of them are Pro. In Open Core they are visible and badged, and choosing one tells you it requires LintCrux Pro rather than doing nothing: a press answered with silence is indistinguishable from a broken build. The Open Core **Close All Tabs** and **Close Project** actions work at every tier.
 
 !!! note "Next steps"
     The suite siblings have their own documentation: WaveCrux for waveforms, NetCrux for netlists, SimCrux for regressions. For sharing trend data across a team, see the [team trend database](team-database.md) <span class="tier tier-enterprise">Enterprise</span>.

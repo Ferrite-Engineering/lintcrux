@@ -1,4 +1,4 @@
-# Lint every configuration of a parameterised core
+# Lint every configuration of a parameterized core
 
 A core that selects its architecture with a module parameter is really several designs: a 2-stage and a 3-stage pipeline, a cache on or off, a 32-bit or a 64-bit datapath. Lint only the default and the other configurations are never checked. From LintCrux 1.2, one project file sets the parameters every engine sees, and the command line changes them per run, so CI can lint each configuration from the same sources.
 

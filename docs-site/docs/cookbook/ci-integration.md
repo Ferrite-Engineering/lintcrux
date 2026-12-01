@@ -56,12 +56,12 @@ usable:
 | `4` | `over-threshold`: the organization's signed `ciGateThreshold` is set and the surviving count exceeds it. **Enterprise, and only from `lintcrux_pro`**: the open-core binary never populates a threshold. Outranks `1` and `2`. |
 | `64` | Bad command line, or a path that does not exist. |
 | `65` | `--import-filelist` / `--import-edam` could not convert the input file. |
-| `130` | **Cancelled**: `SIGINT` (`128 + 2`). A developer pressing Ctrl+C, and what GitHub Actions and GitLab send when a job is cancelled. |
+| `130` | **Canceled**: `SIGINT` (`128 + 2`). A developer pressing Ctrl+C, and what GitHub Actions and GitLab send when a job is canceled. |
 | `143` | **Terminated**: `SIGTERM` (`128 + 15`). A runner timeout, or a job killed by the scheduler. |
 
 `lintcrux_pro push-trends` adds `5` (shared database unreachable (retry is reasonable) and `6` (the run cannot be recorded in the shared schema) never retry); see [Team trend database](../team-database.md#ci). They are clear of every code above on purpose.
 
-**`130` and `143` are why the `case` below has no bare `*)` failure branch.** A cancelled job exits `130`; matched by a catch-all that says "usage error", a cancellation is reported to whoever reads the log as a broken command line, and they go looking for a typo that is not there. Match the codes you handle and say "unexpected" for the rest, with the number in the message.
+**`130` and `143` are why the `case` below has no bare `*)` failure branch.** A canceled job exits `130`; matched by a catch-all that says "usage error", a cancellation is reported to whoever reads the log as a broken command line, and they go looking for a typo that is not there. Match the codes you handle and say "unexpected" for the rest, with the number in the message.
 
 `3` is the one people forget to handle, and it is the reason the others
 are trustworthy. Most lint binaries exit non-zero *because they found
@@ -138,7 +138,7 @@ jobs:
             3)      echo "::error::LintCrux itself failed - check the engine setup."; exit 1 ;;
             4)      echo "::error::Over the organization's lint budget (ciGateThreshold)."; exit 1 ;;
             64|65)  echo "::error::LintCrux usage or input error."; exit 1 ;;
-            130|143) echo "::warning::Lint was cancelled or terminated (exit $code)."; exit 1 ;;
+            130|143) echo "::warning::Lint was canceled or terminated (exit $code)."; exit 1 ;;
             *)      echo "::error::LintCrux exited $code, which this job does not know."; exit 1 ;;
           esac
 ```
@@ -155,7 +155,7 @@ Four details that matter:
   the gate failed: that is the run whose findings a reviewer needs.
 - **The catch-all names the number and does not guess.** `64`/`65` are the
   input errors; `130`/`143` are a cancellation. A `*)` that says "usage error"
-  turns every cancelled job into a hunt for a typo.
+  turns every canceled job into a hunt for a typo.
 
 ### Without a baseline
 
@@ -187,7 +187,7 @@ rtl-lint:
         1|2|4)   echo "lint findings"; exit 1 ;;
         3)       echo "LintCrux failed to run"; exit 1 ;;
         64|65)   echo "LintCrux usage or input error"; exit 1 ;;
-        130|143) echo "cancelled or terminated (exit $code)"; exit 1 ;;
+        130|143) echo "canceled or terminated (exit $code)"; exit 1 ;;
         *)       echo "LintCrux exited $code, which this job does not know"; exit 1 ;;
       esac
   artifacts:
@@ -253,11 +253,11 @@ finding does not fail the gate:
 lintcrux_pro rtl/project.lintcrux --fail-on-new-violations
 ```
 
-Applying managed waivers in CI is part of Pro. Without a Pro licence
+Applying managed waivers in CI is part of Pro. Without a Pro license
 the file is not applied, the findings it waives count toward the exit
 code, and one line on stderr names the file and the reason. See
 [Managed waivers in CI](../exports-and-ci.md#waivers-in-ci), and
-[the licence a CI agent runs as](../team-database.md#ci-license) for
+[the license a CI agent runs as](../team-database.md#ci-license) for
 how the job supplies one.
 
 ## Gating on new violations only
