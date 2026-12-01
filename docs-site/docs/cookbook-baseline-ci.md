@@ -4,7 +4,7 @@ A legacy codebase has thousands of findings nobody is going to fix today, but yo
 
 - **Goal:** A CI job that passes on legacy violations but fails the moment a change adds a new one, with findings annotated in the pull-request diff.
 - **Time:** About 10 minutes.
-- **Tier:** <span class="tier tier-pro">Pro</span> to set the baseline; the `--fail-on-new-violations` gate that reads it is free.
+- **Tier:** Free from the command line (from LintCrux 1.2.1): `lintcrux baseline set` writes the baseline and the `--fail-on-new-violations` gate reads it. <span class="tier tier-pro">Pro</span> for the desktop steps below (Set Baseline, View Baseline Diff).
 - **You will use:** [Baselines & deltas](baselines.md) and [Exports & CI](exports-and-ci.md).
 
 ## Steps {#steps}
@@ -15,7 +15,7 @@ A legacy codebase has thousands of findings nobody is going to fix today, but yo
 
 2. **Set the baseline.**
 
-    Choose `Tools → Set Baseline from Current Run…` and confirm. LintCrux writes `.lintcrux-baseline.json` in the project root, fingerprinting each finding by rule, project-relative file and message (not line number, and not where the checkout lives) so unrelated edits do not look new and the baseline matches in CI. Every finding no waiver or pragma suppresses is frozen, whatever the table's filters show. From a script, `lintcrux-pro baseline set project.lintcrux` runs the engines and freezes the same set.
+    Choose `Tools → Set Baseline from Current Run…` and confirm. LintCrux writes `.lintcrux-baseline.json` in the project root, fingerprinting each finding by rule, project-relative file and message (not line number, and not where the checkout lives) so unrelated edits do not look new and the baseline matches in CI. Every finding no waiver or pragma suppresses is frozen, whatever the table's filters show. From a script, `lintcrux-pro baseline set project.lintcrux` runs the engines and freezes the same set. Without Pro, `lintcrux baseline set project.lintcrux` does the same from the free binary, without managed waivers or the Pro CDC findings.
 
 3. **Commit the project and baseline.**
 
@@ -39,4 +39,4 @@ A legacy codebase has thousands of findings nobody is going to fix today, but yo
 
 ## Where to go next {#next}
 
-Re-baseline after a big cleanup with `Tools → Clear Baseline`, then set a fresh one (`lintcrux-pro baseline clear` and `baseline set` do the same from a script). To see counts move release over release, add `lintcrux-pro push-trends project.lintcrux` to the same job and follow [Track regressions over time](cookbook-track-regressions.md).
+Re-baseline after a big cleanup with `Tools → Clear Baseline`, then set a fresh one (`lintcrux baseline clear` and `lintcrux baseline set`, or the same with `lintcrux-pro`, do the same from a script). To see counts move release over release, add `lintcrux-pro push-trends project.lintcrux` to the same job and follow [Track regressions over time](cookbook-track-regressions.md).

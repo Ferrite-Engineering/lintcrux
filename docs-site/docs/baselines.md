@@ -14,6 +14,9 @@ A baseline freezes today's violations as the accepted state of the design. Every
 
     The baseline holds every violation of the run that no waiver or pragma suppresses, whatever the table's filters, filter preset or view mode are showing: a filter left on does not leave the hidden violations out. From a script, `lintcrux-pro baseline set project.lintcrux` runs the engines and freezes the same set.
 
+!!! note "Writing a baseline from the command line is free"
+    From LintCrux 1.2.1 the free `lintcrux` binary writes the same file: `lintcrux baseline set project.lintcrux` runs the engines and freezes every finding no waiver or pragma suppresses, and `lintcrux baseline clear project.lintcrux` deletes it. No license is needed, so a contributor or a CI job can refreeze the baseline without editing it by hand. Managed waivers are LintCrux Pro's, so the free binary does not apply them; see [CLI invocation](cli/invocation.md#baselines).
+
 3. **Commit the baseline.**
 
     Check `.lintcrux-baseline.json` into git so the whole team and your CI share the same reference. Baseline changes are also recorded in `.lintcrux-baseline.audit.jsonl`.

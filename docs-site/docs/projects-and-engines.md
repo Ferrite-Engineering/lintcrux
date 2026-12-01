@@ -121,7 +121,7 @@ Verible can be pointed at a named, curated rule selection instead of its own def
 
 `lowrisc` is the lowRISC / OpenTitan Verilog style guide, the one Ibex and OpenTitan follow, packaged so you do not have to transcribe it. See [Rule profiles](reference/project-file.md#rule-profiles).
 
-A `.rules.verible_lint` in the project root turns on Verible's config search by itself, and a `.svlint.toml` in the project root is passed to Svlint with `--config`: even for sources that live outside the root. Set `"rulesConfigSearch": true` under `perEngineOptions.verible` to have Verible look for per-directory `.rules.verible_lint` files when the root has none. With the Pro lint cache on, editing either file invalidates that engine's cached result.
+A `.rules.verible_lint` in the project root turns on Verible's config search by itself, and a `.svlint.toml` in the project root is passed to Svlint with `--config`: even for sources that live outside the root. LintCrux names every source on Svlint's command line, so from 1.2.1 it honors the file's `exclude_paths` itself: a source whose path relative to the project root matches one of those regular expressions (for example `exclude_paths = ["external_lib/"]` under `[option]`) is left out of the Svlint run, and the other engines still lint it. A list that excludes every source makes the Svlint run fail rather than report a clean result. Set `"rulesConfigSearch": true` under `perEngineOptions.verible` to have Verible look for per-directory `.rules.verible_lint` files when the root has none. With the Pro lint cache on, editing either file invalidates that engine's cached result.
 
 ### Engine binaries {#binaries}
 
