@@ -2247,6 +2247,8 @@ convenience, the code is the contract.
 |---|---|
 | Relative `rootPath` in a committed `.lintcrux` | Ignored in favor of the project file's own directory. Committed files carry a repo-root-relative `rootPath` naming their own directory; joining it would double the path and silently defeat SARIF relativization. |
 | Absolute `rootPath` | Honored as written. |
+| A project made with **New Project…** | Written with `"rootPath": "."`, so the file copied or committed to another folder opens with that folder as its root. Automated in `test/services/project/authored_project_paths_test.dart`. |
+| **Open Source Files** on a file that a project saved on Windows by an earlier version lists as `rtl\top.sv` | One entry, rewritten as `rtl/top.sv`; the file is never listed twice. Automated in the same test, under Windows and POSIX rules on every host. |
 | Source file listed in the project but absent from disk | Exit `3`, naming the file — the project is broken, not the command line. |
 | Unparseable `.lintcrux` | Exit `3`. |
 | A `.lintcrux` path that does not exist | Exit `64` — the command line names nothing. |

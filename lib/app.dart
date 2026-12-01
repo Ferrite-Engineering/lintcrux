@@ -48,7 +48,6 @@ import 'package:lintcrux/core/theme/lintcrux_color_theme_bootstrap.dart';
 import 'package:lintcrux/core/theme/lintcrux_theme.dart';
 import 'package:lintcrux/core/theme/lintcrux_theme_tokens.dart';
 import 'package:lintcrux/core/theme/theme_brightness_toggle.dart';
-import 'package:lintcrux/core/util/portable_path.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/rule.dart';
 import 'package:lintcrux/domain/models/session/lintcrux_session.dart';
@@ -113,6 +112,7 @@ import 'package:lintcrux/services/logging/severe_log_stderr_sink.dart';
 import 'package:lintcrux/services/persistence/engine_binary_overrides_settings_provider.dart';
 import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
+import 'package:lintcrux/services/project/authored_project_paths.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/project/project_file_codec.dart';
 import 'package:lintcrux/services/project/project_file_service.dart';
@@ -1613,11 +1613,7 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       return;
     }
     if (path == null) return;
-    final normalizedPath = path.endsWith('.lintcrux') ? path : '$path.lintcrux';
-    final project = LintProject(
-      name: p.basenameWithoutExtension(normalizedPath),
-      rootPath: p.dirname(normalizedPath),
-    );
+    final (path: normalizedPath, :project) = newProjectFile(path);
     const service = ProjectFileService();
     try {
       await service.write(normalizedPath, project);
@@ -1817,14 +1813,13 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       showCruxErrorSnack(ctx, e.message);
       return;
     }
-    final pickedRelative = <String>[
-      for (final path in picked) portableProjectEntry(path, projectDir),
-    ];
-    final mergedAuthored = <String>[
-      ...authored.sourceFiles,
-      for (final rel in pickedRelative)
-        if (!authored.sourceFiles.contains(rel)) rel,
-    ];
+    // Compared by the file each entry names, so an entry an earlier version
+    // wrote with `\` on Windows is rewritten in place, not listed twice.
+    final mergedAuthored = mergeAuthoredEntries(
+      authored.sourceFiles,
+      picked,
+      projectDir,
+    );
     final toWrite = authored.copyWith(sourceFiles: mergedAuthored);
     try {
       await service.write(projectPath, toWrite);
