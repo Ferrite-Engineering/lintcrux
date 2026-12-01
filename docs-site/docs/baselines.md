@@ -53,7 +53,7 @@ lintcrux project.lintcrux --fail-on-new-violations
 
 The run exits `2` only if it introduces a violation that is not in the baseline. Persisting legacy findings do not block the build, so your team can land work while still being held to account for anything new. `--baseline <path>` points at a baseline somewhere other than `.lintcrux-baseline.json` in the project root. The full CI setup is on [Exports & CI](exports-and-ci.md).
 
-Writing a baseline is a Pro feature; **reading one is not**. The free `lintcrux` binary runs the gate. With no baseline file present it still runs: it treats every violation as new and exits `2`, with a note saying where it looked. Strict, not broken. A baseline that exists but cannot be parsed exits `3`: a gate that cannot read its baseline must not wave the build through.
+Setting a baseline in the desktop app is a Pro feature; **reading one is not**, and from LintCrux 1.2.1 neither is writing one from the command line (`lintcrux baseline set`). The free `lintcrux` binary runs the gate. With no baseline file present it still runs: it treats every violation as new and exits `2`, with a note saying where it looked. Strict, not broken. A baseline that exists but cannot be parsed exits `3`: a gate that cannot read its baseline must not wave the build through.
 
 Before you push, `Tools → View Baseline Diff…` shows which findings the gate will flag.
 
