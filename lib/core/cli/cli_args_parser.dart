@@ -220,6 +220,7 @@ class CliArgsParser {
   String get usage =>
       '''
 Usage: lintcrux [options] [path...]
+       lintcrux baseline set|clear [options] <project>
 
 Aggregate Verilog/SystemVerilog/VHDL lint output across multiple
 engines and surface every warning in a single dashboard.
@@ -228,6 +229,8 @@ The `lintcrux` executable built from bin/lintcrux.dart runs headless:
 it loads the project, runs the enabled engines, applies waivers and the
 baseline, writes the requested export, and exits with a meaningful code.
 No window is opened. The desktop app shares this argument parser.
+`baseline set` runs the lint and freezes its findings into the baseline
+file; `baseline clear` deletes it (`lintcrux baseline --help`).
 
 Positional arguments:
   path                  One or more files to lint. May be:
@@ -259,6 +262,7 @@ Examples:
   lintcrux foo.v bar.sv --top top_module --engine verilator
   lintcrux project.lintcrux --export sarif --out lint.sarif --exit-code
   lintcrux project.lintcrux --fail-on-new-violations
+  lintcrux baseline set project.lintcrux
   lintcrux project.lintcrux --config ci-overrides.lintcrux --exit-code
   lintcrux top.v --top top --constraints pins.pcf
 ''';
@@ -373,7 +377,7 @@ Examples:
         help:
             'Baseline file consulted by --fail-on-new-violations. '
             'Defaults to .lintcrux-baseline.json in the project root. '
-            'Baselines are written by LintCrux Pro; the CLI reads them.',
+            '`lintcrux baseline set` writes it.',
       )
       ..addOption(
         'session',

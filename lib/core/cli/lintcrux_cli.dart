@@ -9,10 +9,14 @@ import 'package:lintcrux/core/cli/cli_args.dart';
 import 'package:lintcrux/core/cli/cli_args_parser.dart';
 import 'package:lintcrux/core/cli/cli_exit_codes.dart';
 import 'package:lintcrux/domain/interfaces/violation_transformer.dart';
+import 'package:lintcrux/domain/models/baseline_violation.dart';
+import 'package:lintcrux/domain/models/lint_baseline.dart';
 import 'package:lintcrux/services/cli/cli_args.dart' as launch_cli;
 import 'package:lintcrux/services/engines/default_engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
+import 'package:lintcrux/services/headless/cli_baseline_reader.dart';
 import 'package:lintcrux/services/headless/headless_export_writer.dart';
+import 'package:lintcrux/services/headless/headless_input_resolver.dart';
 import 'package:lintcrux/services/headless/headless_reporter.dart';
 import 'package:lintcrux/services/headless/headless_run_result.dart';
 import 'package:lintcrux/services/headless/headless_runner.dart';
@@ -23,6 +27,7 @@ import 'package:lintcrux/services/import/edam_reader.dart'
 import 'package:lintcrux/services/import/filelist_import_service.dart';
 import 'package:lintcrux/services/import/filelist_reader.dart'
     show FilelistImportException;
+import 'package:lintcrux/services/persistence/atomic_json_file.dart';
 import 'package:lintcrux/services/telemetry/headless_telemetry.dart';
 
 /// The whole headless command, minus the two things a `lib/` file must
@@ -35,6 +40,10 @@ import 'package:lintcrux/services/telemetry/headless_telemetry.dart';
 /// exercised end-to-end — see `verification/VERIFICATION_GUIDE.md` §CLI
 /// — but a contract this load-bearing should not be reachable only
 /// through a build step.)
+///
+/// Besides the bare lint command line it answers one subcommand,
+/// `baseline set` and `baseline clear`, which write and delete the baseline
+/// file `--fail-on-new-violations` reads.
 ///
 /// The Pro overlay's CLI subclasses nothing: it constructs its own
 /// [LintcruxCli] with a richer [extraTransformers] list and its own
@@ -153,10 +162,40 @@ class LintcruxCli {
   /// approximation of it: a host that skipped its work for a command line
   /// that then went on to lint would lint without it.
   static bool isHelpOrVersion(List<String> args) {
+    if (args.isNotEmpty && args.first == kBaselineCommand) {
+      return args.contains('--help') ||
+          args.contains('-h') ||
+          args.contains('--version');
+    }
     final parsed = _parse(args);
     return parsed.isSuccess &&
         (parsed.args!.showHelp || parsed.args!.showVersion);
   }
+
+  /// The subcommand that writes and deletes the baseline file. Not a usable
+  /// lint positional (no extension), so a project or source file can never
+  /// be read as it.
+  static const String kBaselineCommand = 'baseline';
+
+  /// What `lintcrux baseline --help` prints.
+  static const String baselineUsage = '''
+Usage: lintcrux baseline set [options] <project>
+       lintcrux baseline clear [options] <project>
+
+  set    Runs the lint and freezes every finding it reports (waived ones
+         left out) into the baseline file that --fail-on-new-violations
+         reads. Exits 0 even when findings were frozen: that is what it
+         was asked to do. A run that failed (exit 3) writes nothing.
+  clear  Deletes the baseline file. Exits 0 when there was none.
+
+Options:
+  --baseline <path>      The baseline file. Default: .lintcrux-baseline.json
+                         in the project root.
+  -h, --help             Print this usage and exit 0.
+
+Every lint option in `lintcrux --help` is accepted as well.''';
+
+  static const List<String> _baselineActions = <String>['set', 'clear'];
 
   /// Runs the command described by [args] and returns the exit code.
   ///
@@ -167,6 +206,13 @@ class LintcruxCli {
     required void Function(String line) stdoutSink,
     required void Function(String line) stderrSink,
   }) async {
+    if (args.isNotEmpty && args.first == kBaselineCommand) {
+      return await _baseline(
+        args.sublist(1),
+        stdoutSink: stdoutSink,
+        stderrSink: stderrSink,
+      );
+    }
     final parsed = _parse(args);
     if (!parsed.isSuccess) {
       stderrSink('lintcrux: ${parsed.error}');
@@ -265,6 +311,136 @@ class LintcruxCli {
       }
     });
   }
+
+  /// `lintcrux baseline set|clear [options] <project>`.
+  ///
+  /// `set` runs the lint exactly as the bare command line does (the same
+  /// engines, transformers and [argsDecorator]) and freezes every reportable
+  /// finding into the baseline file, written with the schema
+  /// [CliBaselineReader] reads and [LintBaseline.toJson] emits. A run that
+  /// did not work writes nothing: freezing a partial run would exempt every
+  /// finding the failed engine would have reported. `clear` deletes the file.
+  /// Neither reads a licence.
+  Future<int> _baseline(
+    List<String> args, {
+    required void Function(String line) stdoutSink,
+    required void Function(String line) stderrSink,
+  }) async {
+    if (args.contains('--help') || args.contains('-h')) {
+      stdoutSink(baselineUsage);
+      return CliExitCode.clean;
+    }
+    if (args.contains('--version')) {
+      stdoutSink(versionLine);
+      return CliExitCode.clean;
+    }
+    if (args.isEmpty || !_baselineActions.contains(args.first)) {
+      stderrSink(
+        'lintcrux: expected "baseline set" or "baseline clear"; '
+        'got "${args.isEmpty ? '' : args.first}"',
+      );
+      stderrSink('');
+      stderrSink(baselineUsage);
+      return CliExitCode.usage;
+    }
+    final action = args.first;
+    final parsed = _parse(args.sublist(1));
+    if (!parsed.isSuccess) {
+      stderrSink('lintcrux: ${parsed.error}');
+      stderrSink('');
+      stderrSink(baselineUsage);
+      return CliExitCode.usage;
+    }
+    var cliArgs = parsed.args!;
+    final decorate = argsDecorator;
+    if (decorate != null) cliArgs = decorate(cliArgs, stderrSink);
+
+    final resolution = await const HeadlessInputResolver().resolve(
+      cliArgs.paths,
+      topModule: cliArgs.topModule,
+    );
+    if (!resolution.isSuccess) {
+      for (final m in resolution.problems) {
+        stderrSink('lintcrux: error: $m');
+      }
+      return CliExitCode.usage;
+    }
+    final projectRoot = resolution.project!.rootPath;
+    final path = CliBaselineReader.resolvePath(
+      projectRoot: projectRoot,
+      explicitPath: cliArgs.baselinePath,
+    );
+
+    if (action == 'clear') {
+      final file = File(path);
+      try {
+        if (file.existsSync()) await file.delete();
+      } on FileSystemException catch (e) {
+        stderrSink('lintcrux: could not delete $path: ${e.message}');
+        return CliExitCode.runFailed;
+      }
+      stdoutSink('lintcrux: cleared baseline $path');
+      return CliExitCode.clean;
+    }
+
+    final runArgs = cliArgs;
+    return await signalGuard.run(stderrSink: stderrSink, () async {
+      final telemetry = await telemetryResolver();
+      try {
+        final result = await _execute(runArgs, telemetry);
+        final reporter = HeadlessReporter(
+          relativeTo: Directory.current.path,
+          quiet: runArgs.quiet,
+        );
+        reporter.stderrLines(result).forEach(stderrSink);
+        reporter.stdoutLines(result).forEach(stdoutSink);
+        if (!_freezable(result.exitCode)) {
+          stderrSink(
+            'lintcrux: the run failed, so no baseline was written. '
+            'Freezing a partial run would exempt every finding the failed '
+            'engine would have reported.',
+          );
+          return result.exitCode;
+        }
+        final now = DateTime.now().toUtc();
+        final baseline = LintBaseline(
+          baselineId: 'cli-${now.millisecondsSinceEpoch}',
+          createdAt: now,
+          createdBy:
+              Platform.environment['USER'] ?? Platform.environment['USERNAME'],
+          projectPath: projectRoot,
+          frozenViolations: <BaselineViolation>[
+            for (final v in result.reportableViolations)
+              BaselineViolation.fromViolation(v, projectRoot: projectRoot),
+          ],
+        );
+        try {
+          await writeJsonAtomic(File(path), baseline.toJson());
+        } on FileSystemException catch (e) {
+          stderrSink('lintcrux: could not write $path: ${e.message}');
+          return CliExitCode.runFailed;
+        }
+        stdoutSink(
+          'lintcrux: froze ${baseline.frozenCount} violation(s) into $path',
+        );
+        // `clean`, not the lint's own code: the command did what it was
+        // asked. Gating on the findings it just froze would fail every
+        // first `baseline set`.
+        return CliExitCode.clean;
+      } finally {
+        await telemetry.flush();
+      }
+    });
+  }
+
+  /// Whether a run that exited [code] is complete enough to freeze: it
+  /// reported findings, failed a gate on them, or neither. A run that did
+  /// not work, or never started, is not.
+  static bool _freezable(int code) =>
+      code == CliExitCode.clean ||
+      code == CliExitCode.violations ||
+      code == CliExitCode.newViolations ||
+      code == CliExitCode.overThreshold;
 
   /// Runs the pipeline. Split out so the Pro CLI can wrap it.
   Future<HeadlessRunResult> _execute(

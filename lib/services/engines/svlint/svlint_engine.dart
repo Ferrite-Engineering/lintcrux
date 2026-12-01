@@ -11,7 +11,9 @@ import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
 import 'package:lintcrux/services/engines/engine_run_context.dart';
 import 'package:lintcrux/services/engines/process_runner.dart';
+import 'package:lintcrux/services/engines/svlint/svlint_exclude_paths.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_parser.dart';
+import 'package:path/path.dart' as p;
 
 /// LintCrux [LintEngine] wrapper around `svlint`.
 ///
@@ -28,6 +30,13 @@ import 'package:lintcrux/services/engines/svlint/svlint_parser.dart';
 /// adds `--config <path>` so svlint applies the project's rule selection
 /// even to sources that live outside the root. Overridden when the caller
 /// sets `configPath` in [LintRunRequest.options].
+///
+/// svlint skips a file that its configuration's `exclude_paths` names, but
+/// LintCrux hands it every source by name, so the engine honors that list
+/// itself: a source the list names is left out of the run
+/// ([lintedSources]). When it names every source, svlint would lint
+/// nothing, and the engine reports an [EngineRunFailedException] instead of
+/// a clean run.
 ///
 /// Svlint exits 0 on a clean run, 1 when a rule failed, and 2 when the
 /// invocation itself failed (an unknown option, a source it could not
@@ -119,8 +128,22 @@ class SvlintEngine implements LintEngine {
   @override
   Stream<Violation> run(LintRunRequest request) async* {
     final exe = _resolveExecutable(request.binary);
-    final args = _buildArgs(request);
     final root = engineRootPath(request, configuredRoot: projectRoot);
+    final configPath = _configPathFor(request);
+    final sources = lintedSources(request, configPath: configPath, root: root);
+    if (sources.isEmpty && request.sourceFiles.isNotEmpty) {
+      // Every source matched exclude_paths. Reporting "Completed, 0
+      // violations" would claim svlint checked files it never saw.
+      throw EngineRunFailedException(
+        engineId: id,
+        exitCode: -1,
+        reason:
+            'every source file matches exclude_paths in $configPath, so '
+            'svlint linted nothing',
+        resolvedPath: exe,
+      );
+    }
+    final args = _buildArgs(request, configPath, sources);
     final parser = SvlintParser(rootPath: root);
 
     final LintProcess proc;
@@ -221,12 +244,61 @@ class SvlintEngine implements LintEngine {
     }
   }
 
-  List<String> _buildArgs(LintRunRequest request) {
-    final args = <String>[];
+  /// The configuration svlint is given: the `configPath` option when set,
+  /// else the project root's `.svlint.toml`, else none.
+  String? _configPathFor(LintRunRequest request) {
     final explicitConfig = request.options['configPath'];
-    final configPath = explicitConfig is String && explicitConfig.isNotEmpty
+    return explicitConfig is String && explicitConfig.isNotEmpty
         ? explicitConfig
         : resolveConfigPath(request.projectRoot);
+  }
+
+  /// The sources svlint is handed: [LintRunRequest.sourceFiles] without the
+  /// ones the configuration's `exclude_paths` names ([SvlintExcludePaths]).
+  ///
+  /// svlint matches each pattern against a path as it was given, and it runs
+  /// in [root], so a source is matched by its path relative to [root],
+  /// `/`-separated on every host. A configuration that cannot be read, or
+  /// whose `exclude_paths` cannot be, excludes nothing. Public for tests.
+  List<String> lintedSources(
+    LintRunRequest request, {
+    required String? configPath,
+    required String root,
+    p.Context? context,
+  }) {
+    if (configPath == null) return request.sourceFiles;
+    final String text;
+    try {
+      text = File(configPath).readAsStringSync();
+    } on FileSystemException {
+      return request.sourceFiles;
+    } on FormatException {
+      return request.sourceFiles;
+    }
+    final exclude = SvlintExcludePaths.parse(text);
+    if (exclude == null || exclude.patterns.isEmpty) {
+      return request.sourceFiles;
+    }
+    final ctx = context ?? p.context;
+    return <String>[
+      for (final source in request.sourceFiles)
+        if (!exclude.excludes(_matchedPath(source, root, ctx))) source,
+    ];
+  }
+
+  static String _matchedPath(String source, String root, p.Context ctx) {
+    final relative = root.isNotEmpty && ctx.isAbsolute(source)
+        ? ctx.relative(source, from: root)
+        : source;
+    return ctx.split(relative).join('/');
+  }
+
+  List<String> _buildArgs(
+    LintRunRequest request,
+    String? configPath,
+    List<String> sources,
+  ) {
+    final args = <String>[];
     if (configPath != null) {
       args
         ..add('--config')
@@ -235,7 +307,7 @@ class SvlintEngine implements LintEngine {
     args
       ..addAll(request.binary.extraArgs)
       ..addAll(engineStringListOption(request, kExtraOptionsKey))
-      ..addAll(request.sourceFiles);
+      ..addAll(sources);
     return args;
   }
 }
