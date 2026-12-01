@@ -28,6 +28,7 @@ The `lintcrux` binary runs without a window. It loads a project, runs the config
 - `lintcrux project.lintcrux`: run all configured engines and print the findings and a summary. Exits `0`: a bare run is a report, not a gate.
 - `lintcrux project.lintcrux --exit-code`: exit `1` on any unwaived finding.
 - `lintcrux project.lintcrux --fail-on-new-violations`: exit `2` only on findings not in the [baseline](baselines.md).
+- `lintcrux baseline set project.lintcrux`: freeze the run's findings into that baseline, with no license (see [CLI invocation](cli/invocation.md#lintcrux-baseline)).
 - `lintcrux project.lintcrux --export sarif --out lint.sarif`: emit SARIF for upload.
 
 The exit codes are disjoint on purpose. Most lint binaries exit non-zero *because* they found violations, `verible-verilog-lint` does exactly that, so "non-zero" alone tells you nothing about whether the tool worked. LintCrux keeps the two apart:

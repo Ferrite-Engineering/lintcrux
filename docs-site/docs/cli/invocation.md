@@ -86,7 +86,7 @@ clean run over zero files.
 | `--sarif <out.sarif>` | Shorthand for `--export sarif --out <path>`. |
 | `--relative-to <dir>` | From 1.2: the directory the file paths in a JSON, CSV or HTML export are written relative to. Defaults to the project root. A path outside it stays absolute. SARIF uses `--sarif-root`. |
 | `--sarif-root <dir>` | The directory SARIF paths are written relative to and declared as `%SRCROOT%`. Defaults to the nearest enclosing git repository root of the project, else the project root. GitHub code scanning resolves paths against the repository root, so set this only when the checkout root is not the git root. |
-| `--baseline <path>` | Baseline file for `--fail-on-new-violations`. Defaults to `.lintcrux-baseline.json` in the project root. |
+| `--baseline <path>` | Baseline file for `--fail-on-new-violations`, and the file `lintcrux baseline set` writes. Defaults to `.lintcrux-baseline.json` in the project root. |
 | `--exit-code` | Exit `1` when any non-suppressed violation remains. |
 | `--fail-on-new-violations` | Exit `2` when a violation is absent from the baseline. Pre-existing findings do not fail the build. Composes with `--exit-code`. |
 | `--allow-missing-engines` | Treat an engine whose binary cannot be found as skipped rather than as a run failure. Off by default: see [Missing engines](#missing-engines). |
@@ -127,10 +127,11 @@ invocation, as the [CI cookbook](../cookbook/ci-integration.md) does.
 
 ## Subcommands
 
-From 2.0 the headless binary answers three subcommands before it reads the
-rest of the command line. Each is the command-line form of a tool the
-[MCP server](#lintcrux-mcp) offers, with the same inputs and the same
-output. `lintcrux <command> --help` prints that command's usage.
+From 2.0 the headless binary answers four subcommands before it reads the
+rest of the command line. `rule` and `waivers` are the command-line form of
+a tool the [MCP server](#lintcrux-mcp) offers, with the same inputs and the
+same output; `baseline` writes the baseline file and is not offered to an
+agent. `lintcrux <command> --help` prints that command's usage.
 
 ### `lintcrux rule`
 
@@ -158,6 +159,24 @@ entry gives its kind, the rule, where it is written (`file:line`) and a
 pattern. No engine runs. A project with managed waivers
 (`.lintcrux-waivers.json`) needs LintCrux Pro to read them: the open-core
 binary says so in a `licence.withheld` warning and leaves them out.
+
+### `lintcrux baseline`
+
+```
+lintcrux baseline set [options] <project>
+lintcrux baseline clear [options] <project>
+```
+
+`baseline set` runs the lint as the plain command line does, with the same
+options, and freezes every finding no waiver or pragma suppresses into the
+baseline file `--fail-on-new-violations` reads: `.lintcrux-baseline.json`
+in the project root, or `--baseline <path>`. It prints
+`lintcrux: froze N violation(s) into <path>` and exits `0`, also when it
+froze findings, because that is what it was asked to do. A run that did not
+work (exit `3`, `64` or `65`) writes nothing, leaves an existing baseline
+as it was, and exits with its own code. `baseline clear` deletes the file
+and exits `0`, also when there was none. Neither needs a license, and
+neither accepts `--json`. See [Baselines](#baselines).
 
 ### `lintcrux mcp`
 
@@ -355,9 +374,13 @@ regression. The file component is relative to the project root (a
 source outside the root keeps its absolute path), so a baseline matches
 from any checkout location.
 
-The baseline file is **written by LintCrux Pro**
-(`lintcrux_pro baseline set`, or `Tools → Set Baseline from Current
-Run…` in the desktop app); the open-core CLI reads it. With no baseline present, every
+The free CLI writes the baseline file:
+[`lintcrux baseline set`](#lintcrux-baseline) freezes a run into it and
+`lintcrux baseline clear` deletes it, with no license. LintCrux Pro writes
+the same file from `lintcrux_pro baseline set` (which freezes the Pro run,
+with managed waivers applied and the Pro CDC findings in it) and from
+`Tools → Set Baseline from Current Run…` in the desktop app. With no
+baseline present, every
 violation counts as new and the run exits `2`, with a note saying where
 the file was looked for. That is strict, not broken: you get a
 fail-on-anything gate until you have a baseline to relax it with.

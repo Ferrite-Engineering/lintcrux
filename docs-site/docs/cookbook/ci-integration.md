@@ -266,12 +266,15 @@ The realistic starting position on an existing codebase is thousands of
 findings. Fixing them all before turning on a gate is not going to
 happen, so gate on the *delta* instead:
 
-1. Snapshot the current state with **LintCrux Pro**, from any checkout
-   of the repository:
+1. Snapshot the current state, from any checkout of the repository:
 
     ```bash
-    lintcrux_pro baseline set rtl/project.lintcrux
+    lintcrux baseline set rtl/project.lintcrux
     ```
+
+    The free binary needs no license for this. With LintCrux Pro,
+    `lintcrux_pro baseline set` freezes the Pro run instead, with the
+    project's managed waivers applied and the Pro CDC findings in it.
 
 2. Commit the emitted `rtl/.lintcrux-baseline.json`.
 
@@ -289,13 +292,12 @@ is relative to the project root, so a baseline recorded in
 `/Users/alice/src/soc` matches the same findings in
 `/home/runner/work/soc/soc`.
 
-Writing a baseline is a Pro feature; reading one is not. With no
-baseline file present the gate still runs: it just treats every
-violation as new and exits `2`, with a note saying where it looked.
-Strict, not broken.
+Writing a baseline and reading one are both free. With no baseline
+file present the gate still runs: it just treats every violation as new
+and exits `2`, with a note saying where it looked. Strict, not broken.
 
-Re-baseline after a cleanup: `lintcrux_pro baseline clear` then
-`baseline set` again.
+Re-baseline after a cleanup: `lintcrux baseline clear` then
+`lintcrux baseline set` again (or the same two with `lintcrux_pro`).
 
 ## Recording trends from CI
 
