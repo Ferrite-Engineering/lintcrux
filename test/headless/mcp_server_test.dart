@@ -346,6 +346,11 @@ void main() {
         await expectRefused('lint', <String, Object?>{
           'project': 'named.lintcrux',
         });
+        // The command takes a `.lintcrux` positional as the project, so the
+        // same project given as a `files` entry is held to the same rule.
+        await expectRefused('lint', <String, Object?>{
+          'files': <String>['named.lintcrux'],
+        });
       }
     });
 
@@ -377,6 +382,19 @@ void main() {
       await expectRefused('lint', <String, Object?>{
         'project': 'flags.lintcrux',
       });
+      await expectRefused('lint', <String, Object?>{
+        'files': <String>['flags.lintcrux'],
+      });
+    });
+
+    test('a clean project given as files still runs', () async {
+      // The check reads a `.lintcrux` in files; one that names only paths
+      // inside the root is not refused by it.
+      final doc = await call('lint', <String, Object?>{
+        'files': <String>['design/design.lintcrux'],
+      });
+      expect(doc['outcome'], 'completed');
+      expect(engine('verilator').requests, hasLength(1));
     });
   });
 

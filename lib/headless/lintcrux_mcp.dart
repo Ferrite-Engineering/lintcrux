@@ -131,9 +131,13 @@ McpTelemetry lintcruxMcpTelemetry() => McpTelemetry.desktop(
   ),
 );
 
-/// The `named-files` check of `lint` and `waivers`: the `.lintcrux` the call
-/// names is read the way the command will read it, and every file and
+/// The `named-files` check of `lint` and `waivers`: every `.lintcrux` the
+/// call names is read the way the command will read it, and every file and
 /// directory it names must be inside the root.
+///
+/// A project can arrive as `project` or as a `files` entry (the command
+/// takes any `.lintcrux` positional as the project), so both are checked
+/// by the same rule.
 ///
 /// A project that cannot be read is left to the command, which says why in
 /// its own document; nothing it names is opened first. A project that hands
@@ -144,12 +148,28 @@ Future<RefusedPath?> checkProjectFiles(
   McpArguments arguments,
   Confinement confinement,
 ) async {
-  final projectPath = arguments.values['project'];
-  if (projectPath is! String) return null;
-  if (p.extension(projectPath).toLowerCase() !=
-      HeadlessInputResolver.projectExtension) {
-    return null;
+  final values = arguments.values;
+  final candidates = <String>[
+    if (values['project'] case final String s) s,
+    if (values['files'] case final List<Object?> l)
+      for (final s in l)
+        if (s is String) s,
+  ];
+  for (final path in candidates) {
+    if (p.extension(path).toLowerCase() !=
+        HeadlessInputResolver.projectExtension) {
+      continue;
+    }
+    final refused = await _checkOneProject(path, confinement);
+    if (refused != null) return refused;
   }
+  return null;
+}
+
+Future<RefusedPath?> _checkOneProject(
+  String projectPath,
+  Confinement confinement,
+) async {
   if (!File(projectPath).existsSync()) return null;
   final LintProject project;
   try {
