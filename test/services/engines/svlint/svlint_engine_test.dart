@@ -8,6 +8,7 @@ import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_engine.dart';
+import 'package:path/path.dart' as p;
 
 import '../fake_process_runner.dart';
 
@@ -456,6 +457,131 @@ void main() {
         fake.invocations.single.arguments,
         containsAllInOrder(['--config', '${root.path}/.svlint.toml']),
       );
+    });
+
+    group('exclude_paths', () {
+      LintRunRequest request() => LintRunRequest(
+        sourceFiles: <String>[
+          '${root.path}/rtl/top.sv',
+          '${root.path}/rtl/external_lib/fifo.sv',
+          '${root.path}/rtl/external_lib/sub/ram.sv',
+          '${root.path}/rtl/uart.sv',
+        ],
+        binary: const EngineBinaryConfig.system(),
+        language: HdlLanguage.systemVerilog,
+        projectRoot: root.path,
+      );
+
+      Future<List<String>> argv(String toml) async {
+        File('${root.path}/.svlint.toml').writeAsStringSync(toml);
+        final fake = FakeProcessRunner();
+        await SvlintEngine(runner: fake).run(request()).toList();
+        return fake.invocations.single.arguments;
+      }
+
+      test('drops the sources the list names and keeps the rest', () async {
+        final args = await argv(
+          '[option]\nexclude_paths = ["external_lib/"]\n\n[rules]\n',
+        );
+        expect(
+          args,
+          containsAllInOrder(<String>[
+            '--config',
+            '${root.path}/.svlint.toml',
+            '${root.path}/rtl/top.sv',
+            '${root.path}/rtl/uart.sv',
+          ]),
+        );
+        expect(args.where((a) => a.contains('external_lib')), isEmpty);
+      });
+
+      test(
+        'a pattern is a regular expression over the relative path',
+        () async {
+          // A literal string, over several lines, with a comment and a
+          // trailing comma: the shapes svlint's own TOML reader accepts.
+          const toml = r'''
+[option]
+exclude_paths = [
+  '^rtl/uart\.sv$',  # one file
+]
+''';
+          final args = await argv(toml);
+          expect(args, isNot(contains('${root.path}/rtl/uart.sv')));
+          expect(args, contains('${root.path}/rtl/top.sv'));
+          expect(args, contains('${root.path}/rtl/external_lib/fifo.sv'));
+        },
+      );
+
+      test('a malformed list leaves the sources unchanged', () async {
+        final args = await argv('[option]\nexclude_paths = ["external_lib/"\n');
+        expect(
+          args,
+          containsAllInOrder(request().sourceFiles),
+        );
+      });
+
+      test(
+        'an invalid regular expression leaves the sources unchanged',
+        () async {
+          final args = await argv(
+            '[option]\nexclude_paths = ["external_lib/("]\n',
+          );
+          expect(args, containsAllInOrder(request().sourceFiles));
+        },
+      );
+
+      test(
+        "the key outside [option] is not svlint's and is ignored",
+        () async {
+          final args = await argv(
+            '[rules]\nexclude_paths = ["external_lib/"]\n',
+          );
+          expect(args, containsAllInOrder(request().sourceFiles));
+        },
+      );
+
+      test(
+        'a list that names every source is a failed run, not a clean one',
+        () async {
+          File('${root.path}/.svlint.toml').writeAsStringSync(
+            '[option]\nexclude_paths = ["rtl/"]\n',
+          );
+          final fake = FakeProcessRunner();
+          await expectLater(
+            SvlintEngine(runner: fake).run(request()).toList(),
+            throwsA(
+              isA<EngineRunFailedException>().having(
+                (e) => e.reason,
+                'reason',
+                contains('exclude_paths'),
+              ),
+            ),
+          );
+          expect(fake.invocations, isEmpty);
+        },
+      );
+
+      test('Windows paths are matched by their / form', () {
+        final engine = SvlintEngine();
+        File('${root.path}/.svlint.toml').writeAsStringSync(
+          '[option]\nexclude_paths = ["^rtl/external_lib/"]\n',
+        );
+        final kept = engine.lintedSources(
+          const LintRunRequest(
+            sourceFiles: <String>[
+              r'C:\work\proj\rtl\top.sv',
+              r'C:\work\proj\rtl\external_lib\fifo.sv',
+            ],
+            binary: EngineBinaryConfig.system(),
+            language: HdlLanguage.systemVerilog,
+          ),
+          configPath: '${root.path}/.svlint.toml',
+          root: r'C:\work\proj',
+          context: p.windows,
+        );
+        expect(kept, <String>[r'C:\work\proj\rtl\top.sv']);
+      });
     });
   });
 }

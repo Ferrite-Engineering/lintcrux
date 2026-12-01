@@ -162,9 +162,9 @@ class CliArgs {
   /// `--baseline <file>`.
   ///
   /// `null` means "look for `.lintcrux-baseline.json` in the project
-  /// root". A baseline file is *written* by LintCrux Pro's baseline
-  /// workflow; the open-core CLI only reads it, which is all a CI gate
-  /// needs (see `CliBaselineReader`).
+  /// root". The same option names the file `lintcrux baseline set` writes
+  /// and `lintcrux baseline clear` deletes (see `LintcruxCli`); a lint run
+  /// only reads it (see `CliBaselineReader`).
   final String? baselinePath;
 
   /// When `true` (the `--fail-on-new-violations` flag), the process

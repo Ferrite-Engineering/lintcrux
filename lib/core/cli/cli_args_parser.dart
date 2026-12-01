@@ -280,6 +280,7 @@ class CliArgsParser {
 Usage: lintcrux [options] [path...]
        lintcrux rule <engine>/<rule> --json
        lintcrux waivers <project.lintcrux> --json
+       lintcrux baseline set|clear [options] <project>
        lintcrux mcp [--root <dir>]
 
 Aggregate Verilog/SystemVerilog/VHDL lint output across multiple
@@ -293,8 +294,10 @@ No window is opened. The desktop app shares this argument parser.
 With --json the findings are written to stdout as one JSON document, the
 same document `lintcrux mcp` returns to an agent; the exit codes below
 are unchanged. `rule` describes one rule, `waivers` lists the waivers in
-force for a project, and `mcp` serves lint, rule and waivers as Model
-Context Protocol tools on stdin and stdout (`lintcrux <command> --help`).
+force for a project, `baseline set` runs the lint and freezes its findings
+into the baseline file (`baseline clear` deletes it), and `mcp` serves
+lint, rule and waivers as Model Context Protocol tools on stdin and stdout
+(`lintcrux <command> --help`).
 
 Positional arguments:
   path                  One or more files to lint. May be:
@@ -326,6 +329,7 @@ Examples:
   lintcrux foo.v bar.sv --top top_module --engine verilator
   lintcrux project.lintcrux --export sarif --out lint.sarif --exit-code
   lintcrux project.lintcrux --fail-on-new-violations
+  lintcrux baseline set project.lintcrux
   lintcrux project.lintcrux --config ci-overrides.lintcrux --exit-code
   lintcrux top.v --top top --constraints pins.pcf
 ''';
@@ -440,7 +444,7 @@ Examples:
         help:
             'Baseline file consulted by --fail-on-new-violations. '
             'Defaults to .lintcrux-baseline.json in the project root. '
-            'Baselines are written by LintCrux Pro; the CLI reads them.',
+            '`lintcrux baseline set` writes it.',
       )
       ..addOption(
         'session',

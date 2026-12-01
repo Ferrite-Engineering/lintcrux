@@ -65,7 +65,7 @@ See `VERIFICATION_GUIDE.md` §4.
 - [ ] `perEngineOptions.ghdl.std` (`--std=<value>`) and `syntaxOnly` (`ghdl -s` in place of `ghdl -a`), and `perEngineOptions.<engine>.extraOptions` for `slang`, `ghdl`, `verible` and `svlint` (raw flags before the sources, as `verilator` already had), reach the tool from the project file; a non-string `std` and a flag the tool rejects fail the engine rather than ending clean — `[Coverage: UNIT]` (`test/services/engines/ghdl/ghdl_engine_options_test.dart`, `test/services/engines/engine_run_context_test.dart`, `test/services/headless/headless_project_layout_test.dart`) + `[Coverage: MANUAL]` (real GHDL on a VHDL-2008 design)
 - [ ] `verilator.json` covers every code the installed Verilator accepts, each with the `verilator.org/warn/<CODE>` help link — `[Coverage: UNIT]` (`rule_database_test.dart`)
 - [ ] **Project-fixture goldens are captured, never authored.** `dart run tool/capture_project_fixtures.dart` reproduces every `expected.sarif.json` byte-for-byte; each fixture's `capture.json` names the binary and version behind it, and any engine the host lacked is listed under `unverified` with a reason — `[Coverage: GOLDEN]` (`project_fixture_golden_test.dart`) + `[Coverage: MANUAL]` (re-capture on a host with all engines)
-- [ ] Tier-gate: engine aggregation is Open Core; only engine-native pragmas are free (managed waivers / baseline / trends are Pro) — `[Coverage: MANUAL]`
+- [ ] Tier-gate: engine aggregation is Open Core; only engine-native pragmas are free (managed waivers / the desktop baseline workflow / trends are Pro; `lintcrux baseline set` is free) — `[Coverage: MANUAL]`
 
 ## Yosys Checks + VHDL Foundation
 

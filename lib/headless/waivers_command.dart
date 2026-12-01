@@ -3,9 +3,10 @@
 
 /// `lintcrux waivers <project> --json`: the waivers in force for a project.
 ///
-/// Read only. There is no command that writes a waiver or a baseline: an
-/// agent that could waive a finding could make any lint run clean, and a
-/// waiver is a person's decision.
+/// Read only. No MCP tool writes a waiver or a baseline: an agent that
+/// could waive a finding could make any lint run clean, and a waiver is a
+/// person's decision. A person freezes a baseline from the command line
+/// with `lintcrux baseline set`, which the MCP server does not offer.
 ///
 /// What the open-core command line lists:
 ///

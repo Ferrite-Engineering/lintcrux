@@ -2178,8 +2178,8 @@ convenience, the code is the contract.
     Expected: lints without a project file; the synthetic project is
     rooted at the sources' common ancestor.
 14. **`--fail-on-new-violations`, both directions.** This needs a
-    baseline, which LintCrux **Pro** writes — see the Pro guide's
-    `baseline set` section. With a baseline in place:
+    baseline: `lintcrux baseline set project.lintcrux` writes one (14a).
+    With a baseline in place:
     - unchanged tree → `0 new, N pre-existing`, exit `0`;
     - introduce a violation → the new line is annotated `(new)`, the
       summary reads `1 new`, exit `2`;
@@ -2199,6 +2199,21 @@ convenience, the code is the contract.
       `0 new`, exit `0`. Automated in
       `test/services/baseline/baseline_1_2_compatibility_test.dart`
       against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`.
+14a. **`lintcrux baseline set` and `baseline clear`.** No licence file
+    anywhere. `lintcrux baseline set project.lintcrux` prints the run, then
+    `lintcrux: froze N violation(s) into <project>/.lintcrux-baseline.json`,
+    exit `0` even with findings; `--baseline <path>` writes there instead.
+    The next `lintcrux project.lintcrux --fail-on-new-violations` exits
+    `0`. Make an engine fail (a bad `--verilator-path`): `baseline set`
+    exits `3`, says no baseline was written, and an existing file is left
+    as it was. `baseline clear` deletes the file and exits `0`, also when
+    there is none. Automated in `test/core/cli/lintcrux_cli_baseline_test.dart`.
+14b. **svlint `exclude_paths`.** A `.svlint.toml` in the project root with
+    `[option]` `exclude_paths = ["external_lib/"]` and a source under
+    `rtl/external_lib/`. Expected: no svlint finding in that file; the
+    other engines still lint it. A list that names every source makes the
+    svlint run fail (exit `3`) rather than report a clean run. Automated in
+    `test/services/engines/svlint/svlint_engine_test.dart`.
 15. **Corrupt baseline.** Truncate `.lintcrux-baseline.json`. Expected:
     exit `3`, not a silent pass. A gate that cannot read its baseline
     must not wave the build through.
@@ -2253,13 +2268,16 @@ works in a free build, under both `kBetaPeriod = true` and
 `kBetaPeriod = false`; there is no tier check anywhere in
 `HeadlessRunner`, and `lintcrux --help` carries no `(PRO)` suffix.
 
-The one tier-adjacent seam is the baseline: `--fail-on-new-violations`
-**reads** `.lintcrux-baseline.json`, and only LintCrux Pro **writes**
-one. An open-core user who runs the gate with no baseline gets the
-strict reading (everything new, exit `2`) plus a note explaining where
-the file was sought — a working gate, not a broken one. Verify both:
+The baseline file is not gated either: `--fail-on-new-violations`
+**reads** `.lintcrux-baseline.json`, and the free `lintcrux baseline set`
+**writes** it, as LintCrux Pro does. A user who runs the gate with no
+baseline gets the strict reading (everything new, exit `2`) plus a note
+explaining where the file was sought: a working gate, not a broken one.
+Verify:
 
 - **Open-core build, no baseline** → exit `2` + the note. Never exit `0`.
+- **Open-core build, `lintcrux baseline set` with no licence** → the file
+  is written and the gate honors it.
 - **Open-core build, Pro-written baseline present** → the gate honors it
   fully. Reading a baseline is not gated.
 

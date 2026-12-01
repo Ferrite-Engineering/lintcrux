@@ -12,19 +12,19 @@ import 'package:path/path.dart' as p;
 ///
 /// ### Why a *reader* lives in open core
 ///
-/// The baseline **workflow** — snapshotting a run, rebasing, the
-/// Baseline Diff screen, the audit trail — is Pro-tier, and its
-/// persistence lives in the Pro overlay's `JsonFileBaselineStore`. What
-/// is open-core is everything a CI gate actually needs: the
-/// [LintBaseline] model with its own `fromJson`, the pure
-/// [BaselineFilter] classifier, and this reader. The [BaselineStore]
-/// interface doc already names "the CLI `--fail-on-new-violations`
-/// runner" as one of its consumers.
+/// The desktop baseline **workflow** (the Baseline Diff screen, the
+/// rebase flow, the audit trail) is Pro-tier, and its persistence lives in
+/// the Pro overlay's `JsonFileBaselineStore`. What is open-core is
+/// everything a CI job needs: the [LintBaseline] model with its own
+/// `fromJson`, the pure [BaselineFilter] classifier, this reader, and
+/// `lintcrux baseline set` (`LintcruxCli`), which freezes a run into the
+/// same file with the same schema. The [BaselineStore] interface doc
+/// already names "the CLI `--fail-on-new-violations` runner" as one of its
+/// consumers.
 ///
-/// So the division is: LintCrux Pro **writes** `.lintcrux-baseline.json`;
-/// anyone's CI **reads** it. A team that has not bought Pro gets a gate
-/// with no baseline, which [BaselineFilter] correctly classifies as
-/// "every violation is new" — a strict gate rather than a broken one.
+/// A project that has never been baselined gets a gate with no baseline,
+/// which [BaselineFilter] correctly classifies as "every violation is
+/// new": a strict gate rather than a broken one.
 ///
 /// Missing file is not an error: `--fail-on-new-violations` on a project
 /// that has never been baselined is the strict-from-day-one case, and
@@ -33,8 +33,8 @@ class CliBaselineReader {
   /// Creates a [CliBaselineReader].
   const CliBaselineReader();
 
-  /// The conventional baseline filename inside a project root. Matches
-  /// what the Pro `JsonFileBaselineStore` writes.
+  /// The conventional baseline filename inside a project root: what
+  /// `lintcrux baseline set` and the Pro `JsonFileBaselineStore` write.
   static const String defaultFileName = '.lintcrux-baseline.json';
 
   /// Resolves which file to read.
