@@ -603,7 +603,7 @@
       }
     }
   },
-  "emptyCanvasTitle": "LintCrux에 오신 것을 환영합니다",
+  "emptyCanvasTitle": "LintCrux",
   "@emptyCanvasTitle": {
     "description": "Headline rendered in the empty-canvas state when no tabs are open."
   },
@@ -667,7 +667,7 @@
   "@settingsGeneralDefaultFilterLabel": {
     "description": "Settings → General label for the saved-filter-preset dropdown that controls which filter set is active on app launch."
   },
-  "settingsGeneralDefaultFilterNone": "없음 — 모든 위반 표시",
+  "settingsGeneralDefaultFilterNone": "없음: 모든 위반 표시",
   "@settingsGeneralDefaultFilterNone": {
     "description": "Settings → General dropdown option indicating no default filter preset is selected."
   },
@@ -842,7 +842,7 @@
       }
     }
   },
-  "engineConfigBinaryProbeFailure": "버전을 감지할 수 없습니다 — 바이너리가 없거나 호환되지 않을 수 있습니다.",
+  "engineConfigBinaryProbeFailure": "버전을 감지할 수 없습니다: 바이너리가 없거나 호환되지 않을 수 있습니다.",
   "@engineConfigBinaryProbeFailure": {
     "description": "Status text shown when the version probe returned null / exited non-zero."
   },
@@ -1021,7 +1021,7 @@
       }
     }
   },
-  "emptyCanvasSuiteFooter": "EDACrux 제품군의 일원 — edacrux.app",
+  "emptyCanvasSuiteFooter": "EDACrux 제품군의 일원: edacrux.app",
   "@emptyCanvasSuiteFooter": {
     "description": "Suite-membership line at the foot of the empty-canvas (welcome) screen. The whole line is a link to the EDACrux suite site. \"edacrux.app\" must appear verbatim — the widget splits the sentence around it to underline the domain — but a translation that drops it still renders and is still followable, just without an underlined segment. \"EDACrux\" is one word and is never translated."
   },
@@ -1286,8 +1286,8 @@
   "@tierBadgeEnterpriseSemantic": {
     "description": "Screen-reader phrase rendered on the Enterprise-tier badge chip."
   },
-  "editionMenuLine": "{edition} 에디션 — {identity}",
-  "editionMenuLineOrganization": "{edition} 에디션 — 조직에서 라이선스를 부여함",
+  "editionMenuLine": "{edition} 에디션: {identity}",
+  "editionMenuLineOrganization": "{edition} 에디션: 조직에서 라이선스를 부여함",
   "editionNameEducational": "교육용",
   "editionNamePro": "Pro",
   "editionNameEnterprise": "Enterprise",
@@ -1302,7 +1302,7 @@
   "@tierBadgeEduSemantic": {
     "description": "Screen-reader phrase rendered on the Educational license badge chip."
   },
-  "actionCloseActiveProject": "활성 프로젝트 닫기",
+  "actionCloseActiveProject": "프로젝트 닫기",
   "@actionCloseActiveProject": {
     "description": "Menu / command palette label for the action that closes the currently-active project tab in the multi-project workspace."
   },
@@ -1474,7 +1474,7 @@
   "issueReporterCategoryAppEnv": "앱 및 환경",
   "issueReporterCategoryAppEnvDescription": "버전, 빌드 SHA, 플랫폼, 운영 체제, 화면 DPI, 로캘, SDK 버전.",
   "issueReporterCategorySession": "세션 상태",
-  "issueReporterCategorySessionDescription": "엔진 이름과 버전, 위반 및 면제 개수만 — 파일 경로나 소스 내용은 포함되지 않습니다.",
+  "issueReporterCategorySessionDescription": "엔진 이름과 버전, 위반 및 면제 개수만(파일 경로나 소스 내용은 포함되지 않음).",
   "issueReporterCategoryLog": "진단 정보",
   "issueReporterCategoryLogDescription": "이번 세션에서 기록된 최근 경고와 오류.",
   "issueReporterCategoryScreenshot": "스크린샷",
@@ -1482,8 +1482,8 @@
   "issueReporterLockedCategorySemantics": "항상 포함됨",
   "issueReporterSubmitButton": "제출",
   "issueReporterCancelButton": "취소",
-  "issueReporterOpenedToast": "GitHub 이슈가 열렸습니다 — 클립보드에서 본문에 붙여넣은 다음 스크린샷을 끌어다 놓으세요.",
-  "issueReporterOpenedToastPrefilled": "보고서가 미리 입력된 상태로 GitHub 이슈가 열렸습니다 — 캡처한 스크린샷이 있으면 끌어다 놓으세요.",
+  "issueReporterOpenedToast": "GitHub 이슈가 열렸습니다. 클립보드에서 본문에 붙여넣은 다음 스크린샷을 끌어다 놓으세요.",
+  "issueReporterOpenedToastPrefilled": "보고서가 미리 입력된 상태로 GitHub 이슈가 열렸습니다. 캡처한 스크린샷이 있으면 끌어다 놓으세요.",
   "issueReporterScreenshotSaved": "스크린샷을 {path}에 저장했습니다",
   "issueReporterEmptyLogPlaceholder": "(기록된 로그 항목 없음)",
   "issueReporterEmptySessionLogPlaceholder": "(이번 세션에 기록된 오류나 경고 없음)",
@@ -1627,7 +1627,7 @@
   "@bookmarkColumnIconStaleTooltip": {
     "description": "Tooltip suffix appended when a bookmark hasn't been re-seen on recent lint runs, hinting that the underlying violation may have been resolved."
   },
-  "bookmarkCountBadgeTooltip": "{count, plural, =0{북마크 없음} =1{북마크 1개} other{북마크 {count}개}} — 관리 패널 열기",
+  "bookmarkCountBadgeTooltip": "{count, plural, =0{북마크 없음} =1{북마크 1개} other{북마크 {count}개}}. 관리 패널 열기",
   "@bookmarkCountBadgeTooltip": {
     "description": "Tooltip for the bookmark count badge in the violations table top action row. Tapping opens the bookmark management panel.",
     "placeholders": {

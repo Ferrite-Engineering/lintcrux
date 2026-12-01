@@ -691,11 +691,11 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'cdc/reviewed-crossing':
       "An unprotected crossing that a cdc.yaml waive rule covers, reported as a note that carries the rule's reason.",
   'cdc/unsupported-sources':
-      'The design includes VHDL, which the CDC analysis does not read, so nothing was analysed.',
+      'The design includes VHDL, which the CDC analysis does not read, so nothing was analyzed.',
   'cdc/needs-slang-frontend':
-      'The design uses SystemVerilog packages that this Yosys cannot read without the yosys-slang frontend, so nothing was analysed.',
+      'The design uses SystemVerilog packages that this Yosys cannot read without the yosys-slang frontend, so nothing was analyzed.',
   'cdc/elaboration-failed':
-      'Yosys could not elaborate the design, so nothing was analysed.',
+      'Yosys could not elaborate the design, so nothing was analyzed.',
   'cdc/analysis-note':
       "Something the analysis could not do, such as resolve a register's clock or find more than one clock domain.",
   'cdc/summary':
@@ -711,7 +711,7 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'constraints/port-reassigned':
       'One port, or one bit of a bus, is placed on two different pins.',
   'constraints/unparsed-line':
-      'A constraint line that none of the readers recognises, reported so that a misspelt command is not silently ignored.',
+      'A constraint line that none of the readers recognizes, reported so that a misspelled command is not silently ignored.',
   'constraints/no-top-module':
       'Constraint files are listed but no top module is set, so there are no ports to check them against.',
   'constraints/unsupported-sources':

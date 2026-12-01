@@ -38,9 +38,10 @@ class _Rewording {
   final String newSuffix;
 }
 
-/// The CDC messages of LintCrux 1.2, which used em dashes, and their 2.0
-/// words. The old text is exactly what `cdc_engine.dart` and
-/// `cdc_domain_analysis.dart` produced at the v1.2.0 tag.
+/// The CDC messages of LintCrux 1.2, which used em dashes, and the messages
+/// 1.2 spelled the British way, with their 2.0 words. The old text is exactly
+/// what `cdc_engine.dart`, `cdc_domain_analysis.dart` and
+/// `constraint_checks.dart` produced at the v1.2.0 tag.
 const List<_Rewording> _rewordings = <_Rewording>[
   _Rewording(
     ruleId: 'cdc/combo-in-sync',
@@ -85,6 +86,28 @@ const List<_Rewording> _rewordings = <_Rewording>[
     oldSuffix: ' clock domain(s) found — no crossings possible',
     newPrefix: 'only ',
     newSuffix: ' clock domain(s) found, so no crossings are possible',
+  ),
+  // British spellings, 1.2 to 2.0.0-beta.1, in American English from 2.0.
+  _Rewording(
+    ruleId: 'cdc/summary',
+    oldPrefix: 'CDC analysed ',
+    oldSuffix: '',
+    newPrefix: 'CDC analyzed ',
+    newSuffix: '',
+  ),
+  _Rewording(
+    ruleId: 'cdc/analysis-note',
+    oldPrefix: 'no top module to analyse',
+    oldSuffix: '',
+    newPrefix: 'no top module to analyze',
+    newSuffix: '',
+  ),
+  _Rewording(
+    ruleId: 'constraints/unparsed-line',
+    oldPrefix: 'Line not recognised, so it was not checked: ',
+    oldSuffix: '',
+    newPrefix: 'Line not recognized, so it was not checked: ',
+    newSuffix: '',
   ),
 ];
 

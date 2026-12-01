@@ -208,7 +208,7 @@ class SarifFileLoader {
             if (_cancelled) {
               if (!completer.isCompleted) {
                 completer.completeError(
-                  const SarifLoadException('load cancelled'),
+                  const SarifLoadException('load canceled'),
                 );
               }
               return;

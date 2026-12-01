@@ -89,7 +89,8 @@ void main() {
         () => hits.add('new'),
       ],
     );
-    expect(find.text('Welcome to LintCrux'), findsOneWidget);
+    // The welcome title is the bare product name, as in every product.
+    expect(find.text('LintCrux'), findsOneWidget);
     expect(find.text('Open Project…'), findsOneWidget);
     expect(find.text('Open Workspace…'), findsOneWidget);
     expect(find.text('Open Session…'), findsOneWidget);

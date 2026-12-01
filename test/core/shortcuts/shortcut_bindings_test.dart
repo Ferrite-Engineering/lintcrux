@@ -148,8 +148,8 @@ void main() {
       // openAbout, openTabDiagnostics, and openAppDiagnostics are not in
       // this set: F1, Cmd/Ctrl+Shift+I and Cmd/Ctrl+Shift+M respectively
       // (WaveCrux parity).
-      // Session actions — palette / menu only.
-      LintcruxAction.saveSession,
+      // Opening a session is palette / menu only. Save Session As… is
+      // Cmd/Ctrl+Shift+S, the suite's "…As…" chord (test below).
       LintcruxAction.openSession,
       // Desktop SARIF report import (menu / palette / toolbar /
       // welcome only; no default keyboard accelerator).
@@ -210,8 +210,8 @@ void main() {
       // `defaultBindings()`, matching SimCrux. The rest stay menu /
       // palette only: reopenRecentProject is a shortcut to the switcher,
       // which has its own chord, and the pin / close-all pair are
-      // once-a-session commands.
-      LintcruxAction.closeActiveProject,
+      // once-a-session commands. Close Project is Cmd/Ctrl+Shift+W, as in
+      // NetCrux and SimCrux (test below).
       LintcruxAction.reopenRecentProject,
       LintcruxAction.pinActiveProject,
       LintcruxAction.closeAllProjects,
@@ -249,6 +249,28 @@ void main() {
           isFalse,
           reason: '${action.name} must remain menu-only',
         );
+      }
+    });
+
+    test('Close Project and Save Session As… take the suite chords', () {
+      // Mod+Shift+W closes the project where a product has projects, and
+      // Mod+Shift+S is the "…As…" save (2026-11-30 audit, D-3 and D-4).
+      for (final isMac in <bool>[true, false]) {
+        debugDefaultTargetPlatformOverride = isMac
+            ? TargetPlatform.macOS
+            : TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final b = defaultBindings();
+        for (final (action, key) in <(LintcruxAction, LogicalKeyboardKey)>[
+          (LintcruxAction.closeActiveProject, LogicalKeyboardKey.keyW),
+          (LintcruxAction.saveSession, LogicalKeyboardKey.keyS),
+        ]) {
+          final a = b[action]! as SingleActivator;
+          expect(a.trigger, key, reason: action.name);
+          expect(a.shift, isTrue, reason: action.name);
+          expect(a.meta, isMac, reason: action.name);
+          expect(a.control, !isMac, reason: action.name);
+        }
       }
     });
 

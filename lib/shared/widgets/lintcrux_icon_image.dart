@@ -23,9 +23,9 @@ import 'package:flutter/services.dart';
 /// rather than throwing (an unguarded `Image.asset` failure trips
 /// `tester.takeException()` and reddens otherwise-passing tests). Mirrors
 /// WaveCrux's `WaveCruxIconImage`.
-class LintcruxIconImage extends StatelessWidget {
+class LintCruxIconImage extends StatelessWidget {
   /// Creates the resilient LintCrux icon image at [size] logical pixels square.
-  const LintcruxIconImage({required this.size, super.key});
+  const LintCruxIconImage({required this.size, super.key});
 
   /// Width and height of the rendered icon, in logical pixels.
   final double size;

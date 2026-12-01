@@ -129,12 +129,12 @@ class EmptyCanvasContent extends ConsumerWidget {
       primaryActions: [
         FilledButton.icon(
           onPressed: onOpenProject,
-          icon: const Icon(Icons.folder_open),
+          icon: const Icon(Icons.folder_open_outlined),
           label: Text(l10n.emptyCanvasOpenProjectButton),
         ),
         OutlinedButton.icon(
           onPressed: onOpenWorkspace,
-          icon: const Icon(Icons.workspaces),
+          icon: const Icon(Icons.folder_special_outlined),
           label: Text(l10n.emptyCanvasOpenWorkspaceButton),
         ),
         OutlinedButton.icon(

@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
+import 'package:crux_window_chrome/crux_window_chrome.dart'
+    show windowChromeLeftResizeEdge;
 import 'package:crux_workspace/crux_workspace.dart' as crux;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -241,6 +243,10 @@ class ViewerScaffold extends ConsumerWidget {
                       // scope (`ActiveTab.navigatorFor`).
                       tabNavigators: scope.tabNavigators,
                       strings: LintcruxViewerTabBarStrings(l10n),
+                      // The first tab starts past the window's left resize
+                      // edge on Linux, where the chrome is drawn in-app
+                      // (zero elsewhere), as in WaveCrux.
+                      tabBarLeadingInset: windowChromeLeftResizeEdge,
                       // Match WaveCrux/NetCrux/SimCrux: only show the
                       // tab-strip scroll chevrons when the strip actually
                       // overflows. Otherwise both chevrons render as

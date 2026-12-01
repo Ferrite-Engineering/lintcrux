@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/features/settings/screens/settings_screen.dart';
 import 'package:lintcrux/features/settings/widgets/color_theme_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
-import 'package:lintcrux/plugins/settings_extra_sections_provider.dart';
+import 'package:lintcrux/plugins/extra_settings_categories_provider.dart';
 
 Widget _wrap(
   Widget child, {
@@ -170,7 +170,7 @@ void main() {
           _wrap(
             const SettingsScreen(),
             overrides: [
-              settingsExtraSectionsProvider.overrideWithValue(extras),
+              extraSettingsCategoriesProvider.overrideWithValue(extras),
             ],
           ),
         );
@@ -211,7 +211,7 @@ void main() {
           _wrap(
             const SettingsScreen(),
             overrides: [
-              settingsExtraSectionsProvider.overrideWithValue(extras),
+              extraSettingsCategoriesProvider.overrideWithValue(extras),
             ],
           ),
         );

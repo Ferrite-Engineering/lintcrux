@@ -584,7 +584,7 @@ class CdcDomainAnalysis {
       return const CdcAnalysisResult(
         domains: <CdcClockDomain>[],
         crossings: <CdcCrossing>[],
-        diagnostics: <String>['no top module to analyse'],
+        diagnostics: <String>['no top module to analyze'],
       );
     }
     final module = withoutBuffers(elaborated);

@@ -56,7 +56,7 @@
     {
       "id": "unsupported-sources",
       "defaultSeverity": "error",
-      "summary": "The design includes VHDL, which the CDC analysis does not read, so nothing was analysed.",
+      "summary": "The design includes VHDL, which the CDC analysis does not read, so nothing was analyzed.",
       "tags": [
         "cdc",
         "tooling"
@@ -65,7 +65,7 @@
     {
       "id": "needs-slang-frontend",
       "defaultSeverity": "error",
-      "summary": "The design uses SystemVerilog packages that this Yosys cannot read without the yosys-slang frontend, so nothing was analysed.",
+      "summary": "The design uses SystemVerilog packages that this Yosys cannot read without the yosys-slang frontend, so nothing was analyzed.",
       "tags": [
         "cdc",
         "tooling"
@@ -74,7 +74,7 @@
     {
       "id": "elaboration-failed",
       "defaultSeverity": "error",
-      "summary": "Yosys could not elaborate the design, so nothing was analysed.",
+      "summary": "Yosys could not elaborate the design, so nothing was analyzed.",
       "tags": [
         "cdc",
         "tooling"

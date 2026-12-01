@@ -154,6 +154,22 @@ Map<LintcruxAction, ShortcutActivator> defaultBindings() {
       meta: isMac,
       control: !isMac,
     ),
+    // Cmd/Ctrl+Shift+W = Close Project, as in NetCrux and SimCrux (the
+    // products with projects; WaveCrux has none and closes a pane there).
+    LintcruxAction.closeActiveProject: SingleActivator(
+      LogicalKeyboardKey.keyW,
+      meta: isMac,
+      control: !isMac,
+      shift: true,
+    ),
+    // Cmd/Ctrl+Shift+S = the "…As…" save, as in WaveCrux and NetCrux:
+    // here Save Session As….
+    LintcruxAction.saveSession: SingleActivator(
+      LogicalKeyboardKey.keyS,
+      meta: isMac,
+      control: !isMac,
+      shift: true,
+    ),
     LintcruxAction.nextTab: const SingleActivator(
       LogicalKeyboardKey.tab,
       control: true,

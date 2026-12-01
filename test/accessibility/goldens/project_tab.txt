@@ -3,7 +3,7 @@
 2. Rules button
 3. Hide Panel button
 4. Filter preset button collapsed None
-5. No bookmarks — open manager button
+5. No bookmarks. Open manager button
 6. Fatal button
 7. Error button
 8. Warning button
@@ -20,8 +20,8 @@
 19. [Panel dock Source grouping — Select a violation to preview source.] Hide Panel button
 20. [Details dock Details grouping — Select a violation to inspect.] Hide Panel button
 21. [Toolbar grouping] Open Project… (Ctrl+O) button
-22. Save Session As… button
-23. Close Active Project button
+22. Save Session As… (Ctrl+Shift+S) button
+23. Close Project (Ctrl+Shift+W) button
 24. Find in Violations… (Ctrl+F) button
 25. Cross-Probe Panel (Ctrl+Shift+X) button
 26. Settings… (Ctrl+,) button

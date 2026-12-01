@@ -21,7 +21,7 @@ import 'package:lintcrux/services/headless/cli_baseline_reader.dart';
 import 'package:path/path.dart' as p;
 
 /// A baseline written by LintCrux 1.2 still matches after the CDC finding
-/// messages lost their em dashes.
+/// messages lost their em dashes and took American spellings.
 ///
 /// The fixture, `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`, is a
 /// version 2 baseline as 1.2 writes it, set in a checkout at `/srv/soc`.
@@ -48,14 +48,21 @@ const _newFingerprints = <String, String>{
   'cdc/combo-in-sync': '8c61ba9337fe98d0',
 };
 
+/// The two CDC summaries, which 2.0 spells "analyzed" where 1.2 wrote
+/// "analysed": their 2.0 words and fingerprints, derived as the fixture's
+/// were (the derivation reproduces the stored 1.2 fingerprints
+/// `8bf2d25a04c62daa` and `30c100c1925d4b8d` from the 1.2 words first).
+const _respelledSummaries = <String, String>{
+  'CDC analyzed 2 clock domain(s) (clk_a, clk_b) and found 2 crossing(s), '
+          '1 unsafe.':
+      '9db32e076c4cfebd',
+  'CDC analyzed 1 clock domain(s) (clk) and found 0 crossing(s), 0 unsafe.':
+      'af23e01afa8ceba4',
+};
+
 /// Entries whose messages 2.0 did not change, with their stored fingerprints:
 /// the migration must leave every one of them exactly as stored.
 const _unchanged = <String, String>{
-  'CDC analysed 2 clock domain(s) (clk_a, clk_b) and found 2 crossing(s), '
-          '1 unsafe.':
-      '8bf2d25a04c62daa',
-  'CDC analysed 1 clock domain(s) (clk) and found 0 crossing(s), 0 unsafe.':
-      '30c100c1925d4b8d',
   'u_bridge.shadow: register with no CLK connection': '35ae8e2db6ce248f',
   'Operator ASSIGNW expects 4 bits on the Assign RHS — but the RHS '
           'generates 8 bits.':
@@ -87,7 +94,7 @@ final _liveRun = <Violation>[
     'cdc/summary',
     'test/fixtures/verilog/cdc/soc_top.v',
     1,
-    'CDC analysed 2 clock domain(s) (clk_a, clk_b) and found 2 crossing(s), '
+    'CDC analyzed 2 clock domain(s) (clk_a, clk_b) and found 2 crossing(s), '
         '1 unsafe.',
   ),
   _live(
@@ -100,7 +107,7 @@ final _liveRun = <Violation>[
     'cdc/summary',
     'test/fixtures/verilog/cdc/sync2.v',
     1,
-    'CDC analysed 1 clock domain(s) (clk) and found 0 crossing(s), 0 unsafe.',
+    'CDC analyzed 1 clock domain(s) (clk) and found 0 crossing(s), 0 unsafe.',
   ),
   _live(
     'cdc/per-bit-sync-bus',
@@ -204,6 +211,19 @@ void main() {
       for (final MapEntry(key: rule, value: fp) in _newFingerprints.entries) {
         expect(byRule[rule]!.fingerprint, fp, reason: rule);
       }
+      // The respelled summaries: read in "analyzed", keyed to those words.
+      for (final MapEntry(key: message, value: fp)
+          in _respelledSummaries.entries) {
+        final entry = baseline.frozenViolations.singleWhere(
+          (v) => v.message == message,
+        );
+        expect(entry.ruleId, 'cdc/summary');
+        expect(entry.fingerprint, fp, reason: message);
+      }
+      expect(
+        baseline.frozenViolations.where((v) => v.message.contains('analysed')),
+        isEmpty,
+      );
     });
 
     test(

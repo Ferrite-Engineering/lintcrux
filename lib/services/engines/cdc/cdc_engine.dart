@@ -332,7 +332,7 @@ class CdcEngine implements LintEngine {
       ruleId: 'cdc/summary',
       severity: Severity.note,
       message:
-          'CDC analysed ${cdc.domains.length} clock domain(s) '
+          'CDC analyzed ${cdc.domains.length} clock domain(s) '
           '(${cdcDomainListLabel(cdc.domains)}) '
           'and found '
           '${cdc.crossings.length} crossing(s), $unsafe unsafe'

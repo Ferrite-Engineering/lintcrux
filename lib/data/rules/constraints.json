@@ -53,7 +53,7 @@
     {
       "id": "unparsed-line",
       "defaultSeverity": "note",
-      "summary": "A constraint line that none of the readers recognises, reported so that a misspelt command is not silently ignored.",
+      "summary": "A constraint line that none of the readers recognizes, reported so that a misspelled command is not silently ignored.",
       "tags": [
         "constraints",
         "info"

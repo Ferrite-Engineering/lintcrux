@@ -603,7 +603,7 @@
       }
     }
   },
-  "emptyCanvasTitle": "LintCrux へようこそ",
+  "emptyCanvasTitle": "LintCrux",
   "@emptyCanvasTitle": {
     "description": "Headline rendered in the empty-canvas state when no tabs are open."
   },
@@ -667,7 +667,7 @@
   "@settingsGeneralDefaultFilterLabel": {
     "description": "Settings → General label for the saved-filter-preset dropdown that controls which filter set is active on app launch."
   },
-  "settingsGeneralDefaultFilterNone": "なし — 全違反を表示",
+  "settingsGeneralDefaultFilterNone": "なし：全違反を表示",
   "@settingsGeneralDefaultFilterNone": {
     "description": "Settings → General dropdown option indicating no default filter preset is selected."
   },
@@ -842,7 +842,7 @@
       }
     }
   },
-  "engineConfigBinaryProbeFailure": "バージョンを検出できませんでした — バイナリが存在しないか互換性がない可能性があります。",
+  "engineConfigBinaryProbeFailure": "バージョンを検出できませんでした：バイナリが存在しないか互換性がない可能性があります。",
   "@engineConfigBinaryProbeFailure": {
     "description": "Status text shown when the version probe returned null / exited non-zero."
   },
@@ -1021,7 +1021,7 @@
       }
     }
   },
-  "emptyCanvasSuiteFooter": "EDACrux 製品スイートの一員 — edacrux.app",
+  "emptyCanvasSuiteFooter": "EDACrux 製品スイートの一員：edacrux.app",
   "@emptyCanvasSuiteFooter": {
     "description": "Suite-membership line at the foot of the empty-canvas (welcome) screen. The whole line is a link to the EDACrux suite site. \"edacrux.app\" must appear verbatim — the widget splits the sentence around it to underline the domain — but a translation that drops it still renders and is still followable, just without an underlined segment. \"EDACrux\" is one word and is never translated."
   },
@@ -1286,8 +1286,8 @@
   "@tierBadgeEnterpriseSemantic": {
     "description": "Screen-reader phrase rendered on the Enterprise-tier badge chip."
   },
-  "editionMenuLine": "{edition} エディション — {identity}",
-  "editionMenuLineOrganization": "{edition} エディション — 組織によるライセンス",
+  "editionMenuLine": "{edition} エディション：{identity}",
+  "editionMenuLineOrganization": "{edition} エディション：組織によるライセンス",
   "editionNameEducational": "教育",
   "editionNamePro": "Pro",
   "editionNameEnterprise": "Enterprise",
@@ -1302,7 +1302,7 @@
   "@tierBadgeEduSemantic": {
     "description": "Screen-reader phrase rendered on the Educational license badge chip."
   },
-  "actionCloseActiveProject": "アクティブプロジェクトを閉じる",
+  "actionCloseActiveProject": "プロジェクトを閉じる",
   "@actionCloseActiveProject": {
     "description": "Menu / command palette label for the action that closes the currently-active project tab in the multi-project workspace."
   },
@@ -1474,7 +1474,7 @@
   "issueReporterCategoryAppEnv": "アプリと環境",
   "issueReporterCategoryAppEnvDescription": "バージョン、ビルド SHA、プラットフォーム、OS、画面 DPI、ロケール、SDK バージョン。",
   "issueReporterCategorySession": "セッション状態",
-  "issueReporterCategorySessionDescription": "エンジン名とバージョン、違反数と免除数のみ — ファイルパスやソースの内容は含まれません。",
+  "issueReporterCategorySessionDescription": "エンジン名とバージョン、違反数と免除数のみ（ファイルパスやソースの内容は含まれません）。",
   "issueReporterCategoryLog": "診断情報",
   "issueReporterCategoryLogDescription": "このセッションで記録された最近の警告とエラー。",
   "issueReporterCategoryScreenshot": "スクリーンショット",
@@ -1482,8 +1482,8 @@
   "issueReporterLockedCategorySemantics": "常に含まれます",
   "issueReporterSubmitButton": "送信",
   "issueReporterCancelButton": "キャンセル",
-  "issueReporterOpenedToast": "GitHub の Issue を開きました — クリップボードから本文に貼り付け、スクリーンショットをドラッグしてください。",
-  "issueReporterOpenedToastPrefilled": "レポートを事前入力した状態で GitHub の Issue を開きました — スクリーンショットがある場合はドラッグして添付してください。",
+  "issueReporterOpenedToast": "GitHub の Issue を開きました。クリップボードから本文に貼り付け、スクリーンショットをドラッグしてください。",
+  "issueReporterOpenedToastPrefilled": "レポートを事前入力した状態で GitHub の Issue を開きました。スクリーンショットがある場合はドラッグして添付してください。",
   "issueReporterScreenshotSaved": "スクリーンショットを {path} に保存しました",
   "issueReporterEmptyLogPlaceholder": "（ログエントリは記録されていません）",
   "issueReporterEmptySessionLogPlaceholder": "（このセッションでエラーや警告は記録されていません）",
@@ -1627,7 +1627,7 @@
   "@bookmarkColumnIconStaleTooltip": {
     "description": "Tooltip suffix appended when a bookmark hasn't been re-seen on recent lint runs, hinting that the underlying violation may have been resolved."
   },
-  "bookmarkCountBadgeTooltip": "{count, plural, =0{ブックマークなし} =1{1 件のブックマーク} other{{count} 件のブックマーク}} — 管理パネルを開く",
+  "bookmarkCountBadgeTooltip": "{count, plural, =0{ブックマークなし} =1{1 件のブックマーク} other{{count} 件のブックマーク}}。管理パネルを開く",
   "@bookmarkCountBadgeTooltip": {
     "description": "Tooltip for the bookmark count badge in the violations table top action row. Tapping opens the bookmark management panel.",
     "placeholders": {

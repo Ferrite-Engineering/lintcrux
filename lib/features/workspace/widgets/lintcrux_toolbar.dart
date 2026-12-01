@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/shortcuts/action_category.dart';
 import 'package:lintcrux/core/shortcuts/action_label.dart';
+import 'package:lintcrux/core/shortcuts/action_tier_label.dart';
 import 'package:lintcrux/core/shortcuts/lintcrux_action.dart';
 import 'package:lintcrux/core/shortcuts/lintcrux_action_context.dart';
 import 'package:lintcrux/core/shortcuts/lintcrux_action_descriptor.dart';
@@ -51,28 +52,32 @@ class LintcruxToolbar extends ConsumerWidget {
     final crossProbeVisible = ref.watch(crossProbeShowingProvider);
     final peerCount = ref.watch(cruxCxpConnectedPeerCountProvider);
 
+    // A paid action says its tier in the tooltip, as the menu bar does.
+    String tip(LintcruxAction action) =>
+        action.label(l10n) + tierLabelSuffix(action.requiredTier, l10n);
+
     return CruxToolbar<LintcruxAction>(
       common: [
         CruxToolbarButtonItem(
           action: LintcruxAction.openProject,
           icon: Icons.folder_open_outlined,
-          tooltip: LintcruxAction.openProject.label(l10n),
+          tooltip: tip(LintcruxAction.openProject),
         ),
         CruxToolbarButtonItem(
           action: LintcruxAction.saveSession,
           icon: Icons.save_outlined,
-          tooltip: LintcruxAction.saveSession.label(l10n),
+          tooltip: tip(LintcruxAction.saveSession),
         ),
         CruxToolbarButtonItem(
           action: LintcruxAction.closeActiveProject,
           icon: Icons.close,
-          tooltip: LintcruxAction.closeActiveProject.label(l10n),
+          tooltip: tip(LintcruxAction.closeActiveProject),
         ),
         const CruxToolbarSeparatorItem(),
         CruxToolbarButtonItem(
           action: LintcruxAction.focusSearch,
           icon: Icons.search,
-          tooltip: LintcruxAction.focusSearch.label(l10n),
+          tooltip: tip(LintcruxAction.focusSearch),
         ),
         CruxToolbarButtonItem(
           action: LintcruxAction.openCrossProbePanel,
@@ -85,7 +90,7 @@ class LintcruxToolbar extends ConsumerWidget {
         CruxToolbarButtonItem(
           action: LintcruxAction.openSettings,
           icon: Icons.settings_outlined,
-          tooltip: LintcruxAction.openSettings.label(l10n),
+          tooltip: tip(LintcruxAction.openSettings),
         ),
       ],
       specific: [
@@ -97,7 +102,7 @@ class LintcruxToolbar extends ConsumerWidget {
         CruxToolbarButtonItem(
           action: LintcruxAction.openSources,
           icon: Icons.note_add_outlined,
-          tooltip: LintcruxAction.openSources.label(l10n),
+          tooltip: tip(LintcruxAction.openSources),
         ),
         // Stays in `specific` rather than moving up beside Open Project.
         // `common` is the suite-canonical block — all four products draw
@@ -111,12 +116,12 @@ class LintcruxToolbar extends ConsumerWidget {
         CruxToolbarButtonItem(
           action: LintcruxAction.openWorkspace,
           icon: Icons.folder_special_outlined,
-          tooltip: LintcruxAction.openWorkspace.label(l10n),
+          tooltip: tip(LintcruxAction.openWorkspace),
         ),
         CruxToolbarButtonItem(
           action: LintcruxAction.importSarif,
           icon: Icons.file_download_outlined,
-          tooltip: LintcruxAction.importSarif.label(l10n),
+          tooltip: tip(LintcruxAction.importSarif),
         ),
         const CruxToolbarSeparatorItem(),
         // One control that *is* the run state, replacing the Run and Cancel
@@ -149,22 +154,22 @@ class LintcruxToolbar extends ConsumerWidget {
             CruxToolbarButtonItem(
               action: LintcruxAction.exportSarif,
               icon: Icons.upload_file_outlined,
-              tooltip: LintcruxAction.exportSarif.label(l10n),
+              tooltip: tip(LintcruxAction.exportSarif),
             ),
             CruxToolbarButtonItem(
               action: LintcruxAction.exportJson,
               icon: Icons.data_object,
-              tooltip: LintcruxAction.exportJson.label(l10n),
+              tooltip: tip(LintcruxAction.exportJson),
             ),
             CruxToolbarButtonItem(
               action: LintcruxAction.exportCsv,
               icon: Icons.table_chart_outlined,
-              tooltip: LintcruxAction.exportCsv.label(l10n),
+              tooltip: tip(LintcruxAction.exportCsv),
             ),
             CruxToolbarButtonItem(
               action: LintcruxAction.exportHtml,
               icon: Icons.html_outlined,
-              tooltip: LintcruxAction.exportHtml.label(l10n),
+              tooltip: tip(LintcruxAction.exportHtml),
             ),
           ],
         ),
