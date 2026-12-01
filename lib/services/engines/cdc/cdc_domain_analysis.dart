@@ -1,6 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:math' show min;
+
 import 'package:crux_netlist/crux_netlist.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_clock_resolver.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
@@ -284,6 +286,7 @@ class CdcRegister {
     required this.dBits,
     required this.qBits,
     this.span,
+    this._dataInputs,
   });
 
   /// Cell instance path.
@@ -303,6 +306,80 @@ class CdcRegister {
 
   /// Where the register was written.
   final CdcSourceSpan? span;
+
+  final List<int?>? _dataInputs;
+
+  /// For each bit of `D`, in order (so position `i` sets `Q` bit `i`), the
+  /// net bit whose value the register takes on a clock edge once its own
+  /// synchronous reset and enable multiplexers are seen through; `null` where
+  /// that value is a constant.
+  ///
+  /// The CDC elaboration runs `proc` and no `opt`, so a synchronous reset or
+  /// a clock enable is not a `$sdff` or `$dffe` cell but a `$mux` in front of
+  /// a plain `$dff`: `D = rst ? 0 : (en ? x : Q)`. Read literally, the
+  /// register's input is the multiplexer's output, so a synchronizer stage
+  /// with a reset seemed to feed a multiplexer rather than the next stage,
+  /// and a value behind two multiplexers was not traced back to its source
+  /// at all. [CdcDomainAnalysis] sees through a multiplexer only when one of
+  /// its data inputs is a constant or this register's own output and its
+  /// output reaches nothing but this register; the selects are kept as
+  /// sources of the register too, so a crossing that drives a reset or an
+  /// enable is still a crossing.
+  ///
+  /// When not supplied (a register built by hand), this is [dBits] position
+  /// by position.
+  List<int?> get dataInputs =>
+      _dataInputs ??
+      <int?>[
+        for (var i = 0; i < qBits.length; i++)
+          if (i < dBits.length) dBits[i] else null,
+      ];
+
+  CdcRegister _withDataInputs(List<int?> inputs) => CdcRegister(
+    path: path,
+    domainKey: domainKey,
+    clockBit: clockBit,
+    dBits: dBits,
+    qBits: qBits,
+    span: span,
+    dataInputs: inputs,
+  );
+}
+
+/// One stage of a synchronizer chain: a register, and which of its `Q` bits
+/// hold the value travelling down the chain.
+///
+/// The bits matter because a stage is not always a whole register. A
+/// synchronizer written as a vector shift, `sync <= {sync[0], async_in}`, is
+/// one register cell whose bit 0 is the first stage and bit 1 the second.
+@immutable
+class CdcSyncStage {
+  /// Creates a stage.
+  const CdcSyncStage(this.register, this.bits);
+
+  /// The register holding the stage.
+  final CdcRegister register;
+
+  /// The `Q` bits of [register] that make up the stage.
+  final Set<int> bits;
+
+  @override
+  String toString() => 'CdcSyncStage(${register.path}, $bits)';
+}
+
+/// The step from one synchronizer stage to the next, as
+/// [CdcClassificationContext.nextStage] finds it.
+@immutable
+class CdcSyncStep {
+  /// Creates a step.
+  const CdcSyncStep(this.stage, {required this.combinational});
+
+  /// The stage the value reaches.
+  final CdcSyncStage stage;
+
+  /// Whether the value passes through combinational logic on the way, which
+  /// defeats the settling time a synchronizer exists to provide.
+  final bool combinational;
 }
 
 /// Everything the classifier needs to reason about the receiving side.
@@ -319,6 +396,7 @@ class CdcClassificationContext {
     required this.width,
     this.readersOf = const <int, Set<String>>{},
     this.portBits = const <int>{},
+    this.capturedBits,
   });
 
   /// The module under analysis.
@@ -360,6 +438,84 @@ class CdcClassificationContext {
   /// synchronizer stage.
   final Set<int> portBits;
 
+  /// The bits of [destination]'s `Q` that take the crossing's value: those
+  /// whose input [source] reaches. `null` (a context built by hand) means
+  /// every bit of the destination.
+  final Set<int>? capturedBits;
+
+  /// The stage the crossing's value lands in: [destination], at
+  /// [capturedBits].
+  CdcSyncStage get captureStage =>
+      CdcSyncStage(destination, capturedBits ?? destination.qBits.toSet());
+
+  /// The synchronizer stage after [stage], or `null` when the value it holds
+  /// goes nowhere a synchronizer would take it.
+  ///
+  /// The next stage is, in order:
+  ///
+  /// * another register in the same domain whose input (seen through its
+  ///   reset and enable multiplexers, [CdcRegister.dataInputs]) is one of
+  ///   [stage]'s bits, or is computed from one of them by one level of logic
+  ///   ([CdcSyncStep.combinational]); registers named in [skip] are passed
+  ///   over;
+  /// * the same register, when a bit of it takes its input from one of
+  ///   [stage]'s bits: a synchronizer written as a vector shift.
+  ///
+  /// Either way [stage]'s bits must be read by the next stage's register and
+  /// by nothing else (see [isDedicatedStage]): a captured value that is also
+  /// in use elsewhere is not a synchronizer stage, and the crossing behind it
+  /// is still unprotected.
+  CdcSyncStep? nextStage(
+    CdcSyncStage stage, {
+    Set<String> skip = const <String>{},
+  }) {
+    final current = stage.register;
+    final bits = stage.bits;
+    bool reads(int? bit) => bit != null && bits.contains(bit);
+    bool computesFrom(int? bit) =>
+        bit != null && (combSources[bit]?.any(bits.contains) ?? false);
+    Set<int> qWhere(CdcRegister r, bool Function(int index, int? input) test) {
+      final inputs = r.dataInputs;
+      return <int>{
+        for (var j = 0; j < inputs.length && j < r.qBits.length; j++)
+          if (test(j, inputs[j])) r.qBits[j],
+      };
+    }
+
+    for (final r in registers.values) {
+      if (r.path == current.path || skip.contains(r.path)) continue;
+      if (r.domainKey != current.domainKey) continue;
+      // Checked with `any` before anything is built: this runs over every
+      // register for every crossing.
+      if (r.dataInputs.any(reads)) {
+        if (!_readOnlyBy(bits, r.path)) continue;
+        return CdcSyncStep(
+          CdcSyncStage(r, qWhere(r, (_, input) => reads(input))),
+          combinational: false,
+        );
+      }
+      if (r.dataInputs.any(computesFrom)) {
+        if (!_readOnlyBy(bits, r.path)) continue;
+        return CdcSyncStep(
+          CdcSyncStage(r, qWhere(r, (_, input) => computesFrom(input))),
+          combinational: true,
+        );
+      }
+    }
+    // A vector shift: the value moves to another bit of the same register.
+    final shifted = qWhere(
+      current,
+      (j, input) => reads(input) && !bits.contains(current.qBits[j]),
+    );
+    if (shifted.isNotEmpty && _readOnlyBy(bits, current.path)) {
+      return CdcSyncStep(
+        CdcSyncStage(current, shifted),
+        combinational: false,
+      );
+    }
+    return null;
+  }
+
   /// Whether [stage]'s output exists solely to feed [next].
   ///
   /// The question every synchronizer-recognising classifier has to answer
@@ -370,12 +526,19 @@ class CdcClassificationContext {
   /// Conservative when fan-out was not supplied: returns `true`, so a context
   /// built by hand behaves as it did before this existed rather than silently
   /// reclassifying.
-  bool isDedicatedStage(CdcRegister stage, CdcRegister next) {
+  bool isDedicatedStage(CdcRegister stage, CdcRegister next) =>
+      _readOnlyBy(stage.qBits, next.path);
+
+  /// Whether every one of [bits] is read by the register at [path] alone and
+  /// reaches no port. A read through one of that register's own reset or
+  /// enable multiplexers counts as a read by the register
+  /// ([CdcRegister.dataInputs]); a read as a multiplexer's select does not.
+  bool _readOnlyBy(Iterable<int> bits, String path) {
     if (readersOf.isEmpty && portBits.isEmpty) return true;
-    for (final bit in stage.qBits) {
+    for (final bit in bits) {
       if (portBits.contains(bit)) return false;
       for (final reader in readersOf[bit] ?? const <String>{}) {
-        if (reader != next.path) return false;
+        if (reader != path) return false;
       }
     }
     return true;
@@ -429,30 +592,15 @@ class BasicCdcSyncClassifier extends CdcSyncClassifier {
 
   @override
   CdcSyncKind classify(CdcClassificationContext context) {
-    final dest = context.destination;
-    // A set, because every register's D bits are tested against it: a list
-    // made this scan quadratic in the register widths.
-    final destQ = dest.qBits.toSet();
-    for (final r in context.registers.values) {
-      if (r.path == dest.path) continue;
-      if (r.domainKey != dest.domainKey) continue;
-      // Direct wire from dest.Q into r.D → a candidate two-flop chain.
-      if (r.dBits.any(destQ.contains)) {
-        if (!context.isDedicatedStage(dest, r)) continue;
-        return CdcSyncKind.twoFlop;
-      }
-      // Reached only through combinational logic → the MTBF is gone. Only
-      // meaningful when dest is a dedicated stage; otherwise this is a captured
-      // value feeding a datapath and the crossing itself is the finding.
-      for (final bit in r.dBits) {
-        final via = context.combSources[bit];
-        if (via != null && via.any(destQ.contains)) {
-          if (!context.isDedicatedStage(dest, r)) continue;
-          return CdcSyncKind.comboInSync;
-        }
-      }
-    }
-    return CdcSyncKind.none;
+    // One step from the stage the crossing lands in. A direct, dedicated
+    // second stage (another register, or the next bit of a vector shift) is a
+    // two-flop chain. Reached only through combinational logic, the MTBF is
+    // gone. Both need the first stage dedicated to the second; otherwise this
+    // is a captured value feeding a datapath and the crossing itself is the
+    // finding.
+    final step = context.nextStage(context.captureStage);
+    if (step == null) return CdcSyncKind.none;
+    return step.combinational ? CdcSyncKind.comboInSync : CdcSyncKind.twoFlop;
   }
 }
 
@@ -659,9 +807,10 @@ class CdcDomainAnalysis {
     }
 
     // Combinational fan-in: a bit driven by a non-register cell resolves back
-    // to whatever registers feed that cell. One level of indirection covers the
-    // muxes and inverters `proc` leaves behind without turning this into a
-    // general cone walk, which belongs to NetCrux.
+    // to whatever registers feed that cell. One level of indirection, after
+    // Step 3b has seen through each register's own reset and enable
+    // multiplexers, covers what `proc` leaves behind without turning this into
+    // a general cone walk, which belongs to NetCrux.
     //
     // Every output bit of a cell shares ONE set of that cell's inputs, and a
     // bit driven by more than one cell gets a merged copy, so the sets are
@@ -669,6 +818,11 @@ class CdcDomainAnalysis {
     // entries per cell: a 3200-bit `$mux` in OpenTitan earlgrey alone made
     // twenty million, and the design as a whole half a billion (13 GB).
     final combSources = <int, Set<int>>{};
+    // Each `$mux` output bit, with its cell and position, and the bits more
+    // than one cell drives: what the reset and enable multiplexers in front
+    // of a register are recognized by (Step 3b).
+    final muxBits = <int, (String, int)>{};
+    final multiDriven = <int>{};
     for (final entry in module.cells.entries) {
       final cell = entry.value;
       if (isRegister(cell.type)) continue;
@@ -687,9 +841,17 @@ class CdcDomainAnalysis {
       final shared = inputs.toSet();
       for (final o in outputs) {
         final existing = combSources[o];
+        if (existing != null) multiDriven.add(o);
         combSources[o] = existing == null
             ? shared
             : <int>{...existing, ...shared};
+      }
+      if (cell.type == r'$mux') {
+        final y = cell.connections['Y'] ?? const <BitRef>[];
+        for (var i = 0; i < y.length; i++) {
+          final bit = y[i];
+          if (bit is NetBit) muxBits[bit.netId] = (entry.key, i);
+        }
       }
     }
 
@@ -726,42 +888,149 @@ class CdcDomainAnalysis {
         if (port.direction != PortDirection.input) ...bitsOf(port.bits),
     };
 
+    // ── Step 3b: see through each register's reset and enable muxes ───────
+    //
+    // Without `opt`, `if (rst) q <= 0; else if (en) q <= d;` is
+    // `D = rst ? 0 : (en ? d : q)`, two `$mux` cells in front of a `$dff`.
+    // Read literally, the register's input is a multiplexer output: a
+    // synchronizer stage with a reset feeds a multiplexer instead of the
+    // next stage, so a correct synchronizer reported as a crossing, and a
+    // source two multiplexers back was out of reach of the one level of
+    // logic Step 4 resolves through, so a real crossing went unreported. See
+    // [CdcRegister.dataInputs] for which multiplexers are seen through.
+    final controlInputs = <String, List<List<int>>>{};
+    // Multiplexer -> position -> the register it was seen through for.
+    final transparent = <String, Map<int, String>>{};
+    for (final r in registers.values.toList()) {
+      final d = module.cells[r.path]?.connections['D'] ?? const <BitRef>[];
+      if (d.length != r.qBits.length) continue;
+      final inputs = List<int?>.filled(d.length, null);
+      List<List<int>>? controls;
+      for (var k = 0; k < d.length; k++) {
+        var current = d[k];
+        var reader = r.path;
+        final selects = <int>[];
+        for (var depth = 0; depth < _maxControlMuxes; depth++) {
+          if (current is! NetBit) break;
+          final bit = current.netId;
+          final mux = muxBits[bit];
+          if (mux == null || multiDriven.contains(bit)) break;
+          if (driverOf.containsKey(bit) || portBits.contains(bit)) break;
+          // The multiplexer's output must reach this register alone.
+          final readers = readersOf[bit];
+          if (readers == null || readers.length != 1) break;
+          if (readers.first != reader) break;
+          final (name, i) = mux;
+          final cell = module.cells[name]!;
+          final a = cell.connections['A'];
+          final b = cell.connections['B'];
+          if (a == null || b == null || i >= a.length || i >= b.length) break;
+          bool holds(BitRef ref) => ref is! NetBit || ref.netId == r.qBits[k];
+          final BitRef next;
+          if (holds(a[i])) {
+            next = b[i];
+          } else if (holds(b[i])) {
+            next = a[i];
+          } else {
+            break;
+          }
+          (transparent[name] ??= <int, String>{})[i] = r.path;
+          selects.addAll(bitsOf(cell.connections['S']));
+          reader = name;
+          current = next;
+        }
+        inputs[k] = current is NetBit ? current.netId : null;
+        if (selects.isNotEmpty) {
+          (controls ??= List<List<int>>.filled(
+            d.length,
+            const <int>[],
+          ))[k] = selects;
+        }
+      }
+      registers[r.path] = r._withDataInputs(inputs);
+      if (controls != null) controlInputs[r.path] = controls;
+    }
+    // A read through a multiplexer seen through for a register is that
+    // register's read, so a synchronizer stage behind the next stage's reset
+    // multiplexer is still dedicated to it. A select stays the multiplexer's
+    // read: a stage that drives a reset or an enable is in use, not a stage.
+    for (final MapEntry(key: name, value: positions) in transparent.entries) {
+      final cell = module.cells[name]!;
+      final a = cell.connections['A'] ?? const <BitRef>[];
+      final b = cell.connections['B'] ?? const <BitRef>[];
+      final kept = <int>{...bitsOf(cell.connections['S'])};
+      for (var i = 0; i < a.length; i++) {
+        if (positions.containsKey(i)) continue;
+        kept.addAll(bitsOf(<BitRef>[a[i], if (i < b.length) b[i]]));
+      }
+      for (final MapEntry(key: i, value: register) in positions.entries) {
+        for (final bit in bitsOf(<BitRef>[a[i], b[i]])) {
+          final readers = readersOf[bit];
+          if (readers == null) continue;
+          if (!kept.contains(bit)) readers.remove(name);
+          readers.add(register);
+        }
+      }
+    }
+
     // ── Step 4: enumerate crossings ───────────────────────────────────────
     final crossings = <CdcCrossing>[];
     for (final dest in registers.values) {
       // Group the source registers feeding this register's D by domain, so an
       // 8-bit bus crossing produces ONE finding of width 8 rather than eight
       // findings of width 1. That distinction is the whole multi-bit story.
-      final sourcesByRegister = <String, int>{};
+      //
+      // Per source register: the destination bits it reaches, and the source
+      // bits it reaches them from. The width is the smaller of the two: a
+      // one-bit source copied into two destination bits (`{x, x}`, or a
+      // multiplexer whose outputs all list every input) is a one-bit
+      // crossing, not a bus.
+      final positionsBySource = <String, List<int>>{};
+      final bitsBySource = <String, Set<int>>{};
       final netNameFor = <String, String>{};
-      for (final bit in dest.dBits) {
-        for (final src in _resolveSources(bit, driverOf, combSources)) {
-          final srcReg = registers[src];
-          if (srcReg == null) continue;
-          if (!clockResolver.isAsynchronous(
-            CdcDomainQuery(
-              sourceKey: srcReg.domainKey,
-              destKey: dest.domainKey,
-              module: module,
-              netNames: netNames,
-            ),
-          )) {
-            continue;
+      final inputs = dest.dataInputs;
+      final controls = controlInputs[dest.path];
+      for (var k = 0; k < inputs.length; k++) {
+        final reached = <String>{};
+        void reach(int bit) {
+          for (final srcBit in _resolveSourceBits(bit, driverOf, combSources)) {
+            final src = driverOf[srcBit]!;
+            final srcReg = registers[src];
+            if (srcReg == null) continue;
+            if (!clockResolver.isAsynchronous(
+              CdcDomainQuery(
+                sourceKey: srcReg.domainKey,
+                destKey: dest.domainKey,
+                module: module,
+                netNames: netNames,
+              ),
+            )) {
+              continue;
+            }
+            reached.add(src);
+            (bitsBySource[src] ??= <int>{}).add(srcBit);
+            // Name the crossing after the net leaving the SOURCE register, not
+            // the destination's D bit. After `proc` the D bit is the output of
+            // the reset/enable mux the pass just built — an internal net whose
+            // only name is a `$`-prefixed one, which the filter below then
+            // drops, so every crossing in a design written with a reset came
+            // out "unnamed". The source's Q is the wire the user declared.
+            final name = _preferredName(srcReg.qBits, netNames);
+            if (name != null) netNameFor.putIfAbsent(src, () => name);
           }
-          sourcesByRegister[src] = (sourcesByRegister[src] ?? 0) + 1;
-          // Name the crossing after the net leaving the SOURCE register, not
-          // the destination's D bit. After `proc` the D bit is the output of
-          // the reset/enable mux the pass just built — an internal net whose
-          // only name is a `$`-prefixed one, which the filter below then drops,
-          // so every crossing in a design written with a reset came out
-          // "unnamed". The source's Q is the wire the user actually declared.
-          final name = _preferredName(srcReg.qBits, netNames);
-          if (name != null) netNameFor.putIfAbsent(src, () => name);
+        }
+
+        final data = inputs[k];
+        if (data != null) reach(data);
+        if (controls != null) controls[k].forEach(reach);
+        for (final src in reached) {
+          (positionsBySource[src] ??= <int>[]).add(k);
         }
       }
 
-      for (final e in sourcesByRegister.entries) {
+      for (final e in positionsBySource.entries) {
         final srcReg = registers[e.key]!;
+        final width = min(e.value.length, bitsBySource[e.key]!.length);
         var crossing = CdcCrossing(
           sourceRegisterPath: e.key,
           destRegisterPath: dest.path,
@@ -770,7 +1039,7 @@ class CdcDomainAnalysis {
             netNames,
           ),
           destClock: clockResolver.domainNameFor(dest.domainKey, netNames),
-          width: e.value,
+          width: width,
           sourceSpan: srcReg.span,
           destSpan: dest.span,
           netName: netNameFor[e.key],
@@ -782,9 +1051,13 @@ class CdcDomainAnalysis {
               combSources: combSources,
               destination: dest,
               source: srcReg,
-              width: e.value,
+              width: width,
               readersOf: readersOf,
               portBits: portBits,
+              capturedBits: <int>{
+                for (final k in e.value)
+                  if (k < dest.qBits.length) dest.qBits[k],
+              },
             ),
           ),
         );
@@ -819,20 +1092,23 @@ class CdcDomainAnalysis {
     );
   }
 
-  /// Registers driving [bit], directly or through one level of logic.
-  static Set<String> _resolveSources(
+  /// How many reset and enable multiplexers in front of one register bit
+  /// Step 3b sees through. A register written in one `always` block has one
+  /// per `if` level; the bound only stops a pathological chain.
+  static const int _maxControlMuxes = 16;
+
+  /// The register output bits driving [bit], directly or through one level
+  /// of logic.
+  static Iterable<int> _resolveSourceBits(
     int bit,
     Map<int, String> driverOf,
     Map<int, Set<int>> combSources,
   ) {
-    final direct = driverOf[bit];
-    if (direct != null) return {direct};
-    final out = <String>{};
-    for (final upstream in combSources[bit] ?? const <int>{}) {
-      final d = driverOf[upstream];
-      if (d != null) out.add(d);
-    }
-    return out;
+    if (driverOf.containsKey(bit)) return <int>[bit];
+    return <int>[
+      for (final upstream in combSources[bit] ?? const <int>{})
+        if (driverOf.containsKey(upstream)) upstream,
+    ];
   }
 
   /// The name a user would recognise for the net carrying [bits], if any.
