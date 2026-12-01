@@ -6,13 +6,14 @@ import 'dart:async';
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_status_bar/crux_status_bar.dart';
 import 'package:flutter/material.dart';
-import 'package:lintcrux/core/license/lintcrux_edu_notice_strings.dart';
 import 'package:lintcrux/core/license/lintcrux_license_badge_strings.dart';
 import 'package:lintcrux/features/settings/open_license_settings.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 
 /// The status bar's statement that this copy runs on an educational licence:
-/// the shared [CruxEduStatusChip] in LintCrux's words and the bar's type.
+/// the shared [CruxEduStatusChip] in the bar's type. The notice's words are
+/// the suite's own, in the ambient locale (the chip reads them itself), and
+/// the chip pads itself, so it is mounted bare.
 ///
 /// Renders nothing unless `licenseStatusProvider` resolves to the
 /// Educational tier, so every bar mounts it unconditionally, last in the
@@ -32,7 +33,6 @@ class LintcruxEduStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10N.of(context);
     return CruxEduStatusChip(
-      strings: LintCruxEduNoticeStrings(l10n),
       badgeStrings: LintCruxLicenseBadgeStrings(l10n),
       textStyle: CruxStatusBar.resolveTextStyle(context),
       onTap: () => unawaited(openLicenseSettings(context)),

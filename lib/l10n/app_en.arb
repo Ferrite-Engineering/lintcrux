@@ -1547,9 +1547,9 @@
       }
     }
   },
-  "snackFeatureRequiresPro": "{feature} requires LintCrux Pro.",
+  "snackFeatureRequiresPro": "“{feature}” requires LintCrux Pro.",
   "@snackFeatureRequiresPro": {
-    "description": "Snackbar body shown when a Pro-tier feature is invoked without a Pro license (post-beta).",
+    "description": "Snackbar body shown when a Pro-tier feature is invoked without a Pro license (post-beta). {feature} is the menu label without its trailing ellipsis, quoted.",
     "placeholders": {
       "feature": {
         "type": "String"
@@ -2390,44 +2390,6 @@
   "settingsElaborationTimeLimitNone": "No limit",
   "@settingsElaborationTimeLimitNone": {
     "description": "Yosys time limit choice: the engines that elaborate with Yosys run until they finish or the user cancels."
-  },
-  "eduStatusLabel": "Non-commercial use",
-  "@eduStatusLabel": {
-    "description": "Status-bar text beside the EDU chip while an educational license is active; the holder's email follows it."
-  },
-  "eduStatusTooltip": "Educational license. For non-commercial teaching, learning and research only.",
-  "@eduStatusTooltip": {
-    "description": "Tooltip and screen-reader label of the status-bar EDU chip when the license records neither an email nor an end date."
-  },
-  "eduStatusTooltipForEmail": "Educational license for {email}. For non-commercial teaching, learning and research only.",
-  "@eduStatusTooltipForEmail": {
-    "description": "Tooltip and screen-reader label of the status-bar EDU chip: the license holder's email and the non-commercial terms.",
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "eduStatusTooltipValidUntil": "Educational license. For non-commercial teaching, learning and research only. Valid until {validUntil}.",
-  "@eduStatusTooltipValidUntil": {
-    "description": "Tooltip and screen-reader label of the status-bar EDU chip: the non-commercial terms and the date the license ends (yyyy-MM-dd).",
-    "placeholders": {
-      "validUntil": {
-        "type": "String"
-      }
-    }
-  },
-  "eduStatusTooltipForEmailValidUntil": "Educational license for {email}. For non-commercial teaching, learning and research only. Valid until {validUntil}.",
-  "@eduStatusTooltipForEmailValidUntil": {
-    "description": "Tooltip and screen-reader label of the status-bar EDU chip: the holder's email, the non-commercial terms and the date the license ends (yyyy-MM-dd).",
-    "placeholders": {
-      "email": {
-        "type": "String"
-      },
-      "validUntil": {
-        "type": "String"
-      }
-    }
   },
   "appearanceSectionSubtitle": "Pick a preset, edit individual colors, or manage theme packs.",
   "@appearanceSectionSubtitle": {

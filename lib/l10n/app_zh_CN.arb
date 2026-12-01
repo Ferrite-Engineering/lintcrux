@@ -1440,7 +1440,7 @@
   },
   "filePickerExportFormatButton": "导出 {format}",
   "exportFailed": "导出失败：{error}",
-  "snackFeatureRequiresPro": "{feature} 需要 LintCrux Pro。",
+  "snackFeatureRequiresPro": "“{feature}”需要 LintCrux Pro。",
   "snackActionUnavailableInThisBuild": "{action}在此版本中不可用。",
   "engineConfigSeverityOff": "关闭",
   "engineConfigSeverityOverrideLabel": "严重级别覆盖",
@@ -1779,11 +1779,6 @@
   "settingsElaborationTimeLimitAutomatic": "自动",
   "settingsElaborationTimeLimitExtended": "延长",
   "settingsElaborationTimeLimitNone": "不限制",
-  "eduStatusLabel": "非商业用途",
-  "eduStatusTooltip": "教育版许可证。仅限非商业的教学、学习和研究用途。",
-  "eduStatusTooltipForEmail": "{email} 的教育版许可证。仅限非商业的教学、学习和研究用途。",
-  "eduStatusTooltipValidUntil": "教育版许可证。仅限非商业的教学、学习和研究用途。有效期至 {validUntil}。",
-  "eduStatusTooltipForEmailValidUntil": "{email} 的教育版许可证。仅限非商业的教学、学习和研究用途。有效期至 {validUntil}。",
   "appearanceSectionSubtitle": "选择预设、编辑单个颜色或管理主题包。",
   "@appearanceSectionSubtitle": {
     "description": "See app_en.arb for description"

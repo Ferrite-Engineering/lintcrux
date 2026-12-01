@@ -1912,7 +1912,12 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
   void _snackProGated(BuildContext? context, String Function(L10N) feature) {
     if (context == null || !context.mounted) return;
     final l10n = L10N.of(context);
-    showCruxInfoSnack(context, l10n.snackFeatureRequiresPro(feature(l10n)));
+    // The menu label's trailing ellipsis belongs to the menu, not to a
+    // sentence that quotes the feature by name.
+    showCruxInfoSnack(
+      context,
+      l10n.snackFeatureRequiresPro(cruxFeatureNameInProse(feature(l10n))),
+    );
   }
 
   /// Placeholder feedback for an action whose UI surface hasn't shipped in

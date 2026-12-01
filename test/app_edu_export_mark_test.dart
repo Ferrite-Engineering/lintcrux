@@ -202,8 +202,9 @@ void main() {
       language: 'ja',
     );
 
-    // The app really is in Japanese: the status bar's statement is.
-    expect(find.text('非商用 · student@example.edu'), findsOneWidget);
+    // The app really is in Japanese: the status bar's statement is, in the
+    // suite's wording.
+    expect(find.text('非商用利用 · student@example.edu'), findsOneWidget);
     expect(
       out['html'],
       contains('<footer class="lc-edu-mark">$mark</footer>'),

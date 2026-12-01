@@ -1440,7 +1440,7 @@
   },
   "filePickerExportFormatButton": "{format} をエクスポート",
   "exportFailed": "エクスポートに失敗しました: {error}",
-  "snackFeatureRequiresPro": "{feature} には LintCrux Pro が必要です。",
+  "snackFeatureRequiresPro": "「{feature}」には LintCrux Pro が必要です。",
   "snackActionUnavailableInThisBuild": "{action}はこのビルドでは利用できません。",
   "engineConfigSeverityOff": "オフ",
   "engineConfigSeverityOverrideLabel": "重大度の上書き",
@@ -1779,11 +1779,6 @@
   "settingsElaborationTimeLimitAutomatic": "自動",
   "settingsElaborationTimeLimitExtended": "延長",
   "settingsElaborationTimeLimitNone": "制限なし",
-  "eduStatusLabel": "非商用",
-  "eduStatusTooltip": "教育用ライセンス。非商用の教育、学習、研究に限ります。",
-  "eduStatusTooltipForEmail": "{email} の教育用ライセンス。非商用の教育、学習、研究に限ります。",
-  "eduStatusTooltipValidUntil": "教育用ライセンス。非商用の教育、学習、研究に限ります。{validUntil} まで有効です。",
-  "eduStatusTooltipForEmailValidUntil": "{email} の教育用ライセンス。非商用の教育、学習、研究に限ります。{validUntil} まで有効です。",
   "appearanceSectionSubtitle": "プリセットを選択し、個別の色を編集するか、テーマパックを管理します。",
   "@appearanceSectionSubtitle": {
     "description": "See app_en.arb for description"

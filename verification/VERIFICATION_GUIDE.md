@@ -1045,10 +1045,9 @@ EDU status, and the Pro overlay supplies it from its licence service.
 
 | Surface | Test file | Coverage |
 |---|---|---|
-| Chip shows for EDU, nothing for open core / Pro / Enterprise; click opens Settings → License; locale sweep | `test/features/workspace/widgets/lintcrux_edu_status_chip_test.dart` | `[Coverage: WIDGET]` |
+| Chip shows for EDU, nothing for open core / Pro / Enterprise; click opens Settings → License; locale sweep shows the suite's label in each locale (the notice's words come from crux_license, not LintCrux's ARB) | `test/features/workspace/widgets/lintcrux_edu_status_chip_test.dart` | `[Coverage: WIDGET]` |
 | Chip last in the trailing slot of the body, no-tab and tab bars; read from the root scope, not the tab container; locale sweep | `test/features/workspace/widgets/lintcrux_status_bar_test.dart` | `[Coverage: WIDGET]` |
 | Edition badge steps aside under EDU | `test/shared/widgets/lintcrux_edition_surfaces_test.dart` | `[Coverage: WIDGET]` |
-| ARB-backed strings match the English default; every locale fills email and date; the export mark is English in every locale | `test/core/license/lintcrux_edu_notice_strings_test.dart` | `[Coverage: WIDGET]` |
 | Desktop export: EDU marks HTML only, in English with the app in Japanese; open core and Pro mark nothing | `test/app_edu_export_mark_test.dart` | `[Coverage: WIDGET]` |
 | HTML footer rendering and escaping | `test/services/export/violation_exporters_test.dart` | `[Coverage: UNIT]` |
 | Writer: EDU marks HTML; SARIF / JSON / CSV byte-identical; open core / Pro / Enterprise unmarked | `test/services/headless/headless_export_writer_test.dart` | `[Coverage: UNIT]` |

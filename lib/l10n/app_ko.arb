@@ -1440,7 +1440,7 @@
   },
   "filePickerExportFormatButton": "{format} 내보내기",
   "exportFailed": "내보내기에 실패했습니다: {error}",
-  "snackFeatureRequiresPro": "{feature}에는 LintCrux Pro가 필요합니다.",
+  "snackFeatureRequiresPro": "“{feature}”에는 LintCrux Pro가 필요합니다.",
   "snackActionUnavailableInThisBuild": "{action}은(는) 이 빌드에서 사용할 수 없습니다.",
   "engineConfigSeverityOff": "끄기",
   "engineConfigSeverityOverrideLabel": "심각도 재정의",
@@ -1779,11 +1779,6 @@
   "settingsElaborationTimeLimitAutomatic": "자동",
   "settingsElaborationTimeLimitExtended": "연장",
   "settingsElaborationTimeLimitNone": "제한 없음",
-  "eduStatusLabel": "비상업적 용도",
-  "eduStatusTooltip": "교육용 라이선스입니다. 비상업적 교육, 학습, 연구 용도로만 사용할 수 있습니다.",
-  "eduStatusTooltipForEmail": "{email}에게 부여된 교육용 라이선스입니다. 비상업적 교육, 학습, 연구 용도로만 사용할 수 있습니다.",
-  "eduStatusTooltipValidUntil": "교육용 라이선스입니다. 비상업적 교육, 학습, 연구 용도로만 사용할 수 있습니다. {validUntil}까지 유효합니다.",
-  "eduStatusTooltipForEmailValidUntil": "{email}에게 부여된 교육용 라이선스입니다. 비상업적 교육, 학습, 연구 용도로만 사용할 수 있습니다. {validUntil}까지 유효합니다.",
   "appearanceSectionSubtitle": "프리셋을 선택하거나 개별 색상을 편집하고 테마 팩을 관리합니다.",
   "@appearanceSectionSubtitle": {
     "description": "See app_en.arb for description"

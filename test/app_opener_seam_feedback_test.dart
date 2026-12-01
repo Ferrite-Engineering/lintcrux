@@ -162,7 +162,7 @@ void main() {
         final label = action.label(l10n);
         final expected = action.requiredTier == LicenseTier.openCore
             ? l10n.snackActionUnavailableInThisBuild(label)
-            : l10n.snackFeatureRequiresPro(label);
+            : l10n.snackFeatureRequiresPro(cruxFeatureNameInProse(label));
 
         expect(
           find.text(expected),
@@ -174,6 +174,22 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    // The words, from the suite canon rather than from the code: the menu
+    // label "Switch Project…" is quoted without its ellipsis.
+    testWidgets('the Pro snack quotes the feature without its ellipsis', (
+      tester,
+    ) async {
+      await bootOpenCore(tester);
+      dispatch(tester, LintcruxAction.switchProject);
+      await settle(tester);
+
+      expect(
+        find.text('“Switch Project” requires LintCrux Pro.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('the snack never contradicts the rendered tier badge', (
       tester,
