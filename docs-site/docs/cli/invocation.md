@@ -201,8 +201,8 @@ This is the part a pipeline depends on, so it is spelled out in full.
 | `0` | `clean` | Nothing to report, **or** findings present that no gate failed on: no gate was requested, every finding is in the baseline, or the count is within the organization's ceiling. |
 | `1` | `violations` | `--exit-code` was passed and at least one non-suppressed violation remains. |
 | `2` | `new-violations` | `--fail-on-new-violations` was passed and at least one violation is absent from the baseline. |
-| `3` | `run-failed` | An engine failed, timed out, was cancelled, or was unavailable (an engine the organization's policy mandates is unavailable whatever `--allow-missing-engines` says; `lintcrux-pro` only); an engine ran but reported that it could not analyse the design (CDC's `cdc/elaboration-failed` and `cdc/unsupported-sources`, from 1.2 `cdc/needs-slang-frontend` and the Yosys engine's `yosys/frontend-failed`, and from 1.2 the `constraints/no-top-module`, `constraints/unsupported-sources`, `constraints/elaboration-failed` and `constraints/constraint-file-unreadable` of the pin-constraint check); no engine had a compatible source file; the project file named on the command line could not be loaded (unparseable, no source files, or a listed source file missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. From 1.2, a run that ends with this code writes no export (see [Exports & CI](../exports-and-ci.md#exports)). |
-| `4` | `over-threshold` | Never returned by the open-core binary. The Pro/Enterprise `lintcrux-pro` binary returns it when an organization's signed policy file sets a violation ceiling and the run exceeds it. |
+| `3` | `run-failed` | An engine failed, timed out, was cancelled, or was unavailable (an engine the organization's policy mandates is unavailable whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but reported that it could not analyse the design (CDC's `cdc/elaboration-failed` and `cdc/unsupported-sources`, from 1.2 `cdc/needs-slang-frontend` and the Yosys engine's `yosys/frontend-failed`, and from 1.2 the `constraints/no-top-module`, `constraints/unsupported-sources`, `constraints/elaboration-failed` and `constraints/constraint-file-unreadable` of the pin-constraint check); no engine had a compatible source file; the project file named on the command line could not be loaded (unparseable, no source files, or a listed source file missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. From 1.2, a run that ends with this code writes no export (see [Exports & CI](../exports-and-ci.md#exports)). |
+| `4` | `over-threshold` | Never returned by the open-core binary. The Pro/Enterprise `lintcrux_pro` binary returns it when an organization's signed policy file sets a violation ceiling and the run exceeds it. |
 | `64` | `usage-error` | Bad flag, `--export` without `--out`, an unknown `--engine` id, no positional argument, an unusable positional argument, or a project or source path that does not exist. |
 | `65` | `data-error` | `--import-filelist` could not read or convert the filelist, or `--import-edam` could not read or convert the EDAM file. |
 | `130` | – | **Cancelled.** `SIGINT`, reported as `128 + 2` the way a shell expects. Ctrl+C, and what a CI runner sends on a cancelled job. Any engine process still running is reaped first. |
@@ -220,7 +220,7 @@ branches on the code must handle them explicitly: a catch-all that reads
     `.crux-policy.json`. If that file is found and **refused** (a bad
     signature, an unsigned file reached through `CRUX_POLICY`, a signed file on
     a machine with no organization public key installed, or a world-writable
-    well-known path) `lintcrux-pro` prints one line on stderr and applies no
+    well-known path) `lintcrux_pro` prints one line on stderr and applies no
     threshold:
 
     ```
@@ -313,7 +313,7 @@ makes both the `yosys` and `cdc` engines unavailable, and the message
 for either names `--yosys-path`.
 
 The one thing the flag does not reach is an engine the organization's
-policy mandates (`mandatoryEngines`, Enterprise, read by `lintcrux-pro`
+policy mandates (`mandatoryEngines`, Enterprise, read by `lintcrux_pro`
 only). A missing mandated engine fails the run with exit `3` whatever
 `--allow-missing-engines` says, and the message begins
 `mandated engine "<id>" is not available`. See
@@ -356,7 +356,7 @@ source outside the root keeps its absolute path), so a baseline matches
 from any checkout location.
 
 The baseline file is **written by LintCrux Pro**
-(`lintcrux-pro baseline set`, or `Tools → Set Baseline from Current
+(`lintcrux_pro baseline set`, or `Tools → Set Baseline from Current
 Run…` in the desktop app); the open-core CLI reads it. With no baseline present, every
 violation counts as new and the run exits `2`, with a note saying where
 the file was looked for. That is strict, not broken: you get a

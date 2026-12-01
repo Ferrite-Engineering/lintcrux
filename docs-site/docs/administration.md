@@ -13,8 +13,8 @@ All under `products.lintcrux`.
 |---|---|---|
 | `ciGateThreshold` | The organization-wide ceiling on surviving violations. [Below.](#ci-gate) | In force |
 | `teamDatabaseSubmitter` | Who pooled runs are attributed to in the [shared trend database](team-database.md#submitter). | In force |
-| `ruleSeverityOverrides` | Org-wide rule-severity defaults: a map of engine-namespaced rule id to `fatal`, `error`, `warning`, `note` or `none`. Applies only to rules the project file's own `severityOverrides` leaves unset; the project's entry always wins. Enterprise, like the threshold; the desktop app and `lintcrux-pro` apply it alike. [Below.](#severity-defaults) | In force |
-| `mandatoryEngines` | Engines every run must include: a list of engine ids added to every run whatever the project's `enabledEngineIds` or `--engine` say. A mandated engine that is not available fails a `lintcrux-pro` run with exit `3`, and `--allow-missing-engines` cannot override that; the desktop app shows it as unavailable and runs the rest. Enterprise. [Below.](#mandatory-engines) | In force |
+| `ruleSeverityOverrides` | Org-wide rule-severity defaults: a map of engine-namespaced rule id to `fatal`, `error`, `warning`, `note` or `none`. Applies only to rules the project file's own `severityOverrides` leaves unset; the project's entry always wins. Enterprise, like the threshold; the desktop app and `lintcrux_pro` apply it alike. [Below.](#severity-defaults) | In force |
+| `mandatoryEngines` | Engines every run must include: a list of engine ids added to every run whatever the project's `enabledEngineIds` or `--engine` say. A mandated engine that is not available fails a `lintcrux_pro` run with exit `3`, and `--allow-missing-engines` cannot override that; the desktop app shows it as unavailable and runs the rest. Enterprise. [Below.](#mandatory-engines) | In force |
 
 **Four keys, and that is the whole list.** `customRuleMetadata` was listed here until 2026-09-19 and was **removed from the schema**, because no release ever registered it: it was a key this page invented and nothing has ever parsed. `crux-policy lint` now reports it as unknown, *"unknown to this version of the CLI… check the spelling"*, so a file carrying it fails your own linter. Delete it from any policy file that has it.
 
@@ -39,7 +39,7 @@ The map goes inside the key's `value` member: a map-valued key is always written
 
 The project file wins. A rule the project's `severityOverrides` names keeps the project's severity; every other rule in the map takes the organization's. That is the defaults reading on purpose: an organization setting a default should not overrule a project that stated its own, and a project that needs to opt out of a default states its own value. A value that is not a map, a rule id without its engine prefix (`verilator/WIDTH`, never `WIDTH`), or a severity that is not one of the five names refuses the whole key with a diagnostic rather than applying half of it.
 
-The desktop app applies the defaults to every run of every tab, and `lintcrux-pro` to every headless run, so a CI gate and a developer's table agree. On a licence below Enterprise the key is read and reported (`lintcrux-pro` says so on stderr every run) and not applied.
+The desktop app applies the defaults to every run of every tab, and `lintcrux_pro` to every headless run, so a CI gate and a developer's table agree. On a licence below Enterprise the key is read and reported (`lintcrux_pro` says so on stderr every run) and not applied.
 
 ## Mandatory engines {#mandatory-engines}
 
@@ -55,16 +55,16 @@ A list of engine ids (`verilator`, `verible`, `slang`, `yosys`, `ghdl`, `svlint`
 
 **This is a restriction, not a default.** The mandated engines are added to every run, whatever the project file's `enabledEngineIds` or a `--engine` flag selected; a project cannot opt out of a mandate by listing other engines, and a pipeline cannot by naming one. The run says which engines it added on stderr (`engine "cdc" was added to this run by the organization policy (mandatoryEngines)`), so a developer reading a CI log is told why an engine the project did not ask for ran. A mandated engine with no compatible source file in the project (GHDL mandated on a design with no VHDL) is skipped with the usual note: the mandate is about which engines run, not about which languages a project is written in.
 
-**A mandated engine that is not available fails the run.** `lintcrux-pro` exits `3` with `mandated engine "cdc" is not available: …`, and `--allow-missing-engines` does not reach it: a mandate is the administrator's statement and the flag is the pipeline's, and a run that silently omitted a mandated engine is the failure the mandate exists to prevent. An id nothing registers (a typo in the policy) fails the same way. The desktop app answers differently on purpose: the engine shows as **Binary not available** in the run status and the other engines run, because blocking every run on a developer's machine would stop work rather than enforce policy.
+**A mandated engine that is not available fails the run.** `lintcrux_pro` exits `3` with `mandated engine "cdc" is not available: …`, and `--allow-missing-engines` does not reach it: a mandate is the administrator's statement and the flag is the pipeline's, and a run that silently omitted a mandated engine is the failure the mandate exists to prevent. An id nothing registers (a typo in the policy) fails the same way. The desktop app answers differently on purpose: the engine shows as **Binary not available** in the run status and the other engines run, because blocking every run on a developer's machine would stop work rather than enforce policy.
 
-On a licence below Enterprise the key is read and reported (`lintcrux-pro` says so on stderr every run) and not applied; the project's own engine selection stands.
+On a licence below Enterprise the key is read and reported (`lintcrux_pro` says so on stderr every run) and not applied; the project's own engine selection stands.
 
 ## CI gating: what is free and what is Enterprise {#ci-gate}
 
 !!! tip "The plain gates are free, at every tier"
     `lintcrux --exit-code` and `lintcrux --fail-on-new-violations` ship in the open-core headless binary. **A team gating its own pull requests needs no licence from us.**
 
-What Enterprise adds is the **organization-wide threshold**: a number you sign into `.crux-policy.json`, which every project in the fleet is measured against when it runs through `lintcrux-pro`.
+What Enterprise adds is the **organization-wide threshold**: a number you sign into `.crux-policy.json`, which every project in the fleet is measured against when it runs through `lintcrux_pro`.
 
 ```json
 "products": {
@@ -74,7 +74,7 @@ What Enterprise adds is the **organization-wide threshold**: a number you sign i
 }
 ```
 
-The value is a whole count of surviving (non-suppressed) violations; `0` means none may survive. A configured threshold applies on every `lintcrux-pro` run without any flag: an administrator's ceiling is not something a pipeline opts into.
+The value is a whole count of surviving (non-suppressed) violations; `0` means none may survive. A configured threshold applies on every `lintcrux_pro` run without any flag: an administrator's ceiling is not something a pipeline opts into.
 
 **There is no command-line flag for it.** A number a pipeline can pass is a number a pipeline can raise, which would make it a preference rather than a policy. The open-core `lintcrux` binary never populates the threshold: open core owns the mechanism that honours a ceiling, and only a licensed build knows what the ceiling is.
 

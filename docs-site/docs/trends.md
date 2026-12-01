@@ -4,7 +4,7 @@ A single run tells you where you are; the trend tells you where you are going. L
 
 ## Per-run snapshots & retention {#snapshots}
 
-Each completed run writes its non-suppressed violations as data points to a local SQLite database, `trends.db`, in the `lintcrux` folder of LintCrux's application-support directory. The data stays on your machine; sharing trends across a team is the Enterprise [team trend database](team-database.md). A CI job can record runs too, with [`lintcrux-pro push-trends`](exports-and-ci.md#ci-setup).
+Each completed run writes its non-suppressed violations as data points to a local SQLite database, `trends.db`, in the `lintcrux` folder of LintCrux's application-support directory. The data stays on your machine; sharing trends across a team is the Enterprise [team trend database](team-database.md). A CI job can record runs too, with [`lintcrux_pro push-trends`](exports-and-ci.md#ci-setup).
 
 How much history is kept is set in `Settings → Trend Retention`: **Maximum age (days)** (90 by default), **Maximum runs retained** (1,000 by default), either of which can be switched to never delete, and a **Prune strategy**: **Oldest first** or **Sparse history**. The section also shows storage stats (data points, distinct runs, oldest and newest) and an **Apply now** button that prunes immediately.
 

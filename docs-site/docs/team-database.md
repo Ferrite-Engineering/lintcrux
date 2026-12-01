@@ -83,7 +83,7 @@ export LINTCRUX_TEAM_DB_URL='postgresql://lintcrux:…@db.example.internal/lintc
 export LINTCRUX_ORIGIN_ID='ci-runner-07'     # required — see below
 export LINTCRUX_SUBMITTER='ci-nightly'
 
-lintcrux-pro push-trends project.lintcrux
+lintcrux_pro push-trends project.lintcrux
 ```
 
 `push-trends` runs the lint, records the run's non-suppressed violations in the local SQLite trend store (`--db <path>` names that file), and, when `LINTCRUX_TEAM_DB_URL` is set, pushes the same run to the shared database. The local write lands first and never depends on the shared one. With no URL set, nothing is attempted and nothing fails.
@@ -93,7 +93,7 @@ lintcrux-pro push-trends project.lintcrux
     **It is not optional, and leaving it out is refused rather than guessed.** With `LINTCRUX_TEAM_DB_URL` set and `LINTCRUX_ORIGIN_ID` unset or empty, the push exits **`6`** and nothing reaches the shared database:
 
     ```
-    lintcrux-pro: this installation has no id, so a pushed run could collide
+    lintcrux_pro: this installation has no id, so a pushed run could collide
     with another agent. Set the LINTCRUX_ORIGIN_ID variable to a stable string
     per CI runner or per pipeline. Nothing was pushed; the local trend
     database is unaffected.
@@ -105,7 +105,7 @@ lintcrux-pro push-trends project.lintcrux
 
 The shared database is Enterprise, and a CI agent has no keychain entry to read a licence from, so a headless run has to be told which licence it holds. It looks in three places, and the first hit wins:
 
-1. `--license-file <path>`, accepted by every `lintcrux-pro` form
+1. `--license-file <path>`, accepted by every `lintcrux_pro` form
 2. the `LINTCRUX_LICENSE_FILE` environment variable
 3. the `license` key of the organization's signed `.crux-policy.json`, inline or naming a file: see [Administration](administration.md)
 
@@ -113,7 +113,7 @@ The credential is verified offline, with the same signature check the desktop ap
 
 Every run that found something to say prints one `license:` line on stderr naming the tier and where it came from, or why a credential was not honoured, so a pipeline that is quietly unlicensed is visible in the log rather than in a dashboard that stays empty. A run with no licence configured anywhere says nothing and runs as Open Core. A `--license-file` or `LINTCRUX_LICENSE_FILE` that cannot be read stops the run, because a pipeline that asked for a licence and silently ran without one would skip the gates it was built to apply.
 
-A **machine file** (it starts `-----BEGIN MACHINE FILE-----`, and it is what offline activation issues) works only on the installation it was issued for. Anywhere else the run is Open Core and the `license:` line says `wrongMachine`. A licence key or a licence file names no machine and works on any agent. A headless run learns which machine it is from a fingerprint file, `crux/license/install.fingerprint` in the user account's application-data folder: `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows, and `$XDG_DATA_HOME` (default `~/.local/share`) on Linux. It never reads the system keychain, so nothing on a build agent waits on a prompt. The file is the machine's one fingerprint: the desktop app, `lintcrux-pro` and every other EDACrux product run by the same user read the same file, so on a workstation where you use the app, a machine file you imported under **Settings → License** also licenses headless runs by that user. On an agent where no EDACrux product has run yet, the first headless run that needs the fingerprint creates it. A fingerprint an earlier release kept in `crux/license/lintcrux.fingerprint` (under `%APPDATA%` on Windows) is adopted into the shared file the first time, so a machine file issued for it keeps working, unless another EDACrux product on the machine recorded its own fingerprint first, in which case ask support to reissue the machine file for the shared one. From 1.1, `lintcrux-pro license fingerprint` prints that fingerprint (creating it first if the agent has none), and `lintcrux-pro license request --out <file>` writes the offline activation request for it, the same document the desktop app's **Export offline request** writes; send the file to support@ferriteengineering.com and the machine file that comes back is the agent's `--license-file`. Neither needs a licence, so a `--license-file` the agent cannot read does not stop them. A licence key or a licence file names no machine and works on any agent without either step.
+A **machine file** (it starts `-----BEGIN MACHINE FILE-----`, and it is what offline activation issues) works only on the installation it was issued for. Anywhere else the run is Open Core and the `license:` line says `wrongMachine`. A licence key or a licence file names no machine and works on any agent. A headless run learns which machine it is from a fingerprint file, `crux/license/install.fingerprint` in the user account's application-data folder: `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows, and `$XDG_DATA_HOME` (default `~/.local/share`) on Linux. It never reads the system keychain, so nothing on a build agent waits on a prompt. The file is the machine's one fingerprint: the desktop app, `lintcrux_pro` and every other EDACrux product run by the same user read the same file, so on a workstation where you use the app, a machine file you imported under **Settings → License** also licenses headless runs by that user. On an agent where no EDACrux product has run yet, the first headless run that needs the fingerprint creates it. A fingerprint an earlier release kept in `crux/license/lintcrux.fingerprint` (under `%APPDATA%` on Windows) is adopted into the shared file the first time, so a machine file issued for it keeps working, unless another EDACrux product on the machine recorded its own fingerprint first, in which case ask support to reissue the machine file for the shared one. From 1.1, `lintcrux_pro license fingerprint` prints that fingerprint (creating it first if the agent has none), and `lintcrux_pro license request --out <file>` writes the offline activation request for it, the same document the desktop app's **Export offline request** writes; send the file to support@ferriteengineering.com and the machine file that comes back is the agent's `--license-file`. Neither needs a licence, so a `--license-file` the agent cannot read does not stop them. A licence key or a licence file names no machine and works on any agent without either step.
 
 **Without an Enterprise licence the shared push is refused, and the run does not fail.** The line says so on every run, the local trend store is still written, and the lint's own exit code is untouched: a build does not start failing because of a licence tier, it tells you.
 

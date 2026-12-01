@@ -53,13 +53,13 @@ usable:
 | `1` | `--exit-code` was passed and findings remain. |
 | `2` | `--fail-on-new-violations` was passed and a finding is absent from the baseline. |
 | `3` | **The run itself failed.** An engine died, timed out, or was not installed, or the project file could not be loaded. |
-| `4` | `over-threshold`: the organization's signed `ciGateThreshold` is set and the surviving count exceeds it. **Enterprise, and only from `lintcrux-pro`**: the open-core binary never populates a threshold. Outranks `1` and `2`. |
+| `4` | `over-threshold`: the organization's signed `ciGateThreshold` is set and the surviving count exceeds it. **Enterprise, and only from `lintcrux_pro`**: the open-core binary never populates a threshold. Outranks `1` and `2`. |
 | `64` | Bad command line, or a path that does not exist. |
 | `65` | `--import-filelist` / `--import-edam` could not convert the input file. |
 | `130` | **Cancelled**: `SIGINT` (`128 + 2`). A developer pressing Ctrl+C, and what GitHub Actions and GitLab send when a job is cancelled. |
 | `143` | **Terminated**: `SIGTERM` (`128 + 15`). A runner timeout, or a job killed by the scheduler. |
 
-`lintcrux-pro push-trends` adds `5` (shared database unreachable (retry is reasonable) and `6` (the run cannot be recorded in the shared schema) never retry); see [Team trend database](../team-database.md#ci). They are clear of every code above on purpose.
+`lintcrux_pro push-trends` adds `5` (shared database unreachable (retry is reasonable) and `6` (the run cannot be recorded in the shared schema) never retry); see [Team trend database](../team-database.md#ci). They are clear of every code above on purpose.
 
 **`130` and `143` are why the `case` below has no bare `*)` failure branch.** A cancelled job exits `130`; matched by a catch-all that says "usage error", a cancellation is reported to whoever reads the log as a broken command line, and they go looking for a typo that is not there. Match the codes you handle and say "unexpected" for the rest, with the number in the message.
 
@@ -250,7 +250,7 @@ place of `lintcrux` (same flags, same exit codes) and a waived
 finding does not fail the gate:
 
 ```bash
-lintcrux-pro rtl/project.lintcrux --fail-on-new-violations
+lintcrux_pro rtl/project.lintcrux --fail-on-new-violations
 ```
 
 Applying managed waivers in CI is part of Pro. Without a Pro licence
@@ -270,7 +270,7 @@ happen, so gate on the *delta* instead:
    of the repository:
 
     ```bash
-    lintcrux-pro baseline set rtl/project.lintcrux
+    lintcrux_pro baseline set rtl/project.lintcrux
     ```
 
 2. Commit the emitted `rtl/.lintcrux-baseline.json`.
@@ -294,7 +294,7 @@ baseline file present the gate still runs: it just treats every
 violation as new and exits `2`, with a note saying where it looked.
 Strict, not broken.
 
-Re-baseline after a cleanup: `lintcrux-pro baseline clear` then
+Re-baseline after a cleanup: `lintcrux_pro baseline clear` then
 `baseline set` again.
 
 ## Recording trends from CI
@@ -304,7 +304,7 @@ Local runs alone give a lopsided picture of a codebase's direction.
 dashboard reads:
 
 ```bash
-lintcrux-pro push-trends --db "$CI_TREND_DB" rtl/project.lintcrux
+lintcrux_pro push-trends --db "$CI_TREND_DB" rtl/project.lintcrux
 ```
 
 A run that failed pushes nothing: a partial run recorded as a data

@@ -48,7 +48,7 @@ Open core resolves each register's clock to the literal net driving it, and trea
 
 ## The `cdc.yaml` constraints file <span class="tier tier-pro">Pro</span> {#cdc-yaml}
 
-Some things are simply not in the netlist. Two clocks fed from the same external PLL look unrelated to any structural analysis. So does the pairing between a request line and the bus it qualifies. Put `cdc.yaml` in the directory that holds the project's first source file: the desktop app and the `lintcrux-pro` command line read it identically, because a CDC gate that only works with a window open is not a gate.
+Some things are simply not in the netlist. Two clocks fed from the same external PLL look unrelated to any structural analysis. So does the pairing between a request line and the bus it qualifies. Put `cdc.yaml` in the directory that holds the project's first Verilog or SystemVerilog source file (a VHDL source never reaches the CDC analysis, so a `cdc.yaml` beside one, or in a project root that holds no source, is not read): the desktop app and the `lintcrux_pro` command line read it identically, because a CDC gate that only works with a window open is not a gate.
 
 ```yaml
 # Clocks, and how they relate.

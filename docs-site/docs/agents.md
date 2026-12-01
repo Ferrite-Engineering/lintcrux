@@ -28,9 +28,10 @@ engine: a person does those from the command line.
 | `waivers` | The waivers in force: inline `lint_off` pragmas, Verilator configuration `lint_off` lines, and the baseline's frozen findings |
 
 `lint` takes a `.lintcrux` project, or source files with an optional top module.
-LintCrux Pro, started with the Pro command's `mcp` argument, serves the same three tools and
-includes in the answer what needs a Pro licence, such as CDC findings and a
-project's managed waivers. Below Pro, that part is left out and a
+LintCrux Pro, started with `lintcrux_pro mcp`, serves the same three tools and
+includes in the answer what needs a Pro license, such as CDC clock-tree tracing
+with `cdc.yaml`, and a project's managed waivers. The structural CDC findings
+are in every answer, free or Pro. Below Pro, the Pro part is left out and a
 `licence.withheld` warning in the document says so; the rest of the answer
 stands.
 
@@ -157,7 +158,7 @@ Every answer is one JSON document. Its `outcome` is the authority. An
 `engine_error` is never a clean result: the document still lists what the other
 engines found and says which engine did not finish, so the agent should say the
 run is incomplete and name the engine, not that the design is lint clean. A
-`failed_gate` means a gate the project or organisation set fired. The findings
+`failed_gate` means a gate the project or organization set fired. The findings
 are one page; when `truncated` is true the agent asks again with `offset` to
 read the next page.
 

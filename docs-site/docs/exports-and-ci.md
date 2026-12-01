@@ -37,9 +37,9 @@ The exit codes are disjoint on purpose. Most lint binaries exit non-zero *becaus
 | `0` | Clean, or findings present that no gate failed on: no gate requested, every finding in the baseline, or within the organization's ceiling. |
 | `1` | `--exit-code` was passed and findings remain. |
 | `2` | `--fail-on-new-violations` was passed and a finding is absent from the baseline. |
-| `3` | **The run itself failed**: an engine died, timed out, or was not installed (an engine the organization's policy [mandates](administration.md#mandatory-engines) is not installed whatever `--allow-missing-engines` says; `lintcrux-pro` only); an engine ran but could not analyse the design (CDC's `cdc/elaboration-failed`); the project file could not be loaded (unparseable, no sources, or a listed source missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. Whatever count was printed is a partial result. |
-| `4` | Returned only by `lintcrux-pro`, when an organization's signed `ciGateThreshold` is exceeded <span class="tier tier-enterprise">Enterprise</span>: see [Administration](administration.md#ci-gate). |
-| `5`, `6` | Returned only by `lintcrux-pro push-trends` after a clean lint, when the shared team database was unreachable (`5`, retry) or refused the schema (`6`, do not retry) <span class="tier tier-enterprise">Enterprise</span>: see [Team database](team-database.md#ci). |
+| `3` | **The run itself failed**: an engine died, timed out, or was not installed (an engine the organization's policy [mandates](administration.md#mandatory-engines) is not installed whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but could not analyse the design (CDC's `cdc/elaboration-failed`); the project file could not be loaded (unparseable, no sources, or a listed source missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. Whatever count was printed is a partial result. |
+| `4` | Returned only by `lintcrux_pro`, when an organization's signed `ciGateThreshold` is exceeded <span class="tier tier-enterprise">Enterprise</span>: see [Administration](administration.md#ci-gate). |
+| `5`, `6` | Returned only by `lintcrux_pro push-trends` after a clean lint, when the shared team database was unreachable (`5`, retry) or refused the schema (`6`, do not retry) <span class="tier tier-enterprise">Enterprise</span>: see [Team database](team-database.md#ci). |
 | `64` | Bad command line, including a positional argument LintCrux cannot use, or a path that does not exist. |
 | `65` | `--import-filelist` / `--import-edam` could not convert the input file. |
 
@@ -50,16 +50,16 @@ A run where one engine died and another found violations reports `3`, not `1`. T
 
 ## Managed waivers in CI <span class="tier tier-pro">Pro</span> {#waivers-in-ci}
 
-`lintcrux-pro`, the Pro build of the same binary, takes the same flags and returns the same exit codes, and also applies the project's committed `.lintcrux-waivers.json` (the [managed waivers](waivers.md) your team records in the app) so a waived finding does not fail the gate:
+`lintcrux_pro`, the Pro build of the same binary, takes the same flags and returns the same exit codes, and also applies the project's committed `.lintcrux-waivers.json` (the [managed waivers](waivers.md) your team records in the app) so a waived finding does not fail the gate:
 
 ```bash
-lintcrux-pro project.lintcrux --fail-on-new-violations
+lintcrux_pro project.lintcrux --fail-on-new-violations
 ```
 
 It applies the file when the licence the run resolved is Pro, EDU or Enterprise; a build agent supplies one with `--license-file` or `LINTCRUX_LICENSE_FILE` (see [the licence a CI agent runs as](team-database.md#ci-license)). Without one the file is not applied: the findings it waives are reported and count toward `--exit-code` and `--fail-on-new-violations`, and one line on stderr says why:
 
 ```
-lintcrux-pro: rtl/.lintcrux-waivers.json was not applied: managed waivers require a LintCrux Pro license, so this run reports the violations it waives (inline pragma waivers still apply). See https://lintcrux.app/pricing
+lintcrux_pro: rtl/.lintcrux-waivers.json was not applied: managed waivers require a LintCrux Pro license, so this run reports the violations it waives (inline pragma waivers still apply). See https://lintcrux.app/pricing
 ```
 
 Inline pragma waivers apply at every tier, in both binaries.
@@ -90,7 +90,7 @@ The waiver file names each file relative to the project root, so the runner's ch
 
 6. **Push trends from CI <span class="tier tier-pro">Pro</span>.**
 
-    Add `lintcrux-pro push-trends project.lintcrux` to record the run in the [trend history](trends.md), so the charts reflect CI runs, not just local ones. `--db <path>` names the SQLite trend database to write; with `LINTCRUX_TEAM_DB_URL` set, the run is also pushed to the Enterprise [team database](team-database.md#ci). A failed run pushes nothing: a partial run recorded as a data point would read as a fake improvement.
+    Add `lintcrux_pro push-trends project.lintcrux` to record the run in the [trend history](trends.md), so the charts reflect CI runs, not just local ones. `--db <path>` names the SQLite trend database to write; with `LINTCRUX_TEAM_DB_URL` set, the run is also pushed to the Enterprise [team database](team-database.md#ci). A failed run pushes nothing: a partial run recorded as a data point would read as a fake improvement.
 
 !!! tip "Sharing a report with a human"
     For a reviewer who does not want to install anything, link `https://app.lintcrux.app/?sarif=<url-encoded-url>` from the job summary and the SARIF renders as a sortable table in the browser. The host serving the file must allow the viewer's origin via CORS. See [the web viewer](user-guide/web-mode.md).

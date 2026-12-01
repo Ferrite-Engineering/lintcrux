@@ -15,7 +15,7 @@ A legacy codebase has thousands of findings nobody is going to fix today, but yo
 
 2. **Set the baseline.**
 
-    Choose `Tools → Set Baseline from Current Run…` and confirm. LintCrux writes `.lintcrux-baseline.json` in the project root, fingerprinting each finding by rule, project-relative file and message (not line number, and not where the checkout lives) so unrelated edits do not look new and the baseline matches in CI. Every finding no waiver or pragma suppresses is frozen, whatever the table's filters show. From a script, `lintcrux-pro baseline set project.lintcrux` runs the engines and freezes the same set.
+    Choose `Tools → Set Baseline from Current Run…` and confirm. LintCrux writes `.lintcrux-baseline.json` in the project root, fingerprinting each finding by rule, project-relative file and message (not line number, and not where the checkout lives) so unrelated edits do not look new and the baseline matches in CI. Every finding no waiver or pragma suppresses is frozen, whatever the table's filters show. From a script, `lintcrux_pro baseline set project.lintcrux` runs the engines and freezes the same set.
 
 3. **Commit the project and baseline.**
 
@@ -39,4 +39,4 @@ A legacy codebase has thousands of findings nobody is going to fix today, but yo
 
 ## Where to go next {#next}
 
-Re-baseline after a big cleanup with `Tools → Clear Baseline`, then set a fresh one (`lintcrux-pro baseline clear` and `baseline set` do the same from a script). To see counts move release over release, add `lintcrux-pro push-trends project.lintcrux` to the same job and follow [Track regressions over time](cookbook-track-regressions.md).
+Re-baseline after a big cleanup with `Tools → Clear Baseline`, then set a fresh one (`lintcrux_pro baseline clear` and `baseline set` do the same from a script). To see counts move release over release, add `lintcrux_pro push-trends project.lintcrux` to the same job and follow [Track regressions over time](cookbook-track-regressions.md).

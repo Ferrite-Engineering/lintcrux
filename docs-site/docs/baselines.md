@@ -12,7 +12,7 @@ A baseline freezes today's violations as the accepted state of the design. Every
 
     Choose `Tools → Set Baseline from Current Run…`, or click the set-baseline button in the table's action row. A confirmation says how many violations will be frozen. LintCrux writes `.lintcrux-baseline.json` in the project root. Each violation is recorded by a fingerprint of its rule, file and message that **excludes the line number**, so inserting a line above a finding does not make it look new. The file is taken relative to the project root, so the baseline matches wherever the project is checked out: a teammate's clone, a CI runner, a Windows machine.
 
-    The baseline holds every violation of the run that no waiver or pragma suppresses, whatever the table's filters, filter preset or view mode are showing: a filter left on does not leave the hidden violations out. From a script, `lintcrux-pro baseline set project.lintcrux` runs the engines and freezes the same set.
+    The baseline holds every violation of the run that no waiver or pragma suppresses, whatever the table's filters, filter preset or view mode are showing: a filter left on does not leave the hidden violations out. From a script, `lintcrux_pro baseline set project.lintcrux` runs the engines and freezes the same set.
 
 3. **Commit the baseline.**
 
@@ -38,7 +38,7 @@ The table's action row has a view-mode toggle so you can stay in your normal wor
 
 ## Clearing a baseline {#clear}
 
-When the baseline no longer reflects reality (after a big cleanup, or a new release line) choose `Tools → Clear Baseline` or the clear button in the action row. The clear is recorded in the baseline audit trail, and the table reverts to showing all violations unclassified until you set a new one. From a script, `lintcrux-pro baseline clear project.lintcrux` does the same.
+When the baseline no longer reflects reality (after a big cleanup, or a new release line) choose `Tools → Clear Baseline` or the clear button in the action row. The clear is recorded in the baseline audit trail, and the table reverts to showing all violations unclassified until you set a new one. From a script, `lintcrux_pro baseline clear project.lintcrux` does the same.
 
 ## Gating CI on new violations {#ci}
 

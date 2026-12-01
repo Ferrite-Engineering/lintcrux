@@ -9,7 +9,7 @@ Counts drift. A refactor lands, a new module arrives, and one morning the warnin
 
 ## Before you start {#before}
 
-Trend charts need a history. If this is your first day with LintCrux, run lint a few times (or add `lintcrux-pro push-trends` to CI for a run or two) so there is a line to read. History is kept for 90 days and 1,000 runs by default: see [retention](trends.md#snapshots).
+Trend charts need a history. If this is your first day with LintCrux, run lint a few times (or add `lintcrux_pro push-trends` to CI for a run or two) so there is a line to read. History is kept for 90 days and 1,000 runs by default: see [retention](trends.md#snapshots).
 
 ## Steps {#steps}
 
