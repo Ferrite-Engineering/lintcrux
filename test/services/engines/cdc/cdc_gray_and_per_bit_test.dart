@@ -162,4 +162,18 @@ void main() {
       expect(findings, <String>{'cdc/unsync-multi-bit'});
     });
   });
+
+  group('a gray-coded pointer captured by one flop', () {
+    test(
+      'is still an unsynchronized bus: gray coding is not a synchronizer',
+      () async {
+        if (skipWithoutYosys()) return;
+        final findings = await engineFindings(
+          'gray_pointer_unsync.v',
+          'gray_pointer_unsync',
+        );
+        expect(findings, <String>{'cdc/unsync-multi-bit'});
+      },
+    );
+  });
 }

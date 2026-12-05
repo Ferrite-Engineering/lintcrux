@@ -613,9 +613,10 @@ class BasicCdcSyncClassifier extends CdcSyncClassifier {
     // is a captured value feeding a datapath and the crossing itself is the
     // finding.
     final step = context.nextStage(context.captureStage);
-    if (step == null) {
-      return looksGrayCoded(context) ? CdcSyncKind.grayCoded : CdcSyncKind.none;
-    }
+    // No chain, gray-named or not. Gray coding keeps a bus coherent (one bit
+    // changes per step); it does nothing about metastability, so a gray
+    // pointer captured by a single flop is as unsafe as any other bus.
+    if (step == null) return CdcSyncKind.none;
     if (step.combinational) return CdcSyncKind.comboInSync;
     // Per-bit before gray would reject every correct asynchronous FIFO as the
     // classic wrong fix; a gray-coded pointer is synchronized bit by bit on
