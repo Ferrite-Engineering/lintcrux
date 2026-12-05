@@ -5,7 +5,7 @@ A signal that crosses from one clock domain to another can be sampled while it i
 LintCrux analyses crossings **structurally**, from the elaborated netlist, and reports them as ordinary violations from the `cdc` engine. They land in the same table as your Verilator and Verible findings, and filter, waive, baseline and export to SARIF the same way.
 
 !!! note "Structural CDC lint, not sign-off CDC"
-    This is worth being blunt about, because the industry term is overloaded. LintCrux finds and classifies crossings from design structure. It is not a sign-off tool: there is no formal proof, no reconvergence analysis and no reset-domain analysis. Use it to find the crossings you did not know you had and to keep new ones from landing, not to sign a tapeout.
+    This is worth being blunt about, because the industry term is overloaded. LintCrux finds and classifies crossings from design structure. It is not a sign-off tool: there is no formal proof, no reconvergence analysis and no reset-domain analysis. Reconvergence analysis is not built yet; when it is, it will be part of open core. Use it to find the crossings you did not know you had and to keep new ones from landing, not to sign a tapeout.
 
 ## The rules {#rules}
 
@@ -14,7 +14,7 @@ LintCrux analyses crossings **structurally**, from the elaborated netlist, and r
 | `cdc/unsync-single-bit` | Warning | Open core | A single bit crosses with no synchronizer. The destination flop can go metastable. |
 | `cdc/unsync-multi-bit` | Error | Open core | A bus crosses with no synchronizer. Worse than the single-bit case: the destination can latch a mix of old and new bits: a value that never existed in the source domain. |
 | `cdc/combo-in-sync` | Error | Open core | Combinational logic sits between the two flops of a synchronizer. The chain no longer provides the settling time it exists for, and it still looks like a synchronizer to a reviewer. |
-| `cdc/per-bit-sync-bus` | Error | <span class="tier tier-pro">Pro</span> | A bus "synchronized" with a separate two-flop chain per bit. See below: this one deserves its own section. |
+| `cdc/per-bit-sync-bus` | Error | Open core | From LintCrux 2.0. A bus "synchronized" with a separate two-flop chain per bit. See below: this one deserves its own section. |
 | `cdc/reviewed-crossing` | Note | <span class="tier tier-pro">Pro</span> | An unprotected crossing that a `cdc.yaml` `waive:` rule covers. Reported as a note carrying the rule's `reason`, in place of the error or warning, so an accepted crossing stays visible rather than vanishing. See [below](#cdc-yaml). |
 | `cdc/elaboration-failed` | Error | Open core | Yosys could not elaborate the design, so nothing was analysed. The headless binary exits `3` on it. |
 | `cdc/unsupported-sources` | Error | Open core | The design includes VHDL; CDC refuses to analyse a partial design. The headless binary exits `3` on it. |
@@ -27,11 +27,13 @@ Put an 8-bit bus through a two-flop synchronizer on every bit. Each bit is now i
 
 The eight chains resolve independently. Bits that changed together in the source domain can land in different destination cycles, so the receiver reads a value that was never present anywhere. That is the same incoherence as an unsynchronized bus: except now there is no warning left to notice it, and the code passes review.
 
-LintCrux Pro recognises this shape in order to *reject* it. Use a handshake or an asynchronous FIFO instead.
+LintCrux recognises this shape in order to *reject* it, in open core and in Pro alike. Use a handshake or an asynchronous FIFO instead.
+
+An asynchronous FIFO's own pointer is the one bus that is synchronized bit by bit on purpose, and correctly: it is gray-coded, so only one bit changes per step and a bit caught mid-change leaves the receiver holding the old pointer or the new one. LintCrux treats a crossing as a gray-coded pointer when its net name contains `gray` as a whole word (`wptr_gray`, `gray_next`), and does not report it. The match is deliberately narrow, because it silences a finding: a bus named `grayscale_pix` that crosses with no synchronizer is still reported as `cdc/unsync-multi-bit`. A gray-coded pointer whose name does not say so is reported as a per-bit synchronized bus; name the net so that it does.
 
 ## What open core does, and what Pro adds {#tiers}
 
-Open core resolves each register's clock to the literal net driving it, and treats every distinct clock net as asynchronous to every other. That is the safe setting: it cannot miss a crossing. It also means a clock that passes through a buffer, an enable gate or a divider looks like a *different* clock on the far side, so every register behind it lands in a domain that does not really exist. On a design with one gated clock, a handful of real crossings can become hundreds of reported ones. In open core, only a two-flop chain counts as protection.
+Open core resolves each register's clock to the literal net driving it, and treats every distinct clock net as asynchronous to every other. That is the safe setting: it cannot miss a crossing. It also means a clock that passes through a buffer, an enable gate or a divider looks like a *different* clock on the far side, so every register behind it lands in a domain that does not really exist. On a design with one gated clock, a handful of real crossings can become hundreds of reported ones. In open core, protection is a two-flop chain, in the same destination domain, whose first flop feeds nothing else; a gray-coded pointer through such chains is recognised too, and so is the per-bit bus above.
 
 **Pro traces the clock tree**, and this needs nothing from you: no constraints file, no configuration. It follows buffers and inverters, picks the clock-like input of a gate or mux, and walks through a divider flop to the clock that drives it. One oscillator behind three different clock nets is recognised as one domain.
 
@@ -43,8 +45,9 @@ Open core resolves each register's clock to the literal net driving it, and trea
 | Clock-tree tracing through buffers, gates, muxes and dividers | – | ✓ |
 | `cdc.yaml` constraints: declared clocks, synchronous groups, reviewed crossings, handshakes | – | ✓ |
 | Handshake-qualified buses | – | ✓ |
-| N-flop chains (three or more stages); gray-coded pointers recognised by name | – | ✓ |
-| `cdc/per-bit-sync-bus` | – | ✓ |
+| Gray-coded pointers recognised by name (from 2.0) | ✓ | ✓ |
+| `cdc/per-bit-sync-bus` (from 2.0) | ✓ | ✓ |
+| N-flop chains (three or more stages) | – | ✓ |
 
 ## The `cdc.yaml` constraints file <span class="tier tier-pro">Pro</span> {#cdc-yaml}
 

@@ -547,12 +547,12 @@ class CdcClassificationContext {
 
 /// Recognizes what protects a crossing, if anything.
 ///
-/// Open core recognizes the two-flop chain and combinational logic inside it —
-/// enough to avoid crying wolf on correctly-written code, which is the minimum
-/// bar: a checker that cries wolf poisons trust. The Pro
-/// classifier adds the idioms that need real structural analysis: N-flop
-/// chains, handshake qualification, gray-coded pointers, and the per-bit-
-/// synchronized bus.
+/// Open core recognizes the two-flop chain, combinational logic inside it,
+/// gray-coded pointers and the per-bit-synchronized bus: each is a
+/// correctness finding, and without them a correct asynchronous FIFO is
+/// reported as an error while the classic wrong fix for a bus passes in
+/// silence. The Pro classifier adds the idioms that need more than the
+/// netlist: N-flop chains and handshake qualification from a `cdc.yaml`.
 @immutable
 // A strategy interface, not a callback. The Pro implementation carries parsed
 // constraints and a handshake index as state and is selected at
@@ -566,7 +566,8 @@ abstract class CdcSyncClassifier {
   CdcSyncKind classify(CdcClassificationContext context);
 }
 
-/// The open-core classifier: two-flop chains and combinational logic in them.
+/// The open-core classifier: two-flop chains, combinational logic in them,
+/// gray-coded pointers and the per-bit-synchronized bus.
 ///
 /// **A synchronizer stage is a flop whose output is dedicated to the next
 /// stage.** That requirement is the whole correctness of this class, and
@@ -586,6 +587,19 @@ abstract class CdcSyncClassifier {
 /// same gap made a crossing whose captured value fed any combinational logic
 /// report as `comboInSync`, replacing "this bus crosses with no synchronizer"
 /// with a different and much less alarming finding.
+///
+/// Two further idioms are recognized because each is a correctness finding
+/// rather than a refinement. A gray-coded pointer is the asynchronous-FIFO
+/// idiom; without recognizing it a correct FIFO's pointer crossing is reported
+/// as an unsynchronized bus. A bus synchronized one bit at a time is the
+/// classic wrong fix, recognized in order to be *rejected*: synchronizing a bus
+/// bit by bit looks careful, silences every metastability warning, and is more
+/// dangerous than leaving the bus alone, because the bits resolve independently
+/// and the receiver can latch a value that never existed in the source domain.
+/// A tool that merely stopped complaining about it would be actively harmful.
+///
+/// Subclasses reuse [looksGrayCoded], [isPerBitSynchronized] and
+/// [netNamesOf]; the Pro classifier does, around its own chain walk.
 class BasicCdcSyncClassifier extends CdcSyncClassifier {
   /// Creates the classifier.
   const BasicCdcSyncClassifier();
@@ -599,8 +613,87 @@ class BasicCdcSyncClassifier extends CdcSyncClassifier {
     // is a captured value feeding a datapath and the crossing itself is the
     // finding.
     final step = context.nextStage(context.captureStage);
-    if (step == null) return CdcSyncKind.none;
-    return step.combinational ? CdcSyncKind.comboInSync : CdcSyncKind.twoFlop;
+    if (step == null) {
+      return looksGrayCoded(context) ? CdcSyncKind.grayCoded : CdcSyncKind.none;
+    }
+    if (step.combinational) return CdcSyncKind.comboInSync;
+    // Per-bit before gray would reject every correct asynchronous FIFO as the
+    // classic wrong fix; a gray-coded pointer is synchronized bit by bit on
+    // purpose and is safe because only one bit changes per step.
+    if (looksGrayCoded(context)) return CdcSyncKind.grayCoded;
+    // A multi-bit bus whose bits are EACH separately synchronized. Every bit
+    // is individually protected, which is exactly why this is dangerous:
+    // there is no per-bit warning left to notice, and the incoherence is a
+    // property of the bus that no per-bit analysis can see.
+    if (context.width > 1 && isPerBitSynchronized(context)) {
+      return CdcSyncKind.perBitSyncBus;
+    }
+    return CdcSyncKind.twoFlop;
+  }
+
+  /// Whether every bit of a multi-bit crossing has its own chain.
+  ///
+  /// The test is deliberately structural rather than name-based: count the
+  /// destination-domain registers that sample this crossing's bits and feed a
+  /// second register in the same domain. When that count matches the crossing
+  /// width, the design has one synchronizer per bit and no coordination
+  /// between them.
+  @protected
+  bool isPerBitSynchronized(CdcClassificationContext context) {
+    final source = context.source;
+    var synchronizedBits = 0;
+    for (final bit in source.qBits) {
+      for (final r in context.registers.values) {
+        if (r.domainKey != context.destination.domainKey) continue;
+        if (!r.dataInputs.contains(bit)) continue;
+        final hasSecondStage = context.registers.values.any(
+          (s) =>
+              s.path != r.path &&
+              s.domainKey == r.domainKey &&
+              s.dataInputs.any(r.qBits.contains),
+        );
+        if (hasSecondStage) synchronizedBits++;
+        break;
+      }
+    }
+    return synchronizedBits >= context.width && context.width > 1;
+  }
+
+  /// Whether the crossing net looks like a gray-coded pointer.
+  ///
+  /// **Named-based, and flagged as such because it is the weakest inference
+  /// here.** A structural gray-code proof means showing that at most one bit
+  /// changes between successive values, which is a sequential property the
+  /// netlist alone does not carry — it needs either formal reasoning or a
+  /// trace. The `gray` naming convention is near-universal in async-FIFO code
+  /// (`wptr_gray`, `rd_ptr_gray`, `gray_next`), so matching it recovers the
+  /// common case cheaply.
+  ///
+  /// It is a *heuristic that suppresses a warning*, which is the dangerous
+  /// direction, so it is deliberately narrow: the name must contain `gray` as a
+  /// word-ish token rather than as any substring. A design that names a net
+  /// `grayscale_out` and crosses it unsynchronized still gets reported.
+  @protected
+  bool looksGrayCoded(CdcClassificationContext context) {
+    for (final name in netNamesOf(context)) {
+      final lower = name.toLowerCase();
+      if (RegExp(r'(^|[_\W])gray([_\W]|$)').hasMatch(lower)) return true;
+    }
+    return false;
+  }
+
+  /// The source-level names of the nets the crossing's source register drives.
+  @protected
+  Set<String> netNamesOf(CdcClassificationContext context) {
+    final bits = context.source.qBits.toSet();
+    return <String>{
+      for (final entry in context.module.nets.entries)
+        if (!entry.key.startsWith(r'$'))
+          if (entry.value.bits.any(
+            (b) => b is NetBit && bits.contains(b.netId),
+          ))
+            entry.key,
+    };
   }
 }
 

@@ -32,11 +32,12 @@ import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
 /// Diagnostics drawer; the CLI passes `null` because it has no drawer
 /// (the violations themselves still flow through the normal path).
 /// [cdcEngine] replaces the CDC engine. This is the seam the Pro overlay uses
-/// to install clock-tree tracing, `cdc.yaml` constraints and the advanced
-/// synchronizer idioms — the tier split lives in *which engine is supplied*,
-/// not in a licence check inside the analysis. Open core passes nothing and
-/// gets the pessimistic default: every distinct clock net is its own
-/// asynchronous domain, and only a two-flop chain counts as protection.
+/// to install clock-tree tracing, `cdc.yaml` constraints, handshake
+/// qualification and N-flop chains — the tier split lives in *which engine is
+/// supplied*, not in a licence check inside the analysis. Open core passes
+/// nothing and gets the pessimistic default: every distinct clock net is its
+/// own asynchronous domain, and protection is a two-flop chain, a gray-coded
+/// pointer through one, or a bus rejected for being synchronized bit by bit.
 ///
 /// It is a whole-engine override rather than an analysis override because the
 /// Pro engine's behaviour depends on the *request*: it reads `cdc.yaml` from

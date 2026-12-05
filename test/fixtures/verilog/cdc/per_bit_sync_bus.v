@@ -1,6 +1,6 @@
 // The classic wrong fix: an 8-bit bus "synchronized" one bit at a time.
 //
-// This is the fixture that shows why the Pro classifier is worth more than a
+// This is the fixture that shows why the classifier is worth more than a
 // false-positive filter. Every bit of `data` goes through its own correct
 // two-flop chain, so:
 //
@@ -18,7 +18,8 @@
 // merely stopped complaining here would be actively harmful, which is why
 // `cdc/per-bit-sync-bus` is an error rather than a pass.
 //
-// The correct fix is a handshake or an async FIFO — see handshake_qualified.v.
+// The correct fix is a handshake or an async FIFO — see handshake_qualified.v
+// and, for the FIFO's pointer, gray_pointer_sync.v.
 module per_bit_sync_bus (
     input  wire       clk_a,
     input  wire       clk_b,
