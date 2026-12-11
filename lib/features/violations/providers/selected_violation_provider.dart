@@ -36,8 +36,31 @@ class SelectedViolationNotifier extends Notifier<Violation?> {
     return current;
   }
 
+  bool _appliedFromPeer = false;
+
+  /// Whether the current selection was written by [selectFromPeer], that is,
+  /// applied because a cross-probe peer asked for it, and not since replaced
+  /// by any other write.
+  ///
+  /// The CXP selection emitter reads this and does not re-broadcast a peer's
+  /// selection as LintCrux's own: a selection an app applied for a peer and
+  /// then announced is how two apps that both do so end up passing it back
+  /// and forth. It is a mark on the write, not a comparison of values.
+  bool get appliedFromPeer => _appliedFromPeer;
+
   /// Selects [v], replacing any prior selection.
   void select(Violation v) {
+    _appliedFromPeer = false;
+    _pending = v;
+    state = v;
+    _recordRuleDocViewed(v);
+  }
+
+  /// [select] on a cross-probe peer's behalf (an inbound
+  /// `request_highlight`), marking the write so the CXP selection emitter
+  /// does not send it back out. See [appliedFromPeer].
+  void selectFromPeer(Violation v) {
+    _appliedFromPeer = true;
     _pending = v;
     state = v;
     _recordRuleDocViewed(v);
@@ -84,6 +107,7 @@ class SelectedViolationNotifier extends Notifier<Violation?> {
   /// from it whenever the visible set changes, so clearing only the state
   /// would put the selection back on the next filter or sort.
   void clear() {
+    _appliedFromPeer = false;
     _pending = null;
     state = null;
   }

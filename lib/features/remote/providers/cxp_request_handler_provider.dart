@@ -155,7 +155,8 @@ class LintCruxCxpWrappedHandler extends CruxCxpRequestHandler {
       (tabContainer == null
               ? _ref.read(selectedViolationProvider.notifier)
               : tabContainer.read(selectedViolationProvider.notifier))
-          .select(newSelection);
+          // A peer's selection, so the emitter does not send it back out.
+          .selectFromPeer(newSelection);
     }
     final result = _resultOf(dispatched.ack);
     // `cxp.crossprobe` — the suite network-effect funnel. Recorded once per
