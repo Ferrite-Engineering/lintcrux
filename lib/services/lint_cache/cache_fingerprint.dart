@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/services/engines/svlint/svlint_default_ruleset.dart';
 
 /// Pure-Dart fingerprint helpers for the lint-run cache.
 ///
@@ -93,6 +94,12 @@ class CacheFingerprint {
         'configFiles': <String, Object?>{
           for (final path in configFiles) path: _contentHashOf(path),
         },
+      // Svlint with no configuration of the user's runs LintCrux's default
+      // rule set, so a change to that set must not replay older results.
+      if (_svlintRunsDefault(engineId, request, configFiles))
+        'svlintDefaultRuleset': _sourceHashFromBytes(
+          utf8.encode(kSvlintDefaultRuleset),
+        ),
     };
     return _hashJson(canonical);
   }
@@ -124,6 +131,18 @@ class CacheFingerprint {
       default:
         return const <String>[];
     }
+  }
+
+  static bool _svlintRunsDefault(
+    String engineId,
+    LintRunRequest request,
+    List<String> configFiles,
+  ) {
+    if (engineId != 'svlint') return false;
+    final explicit = request.options['configPath'];
+    if (explicit is String && explicit.isNotEmpty) return false;
+    if (configFiles.any((f) => File(f).existsSync())) return false;
+    return !svlintSuppliesOwnConfig(request, request.projectRoot);
   }
 
   static String? _contentHashOf(String path) {

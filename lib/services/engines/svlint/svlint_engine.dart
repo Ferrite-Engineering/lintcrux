@@ -153,7 +153,8 @@ class SvlintEngine implements LintEngine {
     }
     // Written for this run only; a default set is never left behind to be
     // mistaken for a project file.
-    final defaultDir = configPath == null && !_userSuppliesConfig(request, root)
+    final defaultDir =
+        configPath == null && !svlintSuppliesOwnConfig(request, root)
         ? _writeDefaultRuleset()
         : null;
     final args = _buildArgs(
@@ -182,32 +183,6 @@ class SvlintEngine implements LintEngine {
       kSvlintDefaultRuleset,
     );
     return dir;
-  }
-
-  /// Whether svlint will find a configuration without being handed one:
-  /// `SVLINT_CONFIG`, a `--config` or `-c` among the extra arguments, or a
-  /// `.svlint.toml` in a directory above [root], which svlint searches
-  /// upward for.
-  bool _userSuppliesConfig(LintRunRequest request, String root) {
-    final env = Platform.environment['SVLINT_CONFIG'];
-    if (env != null && env.isNotEmpty) return true;
-    final extra = <String>[
-      ...request.binary.extraArgs,
-      ...engineStringListOption(request, kExtraOptionsKey),
-    ];
-    for (final a in extra) {
-      if (a == '-c' || a == '--config' || a.startsWith('--config=')) {
-        return true;
-      }
-    }
-    if (root.isEmpty) return false;
-    var dir = p.dirname(p.absolute(root));
-    while (true) {
-      if (File(p.join(dir, '.svlint.toml')).existsSync()) return true;
-      final parent = p.dirname(dir);
-      if (parent == dir) return false;
-      dir = parent;
-    }
   }
 
   Stream<Violation> _runWith(

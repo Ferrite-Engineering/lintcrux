@@ -1,6 +1,12 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:io';
+
+import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/services/engines/engine_run_context.dart';
+import 'package:path/path.dart' as p;
+
 /// The rule set svlint runs with when a project has no `.svlint.toml`.
 ///
 /// With no configuration at all svlint enables every rule it has, including
@@ -40,6 +46,33 @@ general_always_no_edge = true
 operator_case_equality = true
 procedural_continuous_assignment = true
 ''';
+
+/// Whether svlint will find a configuration without being handed one:
+/// `SVLINT_CONFIG`, a `--config` or `-c` among the extra arguments, or a
+/// `.svlint.toml` in a directory above [root], which svlint searches upward
+/// for. The engine adds [kSvlintDefaultRuleset] only when this is false and
+/// the project root has no `.svlint.toml` and no `configPath` is set.
+bool svlintSuppliesOwnConfig(LintRunRequest request, String root) {
+  final env = Platform.environment['SVLINT_CONFIG'];
+  if (env != null && env.isNotEmpty) return true;
+  final extra = <String>[
+    ...request.binary.extraArgs,
+    ...engineStringListOption(request, kExtraOptionsKey),
+  ];
+  for (final a in extra) {
+    if (a == '-c' || a == '--config' || a.startsWith('--config=')) {
+      return true;
+    }
+  }
+  if (root.isEmpty) return false;
+  var dir = p.dirname(p.absolute(root));
+  while (true) {
+    if (File(p.join(dir, '.svlint.toml')).existsSync()) return true;
+    final parent = p.dirname(dir);
+    if (parent == dir) return false;
+    dir = parent;
+  }
+}
 
 /// The name of the ruleset [kSvlintDefaultRuleset] reproduces, for messages
 /// and documentation.
