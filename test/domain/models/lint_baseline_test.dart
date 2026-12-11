@@ -74,16 +74,19 @@ void main() {
     });
 
     test('toJson / fromJson round-trip preserves all fields', () {
+      // A path in this platform's own absolute form: on Windows the rooted
+      // '/abs/project' gains a drive and backslashes when it is read back.
+      final dir = p.normalize(p.absolute('abs', 'project'));
       final b = LintBaseline(
         baselineId: 'b-1',
         createdAt: DateTime.utc(2026, 5, 25, 12, 30),
-        projectPath: '/abs/project',
+        projectPath: dir,
         frozenViolations: const [bv1, bv2],
         createdBy: 'mfink',
       );
       final round = LintBaseline.fromJson(
-        b.toJson(baselineDir: '/abs/project'),
-        baselineDir: '/abs/project',
+        b.toJson(baselineDir: dir),
+        baselineDir: dir,
       );
       expect(round, equals(b));
     });
@@ -156,7 +159,7 @@ void main() {
           json,
           baselineDir: '/work/ci/soc',
         );
-        expect(elsewhere.projectPath, p.absolute('/work/ci/soc'));
+        expect(elsewhere.projectPath, p.normalize(p.absolute('/work/ci/soc')));
         expect(elsewhere.fingerprintSet, <String>{'f1', 'f2'});
       });
 
@@ -246,7 +249,7 @@ void main() {
           baselineDir: '/Users/alice/soc',
         );
         expect(back.fingerprintSet, LintBaseline.fromJson(v1()).fingerprintSet);
-        expect(back.projectPath, p.absolute('/Users/alice/soc'));
+        expect(back.projectPath, p.normalize(p.absolute('/Users/alice/soc')));
       });
     });
 
