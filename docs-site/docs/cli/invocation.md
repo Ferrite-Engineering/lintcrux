@@ -87,6 +87,7 @@ clean run over zero files.
 | `--relative-to <dir>` | From 1.2: the directory the file paths in a JSON, CSV or HTML export are written relative to. Defaults to the project root. A path outside it stays absolute. SARIF uses `--sarif-root`. |
 | `--sarif-root <dir>` | The directory SARIF paths are written relative to and declared as `%SRCROOT%`. Defaults to the nearest enclosing git repository root of the project, else the project root. GitHub code scanning resolves paths against the repository root, so set this only when the checkout root is not the git root. |
 | `--baseline <path>` | Baseline file for `--fail-on-new-violations`, and the file `lintcrux baseline set` writes. Defaults to `.lintcrux-baseline.json` in the project root. |
+| `--author <name>` | For `lintcrux baseline set`: the name recorded in the baseline file's `createdBy`. Left out by default, because the file is committed and shared. |
 | `--exit-code` | Exit `1` when any non-suppressed violation remains. |
 | `--fail-on-new-violations` | Exit `2` when a violation is absent from the baseline. Pre-existing findings do not fail the build. Composes with `--exit-code`. |
 | `--allow-missing-engines` | Treat an engine whose binary cannot be found as skipped rather than as a run failure. Off by default: see [Missing engines](#missing-engines). |
@@ -174,7 +175,7 @@ in the project root, or `--baseline <path>`. It prints
 `lintcrux: froze N violation(s) into <path>` and exits `0`, also when it
 froze findings, because that is what it was asked to do. A run that did not
 work (exit `3`, `64` or `65`) writes nothing, leaves an existing baseline
-as it was, and exits with its own code. `baseline clear` deletes the file
+as it was, and exits with its own code. The file is meant to be committed, so it records no machine path and no user name: `projectPath` is relative to the file, each frozen file is relative to the project root, and `createdBy` is written only when you pass `--author <name>`. A baseline written on one machine gates identically when checked out on another, and a file written by an earlier release still reads. `baseline clear` deletes the file
 and exits `0`, also when there was none. Neither needs a license, and
 neither accepts `--json`. See [Baselines](#baselines).
 

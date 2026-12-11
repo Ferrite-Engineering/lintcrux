@@ -19,7 +19,7 @@ A baseline freezes today's violations as the accepted state of the design. Every
 
 3. **Commit the baseline.**
 
-    Check `.lintcrux-baseline.json` into git so the whole team and your CI share the same reference. Baseline changes are also recorded in `.lintcrux-baseline.audit.jsonl`.
+    Check `.lintcrux-baseline.json` into git so the whole team and your CI share the same reference. The file holds no absolute path and no user name: its `projectPath` is relative to the file itself and each frozen file is relative to the project root, so a baseline set on one machine reads the same on another. `createdBy` appears only when `lintcrux baseline set --author <name>` was given one. Baseline changes are also recorded in `.lintcrux-baseline.audit.jsonl`.
 
 A baseline file written by an earlier LintCrux (schema version 1, whose fingerprints used absolute paths) is upgraded when it is read (every entry recorded the file, rule and message the new fingerprint needs) and is saved in the new format the next time the baseline is written. An older LintCrux refuses a new-format file with an error rather than treating every finding as new.
 
