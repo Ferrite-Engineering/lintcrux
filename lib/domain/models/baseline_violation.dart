@@ -132,12 +132,23 @@ class BaselineViolation {
   final String message;
 
   /// Round-trippable JSON view.
-  Map<String, Object?> toJson() => <String, Object?>{
+  ///
+  /// With [projectRoot], the entry is written portably: [filePath] relative
+  /// to the root (`/`-separated) when the file lies inside it, and the root
+  /// removed from [message] where it quotes a path. The [fingerprint] is
+  /// unchanged, because it is computed over exactly those root-relative
+  /// forms. A baseline file is committed and shared, so it must not carry
+  /// the checkout location of the machine that wrote it.
+  Map<String, Object?> toJson({String? projectRoot}) => <String, Object?>{
     'fingerprint': fingerprint,
     'ruleId': ruleId,
-    'filePath': filePath,
+    'filePath': projectRoot == null
+        ? filePath
+        : BaselineFingerprint.projectRelativePath(filePath, projectRoot),
     'line': line,
-    'message': message,
+    'message': projectRoot == null
+        ? message
+        : BaselineFingerprint.projectRelativeMessage(message, projectRoot),
   };
 
   /// A copy whose [fingerprint] is recomputed from the stored fields

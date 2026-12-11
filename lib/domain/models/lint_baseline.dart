@@ -3,6 +3,7 @@
 
 import 'package:lintcrux/domain/models/baseline_violation.dart';
 import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
 
 /// Per-instance memoization for [LintBaseline.fingerprintSet]. Weak on its key
 /// (an [Expando]) so it keeps [LintBaseline]'s const constructor and never
@@ -63,7 +64,16 @@ class LintBaseline {
   /// Parses [json], migrating a v1 document to v2. Throws
   /// [FormatException] for missing required fields, wrong-type fields,
   /// or an unrecognized `version`.
-  factory LintBaseline.fromJson(Map<String, dynamic> json) {
+  ///
+  /// A file written by 2.0 records [projectPath] relative to the directory
+  /// the file lives in, so a checkout anywhere reads it. Pass that directory
+  /// as [baselineDir] and the path is resolved to this checkout; without it
+  /// a relative path is kept as written. An absolute `projectPath` (every
+  /// file written before 2.0) is read exactly as before.
+  factory LintBaseline.fromJson(
+    Map<String, dynamic> json, {
+    String? baselineDir,
+  }) {
     final version = json['version'];
     if (version is! int) {
       throw const FormatException(
@@ -90,12 +100,16 @@ class LintBaseline {
       );
     }
     final createdAt = DateTime.parse(createdAtRaw);
-    final projectPath = json['projectPath'];
-    if (projectPath is! String || projectPath.isEmpty) {
+    final projectPathRaw = json['projectPath'];
+    if (projectPathRaw is! String || projectPathRaw.isEmpty) {
       throw const FormatException(
         "LintBaseline missing required 'projectPath' field",
       );
     }
+    final projectPath =
+        baselineDir != null && !_isAbsoluteAnyStyle(projectPathRaw)
+        ? p.normalize(p.absolute(baselineDir, projectPathRaw))
+        : projectPathRaw;
     final createdByRaw = json['createdBy'];
     final createdBy = createdByRaw is String ? createdByRaw : null;
     final frozenRaw = json['frozenViolations'];
@@ -191,17 +205,39 @@ class LintBaseline {
     );
   }
 
-  /// Round-trippable JSON view.
-  Map<String, Object?> toJson() => <String, Object?>{
+  /// Round-trippable JSON view, portable between checkouts.
+  ///
+  /// The file is committed and shared, so it records neither this machine's
+  /// absolute project path nor, unless [createdBy] was set on purpose, a user
+  /// name. `projectPath` is written relative to [baselineDir], the directory
+  /// the file will live in (default: the project root itself, `.`), and each
+  /// frozen entry's file relative to the project root. [fromJson] with the
+  /// same directory restores the absolute paths.
+  Map<String, Object?> toJson({String? baselineDir}) => <String, Object?>{
     'version': version,
     'baselineId': baselineId,
     'createdAt': createdAt.toUtc().toIso8601String(),
     if (createdBy != null) 'createdBy': createdBy,
-    'projectPath': projectPath,
+    'projectPath': _portableProjectPath(baselineDir),
     'frozenViolations': [
-      for (final v in frozenViolations) v.toJson(),
+      for (final v in frozenViolations) v.toJson(projectRoot: projectPath),
     ],
   };
+
+  /// [projectPath] relative to [baselineDir], `/`-separated. Kept as it is
+  /// when it is already relative or has no relative form (another drive).
+  String _portableProjectPath(String? baselineDir) {
+    if (!_isAbsoluteAnyStyle(projectPath)) return projectPath;
+    if (baselineDir == null) return '.';
+    final relative = p.relative(projectPath, from: baselineDir);
+    if (p.isAbsolute(relative)) return relative;
+    return p.posix.joinAll(p.split(relative));
+  }
+
+  static bool _isAbsoluteAnyStyle(String path) =>
+      p.isAbsolute(path) ||
+      p.windows.isAbsolute(path) ||
+      p.posix.isAbsolute(path);
 
   /// Number of frozen violations.
   int get frozenCount => frozenViolations.length;

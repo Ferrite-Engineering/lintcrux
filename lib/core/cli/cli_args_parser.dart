@@ -193,6 +193,7 @@ class CliArgsParser {
       exportFormat: exportFormat,
       exportOutputPath: exportOut,
       baselinePath: results['baseline'] as String?,
+      baselineAuthor: results['author'] as String?,
       failOnNewViolations: results['fail-on-new-violations'] as bool? ?? false,
       allowMissingEngines: results['allow-missing-engines'] as bool? ?? false,
       engineIds: List<String>.unmodifiable(
@@ -445,6 +446,13 @@ Examples:
             'Baseline file consulted by --fail-on-new-violations. '
             'Defaults to .lintcrux-baseline.json in the project root. '
             '`lintcrux baseline set` writes it.',
+      )
+      ..addOption(
+        'author',
+        valueHelp: 'name',
+        help:
+            'Author recorded in the baseline file by `lintcrux baseline set`. '
+            'Left out by default: the file is committed and shared.',
       )
       ..addOption(
         'session',

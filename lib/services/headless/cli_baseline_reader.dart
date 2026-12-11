@@ -76,7 +76,10 @@ class CliBaselineReader {
       }
       return CliBaselineReadResult(
         path: path,
-        baseline: LintBaseline.fromJson(decoded),
+        baseline: LintBaseline.fromJson(
+          decoded,
+          baselineDir: p.dirname(p.absolute(path)),
+        ),
       );
     } on FormatException catch (e) {
       return CliBaselineReadResult(path: path, error: e.message);

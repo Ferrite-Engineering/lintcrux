@@ -40,6 +40,7 @@ import 'package:lintcrux/services/import/filelist_reader.dart'
     show FilelistImportException;
 import 'package:lintcrux/services/persistence/atomic_json_file.dart';
 import 'package:lintcrux/services/telemetry/headless_telemetry.dart';
+import 'package:path/path.dart' as p;
 
 /// The parts of a lint answer a binary leaves out, as `licence.withheld`
 /// warnings, given the project and whether the CDC engine ran.
@@ -221,6 +222,8 @@ Usage: lintcrux baseline set [options] <project>
 Options:
   --baseline <path>      The baseline file. Default: .lintcrux-baseline.json
                          in the project root.
+  --author <name>        Record this name in the file's createdBy. Default:
+                         none, since the file is committed and shared.
   -h, --help             Print this usage and exit 0.
 
 Every lint option in `lintcrux --help` is accepted as well, except --json.''';
@@ -690,8 +693,7 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
         final baseline = LintBaseline(
           baselineId: 'cli-${now.millisecondsSinceEpoch}',
           createdAt: now,
-          createdBy:
-              Platform.environment['USER'] ?? Platform.environment['USERNAME'],
+          createdBy: runArgs.baselineAuthor,
           projectPath: project.rootPath,
           frozenViolations: <BaselineViolation>[
             for (final v in result.reportableViolations)
@@ -699,7 +701,10 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
           ],
         );
         try {
-          await writeJsonAtomic(File(path), baseline.toJson());
+          await writeJsonAtomic(
+            File(path),
+            baseline.toJson(baselineDir: p.dirname(p.absolute(path))),
+          );
         } on FileSystemException catch (e) {
           stderrSink('lintcrux: could not write $path: ${e.message}');
           return CliExitCode.runFailed;

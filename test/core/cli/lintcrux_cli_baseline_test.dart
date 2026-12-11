@@ -4,6 +4,7 @@
 // `lintcrux baseline set|clear`: the free CLI writes the baseline file its
 // own `--fail-on-new-violations` gate reads, with no licence anywhere.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -149,6 +150,74 @@ void main() {
         );
       },
     );
+
+    test('the file carries no machine path and no user name', () async {
+      expect(
+        await run(<String>['baseline', 'set', projectPath]),
+        CliExitCode.clean,
+      );
+      final text = File(baselinePath).readAsStringSync();
+      final json = jsonDecode(text) as Map<String, dynamic>;
+      expect(json['projectPath'], '.');
+      expect(json.containsKey('createdBy'), isFalse);
+      final files = (json['frozenViolations'] as List<dynamic>)
+          .map((v) => (v as Map<String, dynamic>)['filePath'])
+          .toSet();
+      expect(files, <Object?>{'top.sv'});
+      // Nowhere in the file: not the project, not the temp directory.
+      expect(text, isNot(contains(tmp.path)));
+      expect(text, isNot(contains(p.basename(tmp.path))));
+    });
+
+    test('--author records the name it is given', () async {
+      expect(
+        await run(<String>[
+          'baseline',
+          'set',
+          '--author',
+          'ci-bot',
+          projectPath,
+        ]),
+        CliExitCode.clean,
+      );
+      final json =
+          jsonDecode(File(baselinePath).readAsStringSync())
+              as Map<String, dynamic>;
+      expect(json['createdBy'], 'ci-bot');
+    });
+
+    test('a checkout elsewhere gates identically', () async {
+      expect(
+        await run(<String>['baseline', 'set', projectPath]),
+        CliExitCode.clean,
+      );
+      final other = Directory.systemTemp.createTempSync('lintcrux_cli_moved_');
+      addTearDown(() => other.deleteSync(recursive: true));
+      for (final name in <String>[
+        'top.sv',
+        'p.lintcrux',
+        CliBaselineReader.defaultFileName,
+      ]) {
+        File(p.join(tmp.path, name)).copySync(p.join(other.path, name));
+      }
+      tmp.deleteSync(recursive: true);
+      out.clear();
+      err.clear();
+      expect(
+        await run(<String>[
+          p.join(other.path, 'p.lintcrux'),
+          '--fail-on-new-violations',
+        ]),
+        CliExitCode.clean,
+      );
+      final read = await const CliBaselineReader().read(
+        p.join(other.path, CliBaselineReader.defaultFileName),
+      );
+      expect(
+        p.canonicalize(read.baseline!.projectPath),
+        p.canonicalize(other.path),
+      );
+    });
 
     test(
       'the gate fails without it: the frozen findings are what passed',

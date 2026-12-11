@@ -1,9 +1,12 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/baseline_violation.dart';
 import 'package:lintcrux/domain/models/lint_baseline.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   group('LintBaseline', () {
@@ -78,7 +81,10 @@ void main() {
         frozenViolations: const [bv1, bv2],
         createdBy: 'mfink',
       );
-      final round = LintBaseline.fromJson(b.toJson());
+      final round = LintBaseline.fromJson(
+        b.toJson(baselineDir: '/abs/project'),
+        baselineDir: '/abs/project',
+      );
       expect(round, equals(b));
     });
 
@@ -97,6 +103,76 @@ void main() {
         expect(round.createdBy, isNull);
       },
     );
+
+    group('portable file', () {
+      final b = LintBaseline(
+        baselineId: 'b-1',
+        createdAt: DateTime.utc(2026, 5, 25),
+        projectPath: '/Users/alice/soc',
+        createdBy: 'alice',
+        frozenViolations: const [
+          BaselineViolation(
+            fingerprint: 'f1',
+            ruleId: 'r',
+            filePath: '/Users/alice/soc/rtl/a.sv',
+            line: 3,
+            message: 'see /Users/alice/soc/rtl/b.sv',
+          ),
+          BaselineViolation(
+            fingerprint: 'f2',
+            ruleId: 'r',
+            filePath: '<module:top>',
+            line: 1,
+            message: 'm',
+          ),
+        ],
+      );
+
+      test('writes the project path relative to the baseline file', () {
+        expect(b.toJson(baselineDir: '/Users/alice/soc')['projectPath'], '.');
+        expect(
+          b.toJson(baselineDir: '/Users/alice/soc/ci')['projectPath'],
+          '..',
+        );
+        expect(b.toJson()['projectPath'], '.');
+      });
+
+      test('writes no absolute path', () {
+        final text = jsonEncode(b.toJson(baselineDir: '/Users/alice/soc'));
+        expect(text, isNot(contains('/Users/alice')));
+        final entries =
+            b.toJson(baselineDir: '/Users/alice/soc')['frozenViolations']!
+                as List<Object?>;
+        final first = entries.first! as Map<String, Object?>;
+        expect(first['filePath'], 'rtl/a.sv');
+        expect(first['message'], 'see rtl/b.sv');
+        final second = entries.last! as Map<String, Object?>;
+        expect(second['filePath'], '<module:top>');
+      });
+
+      test('reads back against the directory it is read from', () {
+        final json = b.toJson(baselineDir: '/Users/alice/soc');
+        final elsewhere = LintBaseline.fromJson(
+          json,
+          baselineDir: '/work/ci/soc',
+        );
+        expect(elsewhere.projectPath, p.absolute('/work/ci/soc'));
+        expect(elsewhere.fingerprintSet, <String>{'f1', 'f2'});
+      });
+
+      test('an older file with an absolute path reads as before', () {
+        final old = LintBaseline.fromJson(const <String, dynamic>{
+          'version': 2,
+          'baselineId': 'b',
+          'createdAt': '2026-05-25T00:00:00Z',
+          'createdBy': 'dev',
+          'projectPath': '/srv/soc',
+          'frozenViolations': <Map<String, dynamic>>[],
+        }, baselineDir: '/work/ci/soc');
+        expect(old.projectPath, '/srv/soc');
+        expect(old.createdBy, 'dev');
+      });
+    });
 
     test('fromJson rejects an unsupported schema version', () {
       expect(
@@ -161,9 +237,16 @@ void main() {
       });
 
       test('writes back as the current version', () {
-        final json = LintBaseline.fromJson(v1()).toJson();
+        final json = LintBaseline.fromJson(
+          v1(),
+        ).toJson(baselineDir: '/Users/alice/soc');
         expect(json['version'], LintBaseline.currentVersion);
-        expect(LintBaseline.fromJson(json), LintBaseline.fromJson(v1()));
+        final back = LintBaseline.fromJson(
+          json,
+          baselineDir: '/Users/alice/soc',
+        );
+        expect(back.fingerprintSet, LintBaseline.fromJson(v1()).fingerprintSet);
+        expect(back.projectPath, p.absolute('/Users/alice/soc'));
       });
     });
 

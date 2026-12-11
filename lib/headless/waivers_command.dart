@@ -141,9 +141,10 @@ Future<McpDocument> waiversDocument({
     for (final entry in baseline.frozenViolations) {
       // Recorded on the machine the baseline was set on; rebased onto this
       // checkout when it was inside that project.
-      final file =
-          p.isAbsolute(entry.filePath) &&
-              p.isWithin(baseline.projectPath, entry.filePath)
+      final file = _isProjectRelativeFile(entry.filePath, project.rootPath)
+          ? p.join(project.rootPath, entry.filePath)
+          : p.isAbsolute(entry.filePath) &&
+                p.isWithin(baseline.projectPath, entry.filePath)
           ? p.join(
               project.rootPath,
               p.relative(entry.filePath, from: baseline.projectPath),
@@ -234,3 +235,11 @@ VltLintOff? parseVltLintOff(String line) {
   final rule = _ruleArg.firstMatch(code)?.group(1) ?? '*';
   return VltLintOff('verilator/$rule', code);
 }
+
+/// Whether a baseline entry's [filePath] is a file written relative to the
+/// project root (2.0 baselines) rather than a synthetic location such as
+/// `<module:top>` or a signal context, which name no file there.
+bool _isProjectRelativeFile(String filePath, String projectRoot) =>
+    !p.isAbsolute(filePath) &&
+    !filePath.startsWith('<') &&
+    File(p.join(projectRoot, filePath)).existsSync();

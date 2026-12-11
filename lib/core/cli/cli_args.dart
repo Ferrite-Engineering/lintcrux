@@ -53,6 +53,7 @@ class CliArgs {
     this.exportFormat,
     this.exportOutputPath,
     this.baselinePath,
+    this.baselineAuthor,
     this.failOnNewViolations = false,
     this.ciGateThreshold,
     this.allowMissingEngines = false,
@@ -166,6 +167,11 @@ class CliArgs {
   /// and `lintcrux baseline clear` deletes (see `LintcruxCli`); a lint run
   /// only reads it (see `CliBaselineReader`).
   final String? baselinePath;
+
+  /// The author `lintcrux baseline set --author <name>` records in the
+  /// baseline file's `createdBy`. `null` records none: the file is committed
+  /// and shared, so it carries no user name unless one is asked for.
+  final String? baselineAuthor;
 
   /// When `true` (the `--fail-on-new-violations` flag), the process
   /// exits [CliExitCode.newViolations] if any violation is absent from
@@ -304,6 +310,7 @@ class CliArgs {
     String? exportFormat,
     String? exportOutputPath,
     String? baselinePath,
+    String? baselineAuthor,
     bool? failOnNewViolations,
     int? ciGateThreshold,
     bool? allowMissingEngines,
@@ -340,6 +347,7 @@ class CliArgs {
       exportFormat: exportFormat ?? this.exportFormat,
       exportOutputPath: exportOutputPath ?? this.exportOutputPath,
       baselinePath: baselinePath ?? this.baselinePath,
+      baselineAuthor: baselineAuthor ?? this.baselineAuthor,
       failOnNewViolations: failOnNewViolations ?? this.failOnNewViolations,
       ciGateThreshold: ciGateThreshold ?? this.ciGateThreshold,
       allowMissingEngines: allowMissingEngines ?? this.allowMissingEngines,
@@ -379,6 +387,7 @@ class CliArgs {
     if (other.exportFormat != exportFormat) return false;
     if (other.exportOutputPath != exportOutputPath) return false;
     if (other.baselinePath != baselinePath) return false;
+    if (other.baselineAuthor != baselineAuthor) return false;
     if (other.failOnNewViolations != failOnNewViolations) return false;
     if (other.allowMissingEngines != allowMissingEngines) return false;
     if (other.quiet != quiet) return false;
@@ -430,7 +439,7 @@ class CliArgs {
       topModule,
       exportFormat,
       exportOutputPath,
-      baselinePath,
+      Object.hash(baselinePath, baselineAuthor),
       failOnNewViolations,
       allowMissingEngines,
       quiet,
