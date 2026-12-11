@@ -14,8 +14,8 @@ A baseline freezes today's violations as the accepted state of the design. Every
 
     The baseline holds every violation of the run that no waiver or pragma suppresses, whatever the table's filters, filter preset or view mode are showing: a filter left on does not leave the hidden violations out. From a script, `lintcrux_pro baseline set project.lintcrux` runs the engines and freezes the same set.
 
-!!! note "Writing a baseline from the command line is free"
-    The free `lintcrux` binary writes the same file: `lintcrux baseline set project.lintcrux` runs the engines and freezes every finding no waiver or pragma suppresses, and `lintcrux baseline clear project.lintcrux` deletes it. No license is needed, so a contributor or a CI job can refreeze the baseline without editing it by hand. Managed waivers are LintCrux Pro's, so the free binary does not apply them; see [CLI invocation](cli/invocation.md#lintcrux-baseline).
+    !!! note "Writing a baseline from the command line is free"
+        The free `lintcrux` binary writes the same file: `lintcrux baseline set project.lintcrux` runs the engines and freezes every finding no waiver or pragma suppresses, and `lintcrux baseline clear project.lintcrux` deletes it. No license is needed, so a contributor or a CI job can refreeze the baseline without editing it by hand. Managed waivers are LintCrux Pro's, so the free binary does not apply them; see [CLI invocation](cli/invocation.md#lintcrux-baseline).
 
 3. **Commit the baseline.**
 
@@ -53,7 +53,7 @@ lintcrux project.lintcrux --fail-on-new-violations
 
 The run exits `2` only if it introduces a violation that is not in the baseline. Persisting legacy findings do not block the build, so your team can land work while still being held to account for anything new. `--baseline <path>` points at a baseline somewhere other than `.lintcrux-baseline.json` in the project root. The full CI setup is on [Exports & CI](exports-and-ci.md).
 
-Writing a baseline is a Pro feature; **reading one is not**. The free `lintcrux` binary runs the gate. With no baseline file present it still runs: it treats every violation as new and exits `2`, with a note saying where it looked. Strict, not broken. A baseline that exists but cannot be parsed exits `3`: a gate that cannot read its baseline must not wave the build through.
+Setting a baseline in the desktop app is a Pro feature; **reading one is not**, and neither is writing one from the command line (`lintcrux baseline set`). The free `lintcrux` binary runs the gate. With no baseline file present it still runs: it treats every violation as new and exits `2`, with a note saying where it looked. Strict, not broken. A baseline that exists but cannot be parsed exits `3`: a gate that cannot read its baseline must not wave the build through.
 
 Before you push, `Tools → View Baseline Diff…` shows which findings the gate will flag.
 
