@@ -11,6 +11,7 @@ import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
 import 'package:lintcrux/services/engines/engine_run_context.dart';
 import 'package:lintcrux/services/engines/process_runner.dart';
+import 'package:lintcrux/services/engines/svlint/svlint_default_ruleset.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_exclude_paths.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_parser.dart';
 import 'package:path/path.dart' as p;
@@ -30,6 +31,13 @@ import 'package:path/path.dart' as p;
 /// adds `--config <path>` so svlint applies the project's rule selection
 /// even to sources that live outside the root. Overridden when the caller
 /// sets `configPath` in [LintRunRequest.options].
+///
+/// No `.svlint.toml`: svlint would enable every rule it has, contradictory
+/// ones included, so the engine hands it [kSvlintDefaultRuleset] (svlint's
+/// own `simsynth` functional set) as `--config`. Anything the user supplied
+/// wins unchanged: the project's file, one in a parent directory (which
+/// svlint finds by searching upward), `configPath`, a `--config` in the
+/// extra arguments, or `SVLINT_CONFIG`.
 ///
 /// svlint skips a file that its configuration's `exclude_paths` names, but
 /// LintCrux hands it every source by name, so the engine honors that list
@@ -143,7 +151,71 @@ class SvlintEngine implements LintEngine {
         resolvedPath: exe,
       );
     }
-    final args = _buildArgs(request, configPath, sources);
+    // Written for this run only; a default set is never left behind to be
+    // mistaken for a project file.
+    final defaultDir = configPath == null && !_userSuppliesConfig(request, root)
+        ? _writeDefaultRuleset()
+        : null;
+    final args = _buildArgs(
+      request,
+      defaultDir == null ? configPath : p.join(defaultDir.path, _kDefaultFile),
+      sources,
+    );
+    try {
+      yield* _runWith(exe, root, request, args);
+    } finally {
+      if (defaultDir != null) {
+        try {
+          defaultDir.deleteSync(recursive: true);
+        } on FileSystemException {
+          // Best effort: it is in the system temp directory.
+        }
+      }
+    }
+  }
+
+  static const String _kDefaultFile = 'svlint-default.toml';
+
+  Directory _writeDefaultRuleset() {
+    final dir = Directory.systemTemp.createTempSync('lintcrux-svlint-');
+    File(p.join(dir.path, _kDefaultFile)).writeAsStringSync(
+      kSvlintDefaultRuleset,
+    );
+    return dir;
+  }
+
+  /// Whether svlint will find a configuration without being handed one:
+  /// `SVLINT_CONFIG`, a `--config` or `-c` among the extra arguments, or a
+  /// `.svlint.toml` in a directory above [root], which svlint searches
+  /// upward for.
+  bool _userSuppliesConfig(LintRunRequest request, String root) {
+    final env = Platform.environment['SVLINT_CONFIG'];
+    if (env != null && env.isNotEmpty) return true;
+    final extra = <String>[
+      ...request.binary.extraArgs,
+      ...engineStringListOption(request, kExtraOptionsKey),
+    ];
+    for (final a in extra) {
+      if (a == '-c' || a == '--config' || a.startsWith('--config=')) {
+        return true;
+      }
+    }
+    if (root.isEmpty) return false;
+    var dir = p.dirname(p.absolute(root));
+    while (true) {
+      if (File(p.join(dir, '.svlint.toml')).existsSync()) return true;
+      final parent = p.dirname(dir);
+      if (parent == dir) return false;
+      dir = parent;
+    }
+  }
+
+  Stream<Violation> _runWith(
+    String exe,
+    String root,
+    LintRunRequest request,
+    List<String> args,
+  ) async* {
     final parser = SvlintParser(rootPath: root);
 
     final LintProcess proc;
