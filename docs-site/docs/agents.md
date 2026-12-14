@@ -10,12 +10,20 @@ it is clean. Every answer is also a command, with the same output.
 
 The server is started with `lintcrux mcp --root <project directory>`. It speaks
 MCP over standard input and output, runs on your machine, writes nothing into
-the project and makes no network call of its own. Every path a tool receives
+the project and opens no listening socket. Every path a tool receives
 must be inside `--root` (the working directory when omitted), and so must every
 source, include directory and Verilator configuration file a `.lintcrux`
 project names. A path outside it, a symbolic link that leads outside it, or a
 network path is refused and nothing is run. A project that hands an engine raw
 flags is refused too: run it from the command line.
+
+Its only network traffic is a usage count: for each tool call, the tool's
+name, its outcome and how long it took, never an argument, a path or a name
+from your design. The count is sent only when usage sharing is on in the
+LintCrux desktop app on that machine
+(`Settings → Privacy → Send anonymous usage statistics`), and never when the
+`CI` environment variable is set. See
+[Usage statistics](getting-started.md#usage-statistics).
 
 The engines are the ones on `PATH`. The server offers no way to name another
 engine binary, to write an export or a baseline, or to tolerate a missing

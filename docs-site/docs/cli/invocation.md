@@ -190,10 +190,17 @@ and `waivers`) over stdin and stdout. Every path a tool receives, and every
 source, include directory and configuration file a project names, must be
 inside `--root`; it defaults to the working directory. A path outside it, or
 a project that hands an engine raw flags (`extraOptions`), is refused and
-nothing runs. The server writes nothing into the project and makes no
-network call of its own. It calls no language model and never decides a
-verdict itself: every finding is an engine's, or LintCrux's own CDC and
+nothing runs. The server writes nothing into the project and opens no
+listening socket. It calls no language model and never decides a verdict
+itself: every finding is an engine's, or LintCrux's own CDC and
 pin-constraint check's.
+
+Its only network traffic is a usage count: for each tool call, the tool's
+name, its outcome and how long it took, never an argument, a path or a name
+from your design. The count is sent only when usage sharing is on in the
+LintCrux desktop app on that machine
+(`Settings → Privacy → Send anonymous usage statistics`), and never when the
+`CI` environment variable is set.
 
 A separate agent page, written for the person who configures an agent and
 for the agent itself, covers how to register the server and how to read a
