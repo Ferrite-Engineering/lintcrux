@@ -97,7 +97,15 @@ void main() {
   /// `LintcruxCli` wired to the recording transport and to [storage], with the
   /// signal reaper off (it attaches process-wide SIGINT/SIGTERM handlers and a
   /// suite that installs one per case fights the test runner for them).
-  LintcruxCli cli(TelemetryStorage storage, {bool dev = false}) => LintcruxCli(
+  ///
+  /// [environment] stands in for the process environment, empty by default:
+  /// this suite itself runs under `CI` on the build farm, where the real one
+  /// would close the gate for every case.
+  LintcruxCli cli(
+    TelemetryStorage storage, {
+    bool dev = false,
+    Map<String, String> environment = const <String, String>{},
+  }) => LintcruxCli(
     registry: EngineRegistry(<LintEngine>[_SilentEngine()]),
     installSignalReaper: false,
     telemetryResolver: () => HeadlessTelemetry.resolve(
@@ -105,15 +113,19 @@ void main() {
       storage: storage,
       dev: dev,
       client: recordingClient(),
+      environment: environment,
     ),
   );
 
-  Future<int> run(TelemetryStorage storage, {bool dev = false}) =>
-      cli(storage, dev: dev).run(
-        <String>[project()],
-        stdoutSink: out.add,
-        stderrSink: err.add,
-      );
+  Future<int> run(
+    TelemetryStorage storage, {
+    bool dev = false,
+    Map<String, String> environment = const <String, String>{},
+  }) => cli(storage, dev: dev, environment: environment).run(
+    <String>[project()],
+    stdoutSink: out.add,
+    stderrSink: err.add,
+  );
 
   group('THE HEADLESS CONSENT RULE', () {
     test('consent `unset` performs zero HTTP and never prompts', () async {
@@ -212,6 +224,54 @@ void main() {
       await run(TelemetryTestStore(), dev: true);
       expect(requests, isEmpty);
     });
+
+    test(
+      '`CI` set, whatever its value, sends nothing under stored consent',
+      () async {
+        // The desktop app said yes on this machine; a CI job on the same
+        // machine still sends nothing. Present is enough: an empty value, or
+        // one that reads as false, closes the gate exactly as `true` does,
+        // which is the test the `mcp` server's counter applies.
+        for (final value in <String>['true', '1', '', 'false', '0']) {
+          final storage = TelemetryTestStore.consented();
+          final before = Map<String, String>.of(storage.values);
+
+          await run(storage, environment: <String, String>{'CI': value});
+
+          expect(requests, isEmpty, reason: 'CI=$value');
+          // Nothing kept for later either: the store is untouched.
+          expect(storage.values, before, reason: 'CI=$value');
+        }
+      },
+    );
+
+    test('`CI` unset under stored consent sends as before', () async {
+      // The other half of the pair above, in one place: the same store, with
+      // only `CI` taken away, posts the run.
+      await run(
+        TelemetryTestStore.consented(),
+        environment: const <String, String>{'GITHUB_ACTIONS': 'true'},
+      );
+      expect(requests, hasLength(1));
+    });
+
+    test('`CI` set records nothing, so there is nothing to flush', () async {
+      final reporter = await HeadlessTelemetry.resolve(
+        appVersion: '0.6.0',
+        storage: TelemetryTestStore.consented(),
+        client: recordingClient(),
+        environment: const <String, String>{'CI': 'true'},
+      );
+      reporter
+        ..recordRunCompleted(engines: 1)
+        ..recordEngineOutcome('verilator', EngineRunOutcome.ok);
+
+      expect(reporter.consent, TelemetryConsentState.enabled);
+      expect(reporter.transmits, isFalse);
+      expect(reporter.pending, isEmpty);
+      await reporter.flush();
+      expect(requests, isEmpty);
+    });
   });
 
   group('HeadlessTelemetry', () {
@@ -221,6 +281,7 @@ void main() {
       appVersion: '0.6.0',
       endpoint: Uri.parse('https://telemetry.edacrux.app/v1/events'),
       clientOverride: client,
+      environment: const <String, String>{},
     );
 
     test('a non-consenting reporter never even builds an event', () {
@@ -265,6 +326,7 @@ void main() {
       final reporter = await HeadlessTelemetry.resolve(
         appVersion: '0.6.0',
         storage: LintcruxTelemetryStorage(filePathOverride: path),
+        environment: const <String, String>{},
       );
 
       expect(reporter.consent, TelemetryConsentState.enabled);
@@ -278,6 +340,7 @@ void main() {
       final reporter = await HeadlessTelemetry.resolve(
         appVersion: '0.6.0',
         storage: LintcruxTelemetryStorage(filePathOverride: path),
+        environment: const <String, String>{},
       );
 
       expect(reporter.consent, TelemetryConsentState.unset);
