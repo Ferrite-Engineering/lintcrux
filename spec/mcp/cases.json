@@ -20,6 +20,8 @@
     {"golden": "lint/usage_error_outside.json", "tool": "lint", "arguments": {"project": "../outside.lintcrux"}, "door": "mcp"},
     {"golden": "lint/usage_error_named_file.json", "tool": "lint", "arguments": {"project": "escape/escape.lintcrux"}, "door": "mcp"},
     {"golden": "lint/usage_error_flags.json", "tool": "lint", "arguments": {"project": "flags/flags.lintcrux"}, "door": "mcp"},
+    {"golden": "lint/usage_error_named_file_as_files.json", "tool": "lint", "arguments": {"files": ["escape/escape.lintcrux"]}, "door": "mcp"},
+    {"golden": "lint/usage_error_flags_as_files.json", "tool": "lint", "arguments": {"files": ["flags/flags.lintcrux"]}, "door": "mcp"},
     {"golden": "lint/usage_error_unknown_field.json", "tool": "lint", "arguments": {"project": "design/design.lintcrux", "verilator_path": "/usr/bin/verilator"}, "door": "mcp"},
     {"golden": "rule/completed.json", "tool": "rule", "arguments": {"id": "verilator/WIDTH"}, "exit": 0},
     {"golden": "rule/completed_not_catalogued.json", "tool": "rule", "arguments": {"id": "verilator/NOSUCHRULE"}, "exit": 0},

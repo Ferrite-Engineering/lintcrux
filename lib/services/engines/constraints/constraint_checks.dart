@@ -216,7 +216,7 @@ List<ConstraintFinding> checkConstraints({
           ruleId: ConstraintRuleIds.unparsedLine,
           severity: Severity.note,
           message:
-              'Line not recognised, so it was not checked: '
+              'Line not recognized, so it was not checked: '
               '`${unparsed.text}`.',
           file: file.path,
           line: unparsed.line,

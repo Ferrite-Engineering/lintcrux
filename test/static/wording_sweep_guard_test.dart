@@ -92,4 +92,81 @@ void main() {
     ];
     expect(offenders, isEmpty);
   });
+
+  test('en: no user-visible string is spelled the British way', () {
+    final offenders = <String>[
+      for (final e in en.entries)
+        if (!e.key.startsWith('@') &&
+            e.value is String &&
+            _british.hasMatch(_prose(e.value as String)))
+          '${e.key}: ${_british.firstMatch(_prose(e.value as String))![0]}',
+    ];
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
+
+  test('en: no em dash in an English value (a lone dash glyph aside)', () {
+    final offenders = <String>[
+      for (final e in en.entries)
+        if (!e.key.startsWith('@') &&
+            e.value is String &&
+            e.value != '—' &&
+            (e.value as String).contains('—'))
+          e.key,
+    ];
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
+
+  test('lib/: no string literal is spelled the British way', () {
+    // Help text, finding messages, errors and documents the command line and
+    // the MCP server write are user-facing too. Wire values, codes and file
+    // names keep their spelling (`licence_error`, `engine.cancelled`,
+    // `cancelled`): a literal with no space in it is one, and so is a dotted
+    // or underscored token inside a sentence.
+    final literal = RegExp(r"'((?:[^'\\\n]|\\.)*)'");
+    final offenders = <String>[];
+    var scanned = 0;
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final path = file.path.replaceAll(r'\', '/');
+      if (path.contains('/l10n/generated/') || path.endsWith('.g.dart')) {
+        continue;
+      }
+      // The old words a stored baseline may hold, kept so it still matches.
+      if (path.endsWith('/reworded_finding_messages.dart')) continue;
+      scanned++;
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (line.trimLeft().startsWith('//')) continue;
+        for (final m in literal.allMatches(line)) {
+          final text = m[1]!;
+          if (!text.contains(' ')) continue;
+          final hit = _british.firstMatch(_prose(text));
+          if (hit != null) offenders.add('$path:${i + 1}: ${hit[0]}');
+        }
+      }
+    }
+    expect(scanned, greaterThan(100));
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
 }
+
+/// British forms decision 1 (2026-11-30) replaced. "analyses" is left out:
+/// the noun's plural is American too.
+final _british = RegExp(
+  r'\b(?:[Ll]icences?|[Oo]rganis(?:e|ed|es|ing|ation|ations)|'
+  '[Aa]nalys(?:e|ed|ing)|[Cc]ancell(?:ed|ing)|[Rr]ecognis(?:e|ed|es|ing)|'
+  '[Hh]onour(?:ed|ing|s)?|[Bb]ehaviours?|'
+  '[Cc]olours?|[Ii]nitialis(?:e|ed|es|ing)|'
+  '[Nn]ormalis(?:e|ed|es|ing)|[Pp]arameteris(?:e|ed|ing)|[Ll]abell(?:ed|ing)|'
+  '[Gg]rey(?:ed)?|[Cc]atalogue[ds]?|[Ss]ignall(?:ed|ing)|'
+  '[Aa]uthoris(?:e|ed|es|ing)|[Cc]entre[ds]?|[Mm]isspelt|'
+  '[Uu]tilis(?:e|ed|es|ing)|[Ss]ummaris(?:e|ed|es|ing)|[Aa]rtefacts?|'
+  r'[Ff]avour(?:s|ed|ite)?|[Aa]cknowledgement)\b',
+);
+
+/// [text] without its inline code and its dotted or underscored tokens,
+/// which are wire values and identifiers, never prose.
+String _prose(String text) => text
+    .replaceAll(RegExp('`[^`]*`'), ' ')
+    .replaceAll(RegExp(r'[\w-]*[._/][\w./-]*'), ' ');

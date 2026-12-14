@@ -3,9 +3,10 @@
 
 /// `lintcrux waivers <project> --json`: the waivers in force for a project.
 ///
-/// Read only. There is no command that writes a waiver or a baseline: an
-/// agent that could waive a finding could make any lint run clean, and a
-/// waiver is a person's decision.
+/// Read only. No MCP tool writes a waiver or a baseline: an agent that
+/// could waive a finding could make any lint run clean, and a waiver is a
+/// person's decision. A person freezes a baseline from the command line
+/// with `lintcrux baseline set`, which the MCP server does not offer.
 ///
 /// What the open-core command line lists:
 ///
@@ -25,7 +26,6 @@ import 'dart:io';
 
 import 'package:crux_mcp/crux_mcp.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
-import 'package:lintcrux/headless/lint_document.dart';
 import 'package:lintcrux/services/headless/cli_baseline_reader.dart';
 import 'package:lintcrux/services/headless/headless_input_resolver.dart';
 import 'package:lintcrux/services/waivers/pragma_waiver_reader.dart';
@@ -40,8 +40,10 @@ const String kVerilatorWaiverFilesOption = 'waiverFiles';
 
 /// The document `lintcrux waivers <projectPath> --json` writes.
 ///
-/// [extra] are warnings the caller adds; the open-core binary passes the
-/// managed-waiver withholding from [openCoreManagedWaiversWithheld].
+/// [extra] are warnings the caller adds; the open-core binary passes its
+/// `withheld` parts with no CDC run (`openCoreWithheld(project, cdcRan:
+/// false)`), which name the managed waivers when the project has a
+/// `.lintcrux-waivers.json`.
 Future<McpDocument> waiversDocument({
   required McpProgram program,
   required String projectPath,
@@ -139,9 +141,10 @@ Future<McpDocument> waiversDocument({
     for (final entry in baseline.frozenViolations) {
       // Recorded on the machine the baseline was set on; rebased onto this
       // checkout when it was inside that project.
-      final file =
-          p.isAbsolute(entry.filePath) &&
-              p.isWithin(baseline.projectPath, entry.filePath)
+      final file = _isProjectRelativeFile(entry.filePath, project.rootPath)
+          ? p.join(project.rootPath, entry.filePath)
+          : p.isAbsolute(entry.filePath) &&
+                p.isWithin(baseline.projectPath, entry.filePath)
           ? p.join(
               project.rootPath,
               p.relative(entry.filePath, from: baseline.projectPath),
@@ -233,7 +236,10 @@ VltLintOff? parseVltLintOff(String line) {
   return VltLintOff('verilator/$rule', code);
 }
 
-/// The open-core binary's word on managed waivers: a `licence.withheld`
-/// warning when the project has a `.lintcrux-waivers.json`.
-List<McpDiagnostic> openCoreManagedWaiversWithheld(LintProject project) =>
-    openCoreWithheld(project, cdcRan: false);
+/// Whether a baseline entry's [filePath] is a file written relative to the
+/// project root (2.0 baselines) rather than a synthetic location such as
+/// `<module:top>` or a signal context, which name no file there.
+bool _isProjectRelativeFile(String filePath, String projectRoot) =>
+    !p.isAbsolute(filePath) &&
+    !filePath.startsWith('<') &&
+    File(p.join(projectRoot, filePath)).existsSync();

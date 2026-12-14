@@ -1,0 +1,895 @@
+{
+ "creator": "Yosys 0.69+286 (git sha1 37f25dae9, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+ "modules": {
+  "cdc_holes": {
+   "attributes": {
+    "top": "00000000000000000000000000000001",
+    "src": "cdc_holes.sv:1.8"
+   },
+   "ports": {
+    "clk_a": {
+     "direction": "input",
+     "bits": [
+      2
+     ]
+    },
+    "clk_b": {
+     "direction": "input",
+     "bits": [
+      3
+     ]
+    },
+    "rst_b": {
+     "direction": "input",
+     "bits": [
+      4
+     ]
+    },
+    "en_b": {
+     "direction": "input",
+     "bits": [
+      5
+     ]
+    },
+    "d": {
+     "direction": "input",
+     "bits": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ]
+    },
+    "q": {
+     "direction": "output",
+     "bits": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ]
+    }
+   },
+   "cells": {
+    "$13": {
+     "hide_name": 1,
+     "type": "$buf",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000110"
+     },
+     "attributes": {},
+     "port_directions": {
+      "A": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       18,
+       19,
+       20,
+       21,
+       22,
+       23
+      ],
+      "Y": [
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    },
+    "$driver$a": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000110"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:10.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       2
+      ],
+      "D": [
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Q": [
+       24,
+       25,
+       26,
+       27,
+       28,
+       29
+      ]
+     }
+    },
+    "$driver$r4": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:33.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       30
+      ],
+      "Q": [
+       19
+      ]
+     }
+    },
+    "$driver$r5": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:38.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       31
+      ],
+      "Q": [
+       18
+      ]
+     }
+    },
+    "$driver$s0a": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:14.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       24
+      ],
+      "Q": [
+       32
+      ]
+     }
+    },
+    "$driver$s0b": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:14.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       32
+      ],
+      "Q": [
+       23
+      ]
+     }
+    },
+    "$driver$s1a": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:18.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       33
+      ],
+      "Q": [
+       34
+      ]
+     }
+    },
+    "$driver$s1b": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:18.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       35
+      ],
+      "Q": [
+       22
+      ]
+     }
+    },
+    "$driver$v2": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000010"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:24.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       26,
+       36
+      ],
+      "Q": [
+       36,
+       21
+      ]
+     }
+    },
+    "$driver$v3": {
+     "hide_name": 1,
+     "type": "$dff",
+     "parameters": {
+      "CLK_POLARITY": "00000000000000000000000000000001",
+      "WIDTH": "00000000000000000000000000000010"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:28.3"
+     },
+     "port_directions": {
+      "CLK": "input",
+      "D": "input",
+      "Q": "output"
+     },
+     "connections": {
+      "CLK": [
+       3
+      ],
+      "D": [
+       37,
+       38
+      ],
+      "Q": [
+       39,
+       20
+      ]
+     }
+    },
+    "$procmux$1": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:38.40-38.51|cdc_holes.sv:38.30-38.51"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       18
+      ],
+      "B": [
+       29
+      ],
+      "S": [
+       5
+      ],
+      "Y": [
+       31
+      ]
+     }
+    },
+    "$procmux$12": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_holes.sv:34.16-34.27|cdc_holes.sv:34.5-34.54"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       40
+      ],
+      "B": [
+       "x"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       41
+      ]
+     }
+    },
+    "$procmux$16": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_holes.sv:34.16-34.27|cdc_holes.sv:34.5-34.54"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       41
+      ],
+      "B": [
+       "0"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       30
+      ]
+     }
+    },
+    "$procmux$19": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000010"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_holes.sv:29.16-29.25|cdc_holes.sv:29.5-29.51"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       27,
+       39
+      ],
+      "B": [
+       "0",
+       "0"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       37,
+       38
+      ]
+     }
+    },
+    "$procmux$4": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_holes.sv:19.16-19.51|cdc_holes.sv:19.5-20.44"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       34
+      ],
+      "B": [
+       "0"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       35
+      ]
+     }
+    },
+    "$procmux$7": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "full_case": "00000000000000000000000000000001",
+      "src": "cdc_holes.sv:19.16-19.51|cdc_holes.sv:19.5-20.44"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       25
+      ],
+      "B": [
+       "0"
+      ],
+      "S": [
+       4
+      ],
+      "Y": [
+       33
+      ]
+     }
+    },
+    "$procmux$9": {
+     "hide_name": 1,
+     "type": "$mux",
+     "parameters": {
+      "WIDTH": "00000000000000000000000000000001"
+     },
+     "attributes": {
+      "src": "cdc_holes.sv:34.43-34.54|cdc_holes.sv:34.33-34.54"
+     },
+     "port_directions": {
+      "A": "input",
+      "B": "input",
+      "S": "input",
+      "Y": "output"
+     },
+     "connections": {
+      "A": [
+       19
+      ],
+      "B": [
+       28
+      ],
+      "S": [
+       5
+      ],
+      "Y": [
+       40
+      ]
+     }
+    }
+   },
+   "netnames": {
+    "$procmux$10_CMP": {
+     "hide_name": 1,
+     "bits": [
+      5
+     ],
+     "attributes": {}
+    },
+    "$procmux$12_Y": {
+     "hide_name": 1,
+     "bits": [
+      41
+     ],
+     "attributes": {}
+    },
+    "$procmux$13_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$procmux$16_Y": {
+     "hide_name": 1,
+     "bits": [
+      30
+     ],
+     "attributes": {}
+    },
+    "$procmux$17_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$procmux$19_Y": {
+     "hide_name": 1,
+     "bits": [
+      37,
+      38
+     ],
+     "attributes": {}
+    },
+    "$procmux$1_Y": {
+     "hide_name": 1,
+     "bits": [
+      31
+     ],
+     "attributes": {}
+    },
+    "$procmux$20_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$procmux$2_CMP": {
+     "hide_name": 1,
+     "bits": [
+      5
+     ],
+     "attributes": {}
+    },
+    "$procmux$4_Y": {
+     "hide_name": 1,
+     "bits": [
+      35
+     ],
+     "attributes": {}
+    },
+    "$procmux$5_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$procmux$7_Y": {
+     "hide_name": 1,
+     "bits": [
+      33
+     ],
+     "attributes": {}
+    },
+    "$procmux$8_CMP": {
+     "hide_name": 1,
+     "bits": [
+      4
+     ],
+     "attributes": {}
+    },
+    "$procmux$9_Y": {
+     "hide_name": 1,
+     "bits": [
+      40
+     ],
+     "attributes": {}
+    },
+    "$r4$10": {
+     "hide_name": 1,
+     "bits": [
+      30
+     ],
+     "attributes": {
+      "src": "cdc_holes.sv:34.5-34.54"
+     }
+    },
+    "$r4$9": {
+     "hide_name": 1,
+     "bits": [
+      41
+     ],
+     "attributes": {
+      "src": "cdc_holes.sv:34.33-34.54"
+     }
+    },
+    "$r5$12": {
+     "hide_name": 1,
+     "bits": [
+      31
+     ],
+     "attributes": {
+      "src": "cdc_holes.sv:38.30-38.51"
+     }
+    },
+    "$s1a$3": {
+     "hide_name": 1,
+     "bits": [
+      33
+     ],
+     "attributes": {
+      "src": "cdc_holes.sv:19.5-20.44"
+     }
+    },
+    "$s1b$4": {
+     "hide_name": 1,
+     "bits": [
+      35
+     ],
+     "attributes": {
+      "src": "cdc_holes.sv:19.5-20.44"
+     }
+    },
+    "$v3$7": {
+     "hide_name": 1,
+     "bits": [
+      37,
+      38
+     ],
+     "attributes": {
+      "src": "cdc_holes.sv:29.5-29.51"
+     }
+    },
+    "a": {
+     "hide_name": 0,
+     "bits": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "attributes": {
+      "hdlname": "a",
+      "src": "cdc_holes.sv:9.15"
+     }
+    },
+    "clk_a": {
+     "hide_name": 0,
+     "bits": [
+      2
+     ],
+     "attributes": {
+      "hdlname": "clk_a",
+      "src": "cdc_holes.sv:2.24"
+     }
+    },
+    "clk_b": {
+     "hide_name": 0,
+     "bits": [
+      3
+     ],
+     "attributes": {
+      "hdlname": "clk_b",
+      "src": "cdc_holes.sv:3.24"
+     }
+    },
+    "d": {
+     "hide_name": 0,
+     "bits": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "attributes": {
+      "hdlname": "d",
+      "src": "cdc_holes.sv:6.24"
+     }
+    },
+    "en_b": {
+     "hide_name": 0,
+     "bits": [
+      5
+     ],
+     "attributes": {
+      "hdlname": "en_b",
+      "src": "cdc_holes.sv:5.24"
+     }
+    },
+    "q": {
+     "hide_name": 0,
+     "bits": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "attributes": {
+      "hdlname": "q",
+      "src": "cdc_holes.sv:7.24"
+     }
+    },
+    "r4": {
+     "hide_name": 0,
+     "bits": [
+      19
+     ],
+     "attributes": {
+      "hdlname": "r4",
+      "src": "cdc_holes.sv:32.9"
+     }
+    },
+    "r5": {
+     "hide_name": 0,
+     "bits": [
+      18
+     ],
+     "attributes": {
+      "hdlname": "r5",
+      "src": "cdc_holes.sv:37.9"
+     }
+    },
+    "rst_b": {
+     "hide_name": 0,
+     "bits": [
+      4
+     ],
+     "attributes": {
+      "hdlname": "rst_b",
+      "src": "cdc_holes.sv:4.24"
+     }
+    },
+    "s0a": {
+     "hide_name": 0,
+     "bits": [
+      32
+     ],
+     "attributes": {
+      "ASYNC_REG": "TRUE",
+      "hdlname": "s0a",
+      "src": "cdc_holes.sv:13.34"
+     }
+    },
+    "s0b": {
+     "hide_name": 0,
+     "bits": [
+      23
+     ],
+     "attributes": {
+      "ASYNC_REG": "TRUE",
+      "hdlname": "s0b",
+      "src": "cdc_holes.sv:13.39"
+     }
+    },
+    "s1a": {
+     "hide_name": 0,
+     "bits": [
+      34
+     ],
+     "attributes": {
+      "ASYNC_REG": "TRUE",
+      "hdlname": "s1a",
+      "src": "cdc_holes.sv:17.34"
+     }
+    },
+    "s1b": {
+     "hide_name": 0,
+     "bits": [
+      22
+     ],
+     "attributes": {
+      "ASYNC_REG": "TRUE",
+      "hdlname": "s1b",
+      "src": "cdc_holes.sv:17.39"
+     }
+    },
+    "v2": {
+     "hide_name": 0,
+     "bits": [
+      36,
+      21
+     ],
+     "attributes": {
+      "ASYNC_REG": "TRUE",
+      "hdlname": "v2",
+      "src": "cdc_holes.sv:23.40"
+     }
+    },
+    "v3": {
+     "hide_name": 0,
+     "bits": [
+      39,
+      20
+     ],
+     "attributes": {
+      "ASYNC_REG": "TRUE",
+      "hdlname": "v3",
+      "src": "cdc_holes.sv:27.40"
+     }
+    }
+   }
+  }
+ }
+}

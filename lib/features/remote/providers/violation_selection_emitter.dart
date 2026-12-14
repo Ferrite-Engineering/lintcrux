@@ -23,6 +23,9 @@ import 'package:lintcrux/services/remote/cxp/cxp_workspace_link.dart';
 ///   `ElementKind.rule` element with `lintcrux.violation_severity` and
 ///   `lintcrux.message` metadata (message truncated to
 ///   [kMessageTruncationLimit] characters to keep wire payloads bounded).
+/// * Skips a violation the CXP request handler selected for a peer
+///   (`SelectedViolationNotifier.selectFromPeer`): only the user's own
+///   selections go out.
 /// * Reads the broadcast setting on each selection, so turning it off takes
 ///   effect immediately; explicit sends are unaffected.
 /// * Broadcasts through the shared runtime; when the server is not running
@@ -40,6 +43,11 @@ class ViolationSelectionEmitter {
     _ref.listen<Violation?>(selectedViolationProvider, (previous, next) {
       if (next == null) return;
       if (previous == next) return;
+      // A violation selected because a peer asked for it (an inbound
+      // `request_highlight`) is not LintCrux's own and is not sent back out.
+      if (_ref.read(selectedViolationProvider.notifier).appliedFromPeer) {
+        return;
+      }
       _maybeEmit(next);
     });
   }

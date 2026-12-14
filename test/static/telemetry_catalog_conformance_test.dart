@@ -54,6 +54,11 @@
 
 import 'dart:io';
 
+import 'package:crux_cxp_ui/crux_cxp_ui.dart'
+    show
+        CrossProbeOutcomeKind,
+        cruxCxpCrossProbeTelemetry,
+        kCruxCxpCrossProbeEvent;
 import 'package:crux_license/crux_license.dart' show LicenseTier;
 import 'package:crux_mcp/crux_mcp.dart'
     show kMcpDurationBuckets, kMcpToolCallEvent, kMcpToolCallOutcomes;
@@ -103,6 +108,9 @@ const Set<String> _indirectConstructionSites = <String>{
   'lib/features/run/providers/lint_run_notifier.dart',
   'lib/app.dart',
   'lib/services/telemetry/headless_telemetry.dart',
+  // crux_cxp_ui's send observer names its one event itself,
+  // `kCruxCxpCrossProbeEvent`; the test below holds it to the catalog.
+  'lib/features/remote/providers/lintcrux_cxp_overrides.dart',
 };
 
 /// Pipeline files that construct a [TelemetryEvent] from stored data rather
@@ -483,6 +491,15 @@ void main() {
       containsAll(kLintcruxMcpTools.map((t) => t.name)),
     );
     expect(_sharedEvents, contains(kMcpToolCallEvent));
+  });
+
+  test("the outbound cross-probe event is crux_cxp_ui's, with its keys", () {
+    // The send observer records `kCruxCxpCrossProbeEvent` with
+    // `cruxCxpCrossProbeTelemetry`'s properties; the inbound half records the
+    // same name as a literal, so the catalog entry must cover both.
+    final entry = catalog.firstWhere((e) => e.name == kCruxCxpCrossProbeEvent);
+    final outbound = cruxCxpCrossProbeTelemetry(CrossProbeOutcomeKind.sent)!;
+    expect(entry.propertyKeys, containsAll(outbound.keys));
   });
 
   test('app.uncaught_error carries the shared counter vocabulary', () {

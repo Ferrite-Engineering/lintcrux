@@ -211,7 +211,7 @@ Exception yosysRunException({
       return EngineRunFailedException(
         engineId: engineId,
         exitCode: YosysRunner.launchFailureExitCode,
-        reason: 'the yosys run was cancelled before it finished',
+        reason: 'the yosys run was canceled before it finished',
         outputExcerpt: excerpt,
         resolvedPath: executable,
       );

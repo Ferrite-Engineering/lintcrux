@@ -15,17 +15,17 @@ import 'package:lintcrux/features/settings/widgets/settings_remote_control_secti
 import 'package:lintcrux/features/settings/widgets/shortcuts_settings_section.dart';
 import 'package:lintcrux/features/workspace/services/active_tab_scope.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
-import 'package:lintcrux/plugins/settings_extra_sections_provider.dart';
+import 'package:lintcrux/plugins/extra_settings_categories_provider.dart';
 
 /// Top-level Settings screen (mobile / full-screen route).
 ///
 /// Navigates between **General** / **Appearance** / **Engines** / **Editors** /
 /// **Remote Control** plus any Pro-contributed sections appended after the
-/// built-ins via [settingsExtraSectionsProvider], using the suite-shared
+/// built-ins via [extraSettingsCategoriesProvider], using the suite-shared
 /// [CruxSettingsMasterDetail] shell (category rail + detail pane, responsive
 /// collapse to list→detail). Each built-in section is its own widget under
 /// `lib/features/settings/widgets/`; Pro features register through
-/// `settingsExtraSectionsProvider` so the overlay can contribute without
+/// `extraSettingsCategoriesProvider` so the overlay can contribute without
 /// forking this screen.
 ///
 /// LintCrux's section widgets are self-scrolling `ListView`s, so the shell runs
@@ -97,7 +97,7 @@ class _SettingsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10N.of(context);
-    final extras = ref.watch(settingsExtraSectionsProvider);
+    final extras = ref.watch(extraSettingsCategoriesProvider);
     // Privacy holds the telemetry toggle and nothing else, so it is offered
     // only on a build whose pipeline can actually transmit. During the beta
     // with no dev flag the Settings screen is exactly what it was before

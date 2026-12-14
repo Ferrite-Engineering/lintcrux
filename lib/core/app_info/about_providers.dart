@@ -7,30 +7,68 @@ import 'package:crux_app_info/crux_app_info.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lintcrux/core/app_info/build_info.dart';
+import 'package:lintcrux/core/app_info/running_version.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+/// Short commit of a release build, passed by the release build scripts as
+/// `--dart-define=BUILD_COMMIT=<sha>`. Empty in a local build.
+const String kBuildGitSha = String.fromEnvironment('BUILD_COMMIT');
+
+/// CPU architecture of a release build (`--dart-define=BUILD_ARCHITECTURE`).
+const String kBuildArchitecture = String.fromEnvironment('BUILD_ARCHITECTURE');
+
+/// Flutter SDK version of a release build
+/// (`--dart-define=BUILD_FLUTTER_VERSION`).
+const String kBuildFlutterVersion = String.fromEnvironment(
+  'BUILD_FLUTTER_VERSION',
+);
+
+/// Four-digit year the release was built (`--dart-define=BUILD_YEAR`).
+const String kBuildYear = String.fromEnvironment('BUILD_YEAR');
+
+/// A build fact as the About dialog shows it: the value a release build
+/// passed, or `dev` when a local build passed none.
+String resolveBuildFact(String raw) {
+  final value = raw.trim();
+  return value.isEmpty ? 'dev' : value;
+}
+
+/// The copyright year: the build year a release build passed, else the
+/// current year (a local build has no build date of its own).
+String resolveCopyrightYear(String raw, {DateTime? now}) {
+  final value = raw.trim();
+  if (RegExp(r'^\d{4}$').hasMatch(value)) return value;
+  return (now ?? DateTime.now()).year.toString();
+}
+
 final aboutBrandingProvider = Provider<ApplicationBranding>((ref) {
-  return const ApplicationBranding(
+  return ApplicationBranding(
     companyName: 'Ferrite Engineering',
     logoAssetPath: 'assets/branding/ferrite_engineering_logo.png',
     squareLogoAssetPath: 'assets/branding/ferrite_engineering_logo_square.png',
-    copyrightYear: '2025',
+    copyrightYear: resolveCopyrightYear(kBuildYear),
     websiteUrl: 'https://ferriteengineering.com',
   );
 });
 
+/// Build metadata for the About dialog. Commit, architecture and Flutter
+/// version come from the release build's dart-defines and read `dev` in a
+/// local build.
 final aboutBuildInfoProvider = FutureProvider<ApplicationBuildInfo>((
   ref,
 ) async {
   final info = await PackageInfo.fromPlatform();
   return ApplicationBuildInfo(
-    version: info.version.isNotEmpty ? info.version : 'dev',
+    version: info.version.isNotEmpty
+        ? resolveRunningVersion(info.version, LintCruxBuildInfo.productVersion)
+        : 'dev',
     buildNumber: info.buildNumber.isNotEmpty ? info.buildNumber : '0',
-    gitShortSha: 'dev',
+    gitShortSha: resolveBuildFact(kBuildGitSha),
     os: _resolveOs(),
-    architecture: 'unknown',
-    flutterSdkVersion: 'unknown',
+    architecture: resolveBuildFact(kBuildArchitecture),
+    flutterSdkVersion: resolveBuildFact(kBuildFlutterVersion),
     dartSdkVersion: _dartVersion(),
   );
 });

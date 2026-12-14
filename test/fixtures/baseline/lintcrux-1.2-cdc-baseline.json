@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "baselineId": "cli-1795000000000",
+  "createdAt": "2026-11-20T09:00:00.000Z",
+  "createdBy": "dev",
+  "projectPath": "/srv/soc",
+  "frozenViolations": [
+    {
+      "fingerprint": "6fa6449a2a8c58c5",
+      "ruleId": "cdc/unsync-multi-bit",
+      "filePath": "/srv/soc/test/fixtures/verilog/cdc/consumer.v",
+      "line": 2,
+      "message": "8-bit bus `data` crosses clk_a → clk_b with no synchronizer. The destination can latch a mix of old and new bits — a value never present in the source domain."
+    },
+    {
+      "fingerprint": "8bf2d25a04c62daa",
+      "ruleId": "cdc/summary",
+      "filePath": "/srv/soc/test/fixtures/verilog/cdc/soc_top.v",
+      "line": 1,
+      "message": "CDC analysed 2 clock domain(s) (clk_a, clk_b) and found 2 crossing(s), 1 unsafe."
+    },
+    {
+      "fingerprint": "281728b4d721109a",
+      "ruleId": "cdc/analysis-note",
+      "filePath": "/srv/soc/test/fixtures/verilog/cdc/sync2.v",
+      "line": 1,
+      "message": "only 1 clock domain(s) found — no crossings possible"
+    },
+    {
+      "fingerprint": "30c100c1925d4b8d",
+      "ruleId": "cdc/summary",
+      "filePath": "/srv/soc/test/fixtures/verilog/cdc/sync2.v",
+      "line": 1,
+      "message": "CDC analysed 1 clock domain(s) (clk) and found 0 crossing(s), 0 unsafe."
+    },
+    {
+      "fingerprint": "f800dea89668ad54",
+      "ruleId": "cdc/per-bit-sync-bus",
+      "filePath": "/srv/soc/rtl/cdc_bridge.v",
+      "line": 41,
+      "message": "8-bit bus `status` crosses clk_a → clk_b with a separate two-flop synchronizer per bit. Each bit is safe; the bus is not — bits can resolve in different cycles and the receiver sees a value that never existed. Use a handshake or an async FIFO."
+    },
+    {
+      "fingerprint": "4036a3b9c5b6efca",
+      "ruleId": "cdc/combo-in-sync",
+      "filePath": "/srv/soc/rtl/cdc_bridge.v",
+      "line": 57,
+      "message": "Combinational logic inside the synchronizer between clk_a and clk_b — the two-flop chain no longer provides the settling time it exists for."
+    },
+    {
+      "fingerprint": "35ae8e2db6ce248f",
+      "ruleId": "cdc/analysis-note",
+      "filePath": "/srv/soc/rtl/cdc_bridge.v",
+      "line": 1,
+      "message": "u_bridge.shadow: register with no CLK connection"
+    },
+    {
+      "fingerprint": "c6e66c69cd49ba8c",
+      "ruleId": "verilator/WIDTHTRUNC",
+      "filePath": "/srv/soc/rtl/cdc_bridge.v",
+      "line": 12,
+      "message": "Operator ASSIGNW expects 4 bits on the Assign RHS — but the RHS generates 8 bits."
+    }
+  ]
+}

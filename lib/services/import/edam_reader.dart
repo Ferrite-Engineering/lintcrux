@@ -178,7 +178,7 @@ class EdamReader {
           );
         } else {
           warnings.add(
-            'tool_options for "$tool" ignored — LintCrux honors only '
+            'tool_options for "$tool" ignored: LintCrux honors only '
             'the verilator namespace today',
           );
         }

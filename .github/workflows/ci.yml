@@ -297,17 +297,16 @@ jobs:
       # runs. Raise MIN_TESTS as tests land; lower it only in the commit that
       # deletes tests on purpose, and say why there.
       #
-      # Measured 2026-09-22 on this runner (run 35670131573, commit
-      # 9353e9d587cefb2cb8362bc163908efa7dcc79da): 2937 ran, 9 skipped. The
+      # Measured 2026-12-06 on this runner (run 47611205110, commit
+      # 40d7ed508137697ffbcb4b05fdbd507b3f065ccb): 4179 ran, 9 skipped. The
       # floor is the measured count less 0.5%; the ceiling is left as-is
       # since measured skips (9) are still within it.
       - name: Test count did not shrink
         if: runner.os == 'Linux'
         env:
           TEST_REPORT: build/test-results.json
-          # Re-measured 2026-11-20 from run 44825752925 (Linux, commit
-          # 8388b60): 3890 ran; the floor is that less 0.5%.
-          MIN_TESTS: '3870'
+          # 0.5% under a Linux CI count.
+          MIN_TESTS: '4158'
           MAX_SKIPPED: '11'
         run: |
           python3 - "$TEST_REPORT" <<'PY'

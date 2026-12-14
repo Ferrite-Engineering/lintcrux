@@ -243,7 +243,7 @@ void main() {
           ),
         ]).run(args());
         expect(r.exitCode, CliExitCode.runFailed);
-        expect(r.problems.single, contains('could not analyse the design'));
+        expect(r.problems.single, contains('could not analyze the design'));
         expect(r.problems.single, contains('zephyr_hello.hex'));
         // The finding itself is still reported, so the summary and the
         // desktop show why nothing was analysed.

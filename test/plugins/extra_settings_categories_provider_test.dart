@@ -5,15 +5,15 @@ import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lintcrux/plugins/settings_extra_sections_provider.dart';
+import 'package:lintcrux/plugins/extra_settings_categories_provider.dart';
 
 void main() {
-  group('settingsExtraSectionsProvider', () {
+  group('extraSettingsCategoriesProvider', () {
     test('open-core default is an empty list', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final sections = container.read(settingsExtraSectionsProvider);
+      final sections = container.read(extraSettingsCategoriesProvider);
       expect(sections, isEmpty);
     });
 
@@ -37,12 +37,12 @@ void main() {
         ];
         final container = ProviderContainer(
           overrides: [
-            settingsExtraSectionsProvider.overrideWithValue(entries),
+            extraSettingsCategoriesProvider.overrideWithValue(entries),
           ],
         );
         addTearDown(container.dispose);
 
-        final read = container.read(settingsExtraSectionsProvider);
+        final read = container.read(extraSettingsCategoriesProvider);
         expect(read, hasLength(2));
         expect(read[0].id, 'pro.custom_rules');
         expect(read[0].icon, Icons.rule);

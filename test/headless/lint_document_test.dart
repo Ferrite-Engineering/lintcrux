@@ -127,6 +127,32 @@ void main() {
       expect(d.severity, McpSeverity.warning);
       expect(d.message, contains('cdc.yaml'));
     });
+
+    test('a cdc.yaml the Pro analysis would not read is not withheld', () {
+      // In the root only, with the sources in rtl/: Pro reads the one beside
+      // the first Verilog or SystemVerilog source, so this one is ignored.
+      File(p.join(tmp.path, 'cdc.yaml')).writeAsStringSync('clocks: []\n');
+      expect(openCoreWithheld(project(), cdcRan: true), isEmpty);
+
+      // Beside a VHDL first source: CDC never receives it, so the file Pro
+      // reads is the one beside the first Verilog source after it.
+      File(p.join(tmp.path, 'vhdl', 'cdc.yaml'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('clocks: []\n');
+      final mixed = LintProject(
+        name: 'x',
+        rootPath: tmp.path,
+        sourceFiles: <String>[
+          p.join(tmp.path, 'vhdl', 'top.vhd'),
+          p.join(tmp.path, 'rtl', 'a.sv'),
+        ],
+      );
+      expect(openCoreWithheld(mixed, cdcRan: true), isEmpty);
+      File(p.join(tmp.path, 'rtl', 'cdc.yaml'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('clocks: []\n');
+      expect(openCoreWithheld(mixed, cdcRan: true), hasLength(1));
+    });
   });
 
   group('parseVltLintOff', () {
@@ -202,6 +228,33 @@ void main() {
         expect(doc['command'], 'lint');
       },
     );
+
+    test('rule gives a first-party rule its sentence and leaves a third-party '
+        "rule's description empty", () async {
+      Future<Map<String, Object?>> body(String id) async {
+        final out = <String>[];
+        final code =
+            await LintcruxCli(
+              installSignalReaper: false,
+              mcpTelemetry: () => null,
+            ).run(
+              <String>['rule', id, '--json'],
+              stdoutSink: out.add,
+              stderrSink: (_) {},
+            );
+        expect(code, 0);
+        final doc = jsonDecode(out.single) as Map<String, Object?>;
+        return doc['body']! as Map<String, Object?>;
+      }
+
+      expect((await body('cdc/unsync-single-bit'))['description'], isNotEmpty);
+      expect(
+        (await body('constraints/pin-reused'))['description'],
+        'Two different ports, or two bits of a bus, are put on one package '
+        'pin.',
+      );
+      expect((await body('verilator/WIDTH'))['description'], '');
+    });
 
     test('rule and waivers print a plain form without --json', () async {
       final out = <String>[];

@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// render an upsell card under `LicenseTier.openCore` are responsible for
 /// that check inside their own body (matching the `CustomRulesSection`
 /// pattern in the Pro overlay).
-final settingsExtraSectionsProvider = Provider<List<CruxSettingsExtraCategory>>(
-  (_) => const [],
-);
+final extraSettingsCategoriesProvider =
+    Provider<List<CruxSettingsExtraCategory>>(
+      (_) => const [],
+    );

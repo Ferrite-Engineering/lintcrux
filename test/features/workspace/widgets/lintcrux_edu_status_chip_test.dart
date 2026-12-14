@@ -115,16 +115,29 @@ void main() {
       );
     });
 
+    // The suite's wording in each locale (WaveCrux's translations, which the
+    // shared notice adopted); LintCrux passes no strings of its own, so a
+    // regression to an English-only chip fails every non-English row.
+    const labels = <String, String>{
+      'en': 'Non-commercial use',
+      'zh-CN': '非商业用途',
+      'zh': '非商业用途',
+      'ja': '非商用利用',
+      'ko': '비상업적 사용',
+    };
     for (final locale in L10N.supportedLocales) {
-      testWidgets('renders the localized label in ${locale.toLanguageTag()}', (
-        tester,
-      ) async {
+      final tag = locale.toLanguageTag();
+      testWidgets('renders the localized label in $tag', (tester) async {
         await tester.pumpWidget(
           _harness(_status(LicenseTier.edu), locale: locale),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('student@example.edu'), findsOneWidget);
+        expect(labels, contains(tag));
+        expect(
+          find.text('${labels[tag]} · student@example.edu'),
+          findsOneWidget,
+        );
       });
     }
   });

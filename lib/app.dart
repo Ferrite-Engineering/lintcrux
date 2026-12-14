@@ -48,7 +48,6 @@ import 'package:lintcrux/core/theme/lintcrux_color_theme_bootstrap.dart';
 import 'package:lintcrux/core/theme/lintcrux_theme.dart';
 import 'package:lintcrux/core/theme/lintcrux_theme_tokens.dart';
 import 'package:lintcrux/core/theme/theme_brightness_toggle.dart';
-import 'package:lintcrux/core/util/portable_path.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/rule.dart';
 import 'package:lintcrux/domain/models/session/lintcrux_session.dart';
@@ -74,6 +73,7 @@ import 'package:lintcrux/features/remote/providers/cross_probe_selection.dart';
 import 'package:lintcrux/features/remote/providers/lintcrux_cxp_overrides.dart';
 import 'package:lintcrux/features/run/providers/lint_run_notifier.dart';
 import 'package:lintcrux/features/search/widgets/search_dialog.dart';
+import 'package:lintcrux/features/settings/open_license_settings.dart';
 import 'package:lintcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:lintcrux/features/settings/screens/settings_screen.dart';
 import 'package:lintcrux/features/telemetry/lintcrux_telemetry_overrides.dart';
@@ -112,6 +112,7 @@ import 'package:lintcrux/services/logging/severe_log_stderr_sink.dart';
 import 'package:lintcrux/services/persistence/engine_binary_overrides_settings_provider.dart';
 import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
+import 'package:lintcrux/services/project/authored_project_paths.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/project/project_file_codec.dart';
 import 'package:lintcrux/services/project/project_file_service.dart';
@@ -299,8 +300,13 @@ Future<bool> bootstrap({
   // and Tab as printable keys; this turns them back into the control keys.
   installLinuxKeyEventRepair();
   // file_picker's Linux dialogs need a desktop session's DBus portal, which a
-  // remotely displayed host often lacks; the runner draws them with GTK.
-  useGtkFileDialogsOnLinux();
+  // remotely displayed host often lacks; the runner draws them with GTK. On
+  // Windows every open, folder and save dialog is owned by the app's window,
+  // so it can never open behind it.
+  useCruxFileDialogs();
+  // JetBrains Mono's OFL on the license page: the font every technical value
+  // is set in ships inside the app.
+  cruxRegisterBundledFontLicenses();
 
   // `--reset-telemetry-consent` puts this installation back to "never
   // answered", so the one-time disclosure mounts again this launch rather than
@@ -1607,11 +1613,7 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       return;
     }
     if (path == null) return;
-    final normalizedPath = path.endsWith('.lintcrux') ? path : '$path.lintcrux';
-    final project = LintProject(
-      name: p.basenameWithoutExtension(normalizedPath),
-      rootPath: p.dirname(normalizedPath),
-    );
+    final (path: normalizedPath, :project) = newProjectFile(path);
     const service = ProjectFileService();
     try {
       await service.write(normalizedPath, project);
@@ -1811,14 +1813,13 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       showCruxErrorSnack(ctx, e.message);
       return;
     }
-    final pickedRelative = <String>[
-      for (final path in picked) portableProjectEntry(path, projectDir),
-    ];
-    final mergedAuthored = <String>[
-      ...authored.sourceFiles,
-      for (final rel in pickedRelative)
-        if (!authored.sourceFiles.contains(rel)) rel,
-    ];
+    // Compared by the file each entry names, so an entry an earlier version
+    // wrote with `\` on Windows is rewritten in place, not listed twice.
+    final mergedAuthored = mergeAuthoredEntries(
+      authored.sourceFiles,
+      picked,
+      projectDir,
+    );
     final toWrite = authored.copyWith(sourceFiles: mergedAuthored);
     try {
       await service.write(projectPath, toWrite);
@@ -1911,7 +1912,12 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
   void _snackProGated(BuildContext? context, String Function(L10N) feature) {
     if (context == null || !context.mounted) return;
     final l10n = L10N.of(context);
-    showCruxInfoSnack(context, l10n.snackFeatureRequiresPro(feature(l10n)));
+    // The menu label's trailing ellipsis belongs to the menu, not to a
+    // sentence that quotes the feature by name.
+    showCruxInfoSnack(
+      context,
+      l10n.snackFeatureRequiresPro(cruxFeatureNameInProse(feature(l10n))),
+    );
   }
 
   /// Placeholder feedback for an action whose UI surface hasn't shipped in
@@ -1940,12 +1946,7 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
     final router = ref.read(appRouterProvider);
     final ctx = router.routerDelegate.navigatorKey.currentState?.context;
     if (ctx == null) return;
-    unawaited(
-      SettingsScreen.openAdaptive(
-        ctx,
-        initialCategoryId: kCruxLicenseCategoryId,
-      ),
-    );
+    unawaited(openLicenseSettings(ctx));
   }
 
   Future<void> _handleOpenSettings(BuildContext context) async {

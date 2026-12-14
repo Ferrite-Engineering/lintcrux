@@ -218,6 +218,41 @@ void main() {
       expect(after, isNot(before));
     });
 
+    // With no configuration svlint runs LintCrux's default rule set, so what
+    // the project is linted with changed when that default was introduced: a
+    // result cached before must not replay as if nothing had changed.
+    test('the default Svlint rule set is part of the key when it applies', () {
+      final proj = Directory('${root.path}/proj')..createSync();
+      final req = LintRunRequest(
+        sourceFiles: ['${proj.path}/top.sv'],
+        binary: const EngineBinaryConfig.system(),
+        language: HdlLanguage.systemVerilog,
+        projectRoot: proj.path,
+      );
+      final withDefault = CacheFingerprint.configOf(req, engineId: 'svlint');
+      // A .svlint.toml above the project is found by svlint itself, so the
+      // default no longer applies and the key must say so.
+      File('${root.path}/.svlint.toml').writeAsStringSync('[option]\n');
+      final withAncestor = CacheFingerprint.configOf(req, engineId: 'svlint');
+      expect(withAncestor, isNot(withDefault));
+      File('${root.path}/.svlint.toml').deleteSync();
+      expect(CacheFingerprint.configOf(req, engineId: 'svlint'), withDefault);
+    });
+
+    test('other engines do not see the default Svlint rule set', () {
+      final proj = Directory('${root.path}/proj')..createSync();
+      final req = LintRunRequest(
+        sourceFiles: ['${proj.path}/top.sv'],
+        binary: const EngineBinaryConfig.system(),
+        language: HdlLanguage.systemVerilog,
+        projectRoot: proj.path,
+      );
+      expect(
+        CacheFingerprint.configOf(req, engineId: 'verilator'),
+        CacheFingerprint.configOf(req),
+      );
+    });
+
     test('an explicit Svlint configPath is the file that is hashed', () {
       final custom = File('${root.path}/lint/custom.toml')
         ..createSync(recursive: true)

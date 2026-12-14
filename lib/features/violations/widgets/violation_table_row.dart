@@ -117,9 +117,7 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
         unawaited(_openInEditor());
         return KeyEventResult.handled;
       }
-      if (!modified &&
-          ((key == LogicalKeyboardKey.f10 && keyboard.isShiftPressed) ||
-              key == LogicalKeyboardKey.contextMenu)) {
+      if (!modified && isCruxContextMenuKey(event)) {
         _showContextMenuFromKeyboard();
         return KeyEventResult.handled;
       }

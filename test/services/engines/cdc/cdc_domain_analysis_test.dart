@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crux_netlist/crux_netlist.dart';
 import 'package:crux_yosys/crux_yosys.dart';
@@ -258,6 +259,96 @@ void main() {
             'but ff; crossings: ${result.crossings}',
       );
       expect(safe.every((c) => c.width == 1), isTrue);
+    });
+  });
+
+  group('synchronizer shapes (issue #59)', () {
+    // The netlists are Yosys's own output for the two fixtures, from both
+    // frontends (PROVENANCE.md), so these run with no Yosys installed. The
+    // expected table is derived from the RTL, line by line, in PROVENANCE.md;
+    // a crossing is keyed by the line of the `always_ff` that writes its
+    // destination.
+    const holes = 'test/fixtures/verilog/cdc/cdc_holes';
+    const negatives = 'test/fixtures/verilog/cdc/cdc_sync_negatives';
+
+    Map<int, CdcCrossing> byLine(String fixture) {
+      final model = const YosysJsonParser().parse(
+        File(fixture).readAsStringSync(),
+      );
+      final result = analysis.analyze(model);
+      expect(result.domains, hasLength(2), reason: '${result.domains}');
+      final out = <int, CdcCrossing>{};
+      for (final c in result.crossings) {
+        final line = c.destSpan?.line;
+        expect(line, isNotNull, reason: '$c has no position');
+        expect(out.containsKey(line), isFalse, reason: 'two at line $line');
+        out[line!] = c;
+      }
+      return out;
+    }
+
+    // cdc_holes.sv, one case per line: the synchronizers are protected, the
+    // unsynchronized flops are single-bit crossings of `a`.
+    const holesTable = <(int, String, CdcSyncKind)>[
+      (14, 'case 0, the plain two-flop chain', CdcSyncKind.twoFlop),
+      // The first stage feeds the second through the second's reset
+      // multiplexer.
+      (18, 'case 1, the chain with a synchronous reset', CdcSyncKind.twoFlop),
+      // Bit 0 of the register feeds only its bit 1.
+      (24, 'case 2, the vector shift', CdcSyncKind.twoFlop),
+      (28, 'case 3, the vector shift with a reset', CdcSyncKind.twoFlop),
+      // `a[4]` behind an enable and a reset: two multiplexers deep.
+      (33, 'case 4, enable and reset, no synchronizer', CdcSyncKind.none),
+      (38, 'case 5, enable, no synchronizer', CdcSyncKind.none),
+    ];
+
+    for (final frontend in <String>['yosys', 'slang']) {
+      for (final (line, what, kind) in holesTable) {
+        test('$frontend: line $line, $what, is ${kind.name}, one bit wide', () {
+          final crossings = byLine('$holes.$frontend.json');
+          final c = crossings[line];
+          expect(c, isNotNull, reason: 'no crossing at line $line: $crossings');
+          expect(c!.syncKind, kind, reason: '$c');
+          expect(c.isUnsafe, kind == CdcSyncKind.none, reason: '$c');
+          // Line 28's two destination bits do not make `a[3]` a two-bit bus.
+          expect(c.width, 1, reason: '$c');
+          expect(c.netName, 'a', reason: '$c');
+        });
+      }
+
+      test('$frontend: cdc_holes.sv has no other crossing', () {
+        expect(byLine('$holes.$frontend.json').keys.toSet(), <int>{
+          for (final (line, _, _) in holesTable) line,
+        });
+      });
+
+      test('$frontend: a stage in use, or a crossing on a reset or an '
+          'enable, stays an unsynchronized crossing', () {
+        final crossings = byLine('$negatives.$frontend.json');
+        // 18: `n0a` also feeds `n0use`. 25: `v1[0]` also feeds `q[2]`.
+        // 29: `a[2]` is `n2`'s reset. 34: `a[3]` is `n3`'s enable.
+        expect(crossings.keys.toSet(), <int>{18, 25, 29, 34});
+        for (final c in crossings.values) {
+          expect(c.syncKind, CdcSyncKind.none, reason: '$c');
+          expect(c.width, 1, reason: '$c');
+        }
+      });
+    }
+
+    test('the netlist fixtures are the ones PROVENANCE.md describes', () {
+      for (final name in <String>[
+        '$holes.sv',
+        '$holes.yosys.json',
+        '$holes.slang.json',
+        '$negatives.sv',
+        '$negatives.yosys.json',
+        '$negatives.slang.json',
+      ]) {
+        final text = File(name).readAsStringSync();
+        // Scrubbed to base names: no machine's directory in a public fixture.
+        expect(text, isNot(contains('/Users/')), reason: name);
+        expect(text, isNot(contains(r':\')), reason: name);
+      }
     });
   });
 

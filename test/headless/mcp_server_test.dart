@@ -8,6 +8,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -228,6 +229,25 @@ void main() {
       expect(LintcruxCli.isHelpOrVersion(<String>['mcp', '--help']), isTrue);
       expect(LintcruxCli.isHelpOrVersion(<String>['mcp']), isFalse);
     });
+
+    test('a broken input ends the session with a failure', () async {
+      // crux_mcp's serve completes with the input's error once the requests
+      // already read are answered; the command says so and exits 3, never 0.
+      final err = <String>[];
+      final out = StreamController<List<int>>();
+      final drained = out.stream.drain<void>();
+      final code = await cli.run(
+        <String>['mcp', '--root', root],
+        stdoutSink: (_) {},
+        stderrSink: err.add,
+        input: Stream<List<int>>.error(const FileSystemException('read')),
+        output: out.sink,
+      );
+      await out.close();
+      await drained;
+      expect(code, 3);
+      expect(err.join('\n'), contains('lintcrux mcp: the input failed'));
+    });
   });
 
   group('confinement: a refused path is never run or read', () {
@@ -346,6 +366,11 @@ void main() {
         await expectRefused('lint', <String, Object?>{
           'project': 'named.lintcrux',
         });
+        // The command takes a `.lintcrux` positional as the project, so the
+        // same project given as a `files` entry is held to the same rule.
+        await expectRefused('lint', <String, Object?>{
+          'files': <String>['named.lintcrux'],
+        });
       }
     });
 
@@ -377,6 +402,19 @@ void main() {
       await expectRefused('lint', <String, Object?>{
         'project': 'flags.lintcrux',
       });
+      await expectRefused('lint', <String, Object?>{
+        'files': <String>['flags.lintcrux'],
+      });
+    });
+
+    test('a clean project given as files still runs', () async {
+      // The check reads a `.lintcrux` in files; one that names only paths
+      // inside the root is not refused by it.
+      final doc = await call('lint', <String, Object?>{
+        'files': <String>['design/design.lintcrux'],
+      });
+      expect(doc['outcome'], 'completed');
+      expect(engine('verilator').requests, hasLength(1));
     });
   });
 

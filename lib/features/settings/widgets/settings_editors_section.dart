@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_settings_ui/crux_settings_ui.dart';
+import 'package:crux_theme/crux_theme.dart' show kCruxTechnicalValueStyle;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/editor/editor_command.dart';
@@ -195,7 +196,7 @@ class _SettingsEditorsSectionState
               ),
               child: SelectableText(
                 previewText,
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: kCruxTechnicalValueStyle,
               ),
             ),
             const SizedBox(height: 24),

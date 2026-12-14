@@ -193,6 +193,7 @@ class CliArgsParser {
       exportFormat: exportFormat,
       exportOutputPath: exportOut,
       baselinePath: results['baseline'] as String?,
+      baselineAuthor: results['author'] as String?,
       failOnNewViolations: results['fail-on-new-violations'] as bool? ?? false,
       allowMissingEngines: results['allow-missing-engines'] as bool? ?? false,
       engineIds: List<String>.unmodifiable(
@@ -280,6 +281,7 @@ class CliArgsParser {
 Usage: lintcrux [options] [path...]
        lintcrux rule <engine>/<rule> --json
        lintcrux waivers <project.lintcrux> --json
+       lintcrux baseline set|clear [options] <project>
        lintcrux mcp [--root <dir>]
 
 Aggregate Verilog/SystemVerilog/VHDL lint output across multiple
@@ -293,8 +295,10 @@ No window is opened. The desktop app shares this argument parser.
 With --json the findings are written to stdout as one JSON document, the
 same document `lintcrux mcp` returns to an agent; the exit codes below
 are unchanged. `rule` describes one rule, `waivers` lists the waivers in
-force for a project, and `mcp` serves lint, rule and waivers as Model
-Context Protocol tools on stdin and stdout (`lintcrux <command> --help`).
+force for a project, `baseline set` runs the lint and freezes its findings
+into the baseline file (`baseline clear` deletes it), and `mcp` serves
+lint, rule and waivers as Model Context Protocol tools on stdin and stdout
+(`lintcrux <command> --help`).
 
 Positional arguments:
   path                  One or more files to lint. May be:
@@ -302,23 +306,23 @@ Positional arguments:
                           - one or more .v / .sv / .vhd / .vhdl
                             source files forming an ad-hoc project.
                         A positional that is neither is reported as an
-                        error and exits 64 — never silently ignored.
+                        error and exits 64, never silently ignored.
 
 ${_parser.usage}
 Exit codes:
-   0  clean — nothing to report, or findings no gate failed on (no gate
+   0  clean: nothing to report, or findings no gate failed on (no gate
       asked for, every finding in the baseline, or within the ceiling)
-   1  violations — --exit-code was passed and findings remain
-   2  new violations — --fail-on-new-violations was passed and a finding
+   1  violations: --exit-code was passed and findings remain
+   2  new violations: --fail-on-new-violations was passed and a finding
       is absent from the baseline
-   3  run failed — an engine failed, timed out, or was unavailable; the
+   3  run failed: an engine failed, timed out, or was unavailable; the
       named project could not be loaded (unparseable, no sources, or a
       listed source missing); or the export could not be written
-   4  over threshold — the organization's signed ciGateThreshold was
+   4  over threshold: the organization's signed ciGateThreshold was
       exceeded. There is no flag for it: it comes from .crux-policy.json
-  64  usage error — bad flag, an unusable positional argument, or a
+  64  usage error: bad flag, an unusable positional argument, or a
       path that does not exist
-  65  data error — --import-filelist / --import-edam could not
+  65  data error: --import-filelist / --import-edam could not
       convert the input file
 
 Examples:
@@ -326,6 +330,7 @@ Examples:
   lintcrux foo.v bar.sv --top top_module --engine verilator
   lintcrux project.lintcrux --export sarif --out lint.sarif --exit-code
   lintcrux project.lintcrux --fail-on-new-violations
+  lintcrux baseline set project.lintcrux
   lintcrux project.lintcrux --config ci-overrides.lintcrux --exit-code
   lintcrux top.v --top top --constraints pins.pcf
 ''';
@@ -369,7 +374,7 @@ Examples:
         help:
             'Run only this engine (repeatable). One of verilator, '
             'verible, slang, yosys, ghdl, svlint, cdc, constraints. Overrides the '
-            "project's enabledEngineIds for this invocation — the "
+            "project's enabledEngineIds for this invocation: the "
             'usual shape for a CI image that only installs one engine.',
       )
       ..addMultiOption(
@@ -440,7 +445,14 @@ Examples:
         help:
             'Baseline file consulted by --fail-on-new-violations. '
             'Defaults to .lintcrux-baseline.json in the project root. '
-            'Baselines are written by LintCrux Pro; the CLI reads them.',
+            '`lintcrux baseline set` writes it.',
+      )
+      ..addOption(
+        'author',
+        valueHelp: 'name',
+        help:
+            'Author recorded in the baseline file by `lintcrux baseline set`. '
+            'Left out by default: the file is committed and shared.',
       )
       ..addOption(
         'session',

@@ -455,7 +455,7 @@ class HeadlessRunner {
           fail(
             HeadlessFailureKind.engine,
             'engine.cancelled',
-            'engine "${status.engineId}" was cancelled',
+            'engine "${status.engineId}" was canceled',
           );
         case EngineRunPhase.idle:
         case EngineRunPhase.running:
@@ -478,7 +478,7 @@ class HeadlessRunner {
       fail(
         HeadlessFailureKind.engine,
         'engine.analysis_failed',
-        'engine "${v.engineId}" could not analyse the design: ${v.message}',
+        'engine "${v.engineId}" could not analyze the design: ${v.message}',
       );
     }
 
@@ -513,7 +513,7 @@ class HeadlessRunner {
         );
       } else if (!read.hasBaseline) {
         diagnostics.add(
-          'no baseline at $baselinePath — every violation counts as new. '
+          'no baseline at $baselinePath, so every violation counts as new. '
           'Set one from LintCrux Pro (Tools → Set Baseline) and commit it.',
         );
       }

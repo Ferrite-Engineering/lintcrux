@@ -189,7 +189,7 @@ void main() {
     final summary = violations.singleWhere((v) => v.ruleId == 'cdc/summary');
     expect(
       summary.message,
-      'CDC analysed 31 clock domain(s) (clk_b, clks: 30 bits) and found '
+      'CDC analyzed 31 clock domain(s) (clk_b, clks: 30 bits) and found '
       '0 crossing(s), 0 unsafe.',
     );
     expect(summary.raw['domains'], 31);

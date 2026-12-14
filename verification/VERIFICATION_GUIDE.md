@@ -205,6 +205,9 @@ Enable `yosys` in a project's `enabledEngineIds`; run against the committed `eng
 8. SystemVerilog through yosys-slang (from 1.2). Point `Settings > Engines > Yosys check` at the OSS CAD Suite's Yosys (its bin directory's yosys) and run `cdc` on a project of `test/fixtures/systemverilog/cdc_packages/` (both files, `topModule: pkg_cdc_top`): the summary note reads two clock domains (`clk_a`, `clk_b`), one unsafe crossing, and "SystemVerilog was read with yosys-slang"; the one finding is `cdc/unsync-multi-bit` on the 8-bit `data_a` at `pkg_cdc_top.sv` line 28, its file the project's absolute path (not `pkg_cdc_top.sv` relative to the project root), with line 23 as the related location; `req_a` is not flagged. Waive the finding and re-run: the waiver holds. Move the two files to `rtl/cdc/` under the project root and re-run: same answer, same absolute paths.
 9. The same project with Homebrew's Yosys (no yosys-slang): the run ends in one `cdc/needs-slang-frontend` error at `cdc_types_pkg.sv` line 6 naming `package cdc_types_pkg`, the built-in reader's error, the OSS CAD Suite and `--yosys-path`; headless, `lintcrux project.lintcrux --engine cdc` exits `3`. A design with no package that the built-in reader refuses is still `cdc/elaboration-failed`.
 10. `perEngineOptions.cdc.blackboxedModules: [some_module]` with the suite's Yosys adds `--blackboxed-module some_module` to the slang read (the module's contents are not elaborated); an entry that is not a bare module name fails the engine before Yosys starts. With the OSS CAD Suite of 2026-10-21, CVA6 (`cva6`) and Ibex (`ibex_core`) elaborate; Ibex `ibex_top` is refused by yosys-slang (`ibex_top.sv` lines 659 and 660); OpenTitan `chip_earlgrey_asic` elaborates with `blackboxedModules: [rglts_pdm_3p3v]` into an 864 MB netlist, which may exceed memory.
+11. Synchronizer shapes (issue #59). Run `cdc` on `test/fixtures/verilog/cdc/cdc_holes.sv` (`topModule: cdc_holes`), with either Yosys: exactly two findings, both `cdc/unsync-single-bit`, at lines 33 (`r4`, behind an enable and a synchronous reset) and 38 (`r5`, behind an enable); the two-flop chain with a synchronous reset (line 18) and the vector shifts with and without one (lines 24 and 28) are silent, and nothing is reported as a bus. The analysis sees through a `$mux` in front of a register when one of its data inputs is a constant or the register's own output and its output reaches only that register, keeping the select as a source; a stage is a bit of a register as well as a whole one. Then `test/fixtures/verilog/cdc/cdc_sync_negatives.sv` (`topModule: cdc_sync_negatives`): four `cdc/unsync-single-bit` findings, at lines 18, 25, 29 and 34 (a stage in use elsewhere, a shifted bit in use elsewhere, a crossing on a reset, a crossing on an enable). The table and the provenance are in `test/fixtures/verilog/cdc/PROVENANCE.md`.
+12. Finding positions in libraries (issue #53). A register whose Yosys `src` names a Python library (`site-packages`, `dist-packages`, the standard library's `python3.x` directory, a Windows Python's `Lib`) or a Yosys techmap library before a design file is reported at the design file; with only library spans it is reported at the run's fallback position, never at the library line.
+13. Gray-coded pointers and the per-bit bus (from 2.0), on the open-core build with no licence. Run `cdc` on `test/fixtures/verilog/cdc/gray_pointer_sync.v` (`topModule: gray_pointer_sync`): the 4-bit `wptr_gray` crossing goes through a two-flop chain per bit and nothing is reported (a gray-coded pointer, safe). Run it on `per_bit_sync_bus.v` (`topModule: per_bit_sync_bus`): the same structure on the binary 8-bit `data_a` is one `cdc/per-bit-sync-bus` error, and nothing else. Run it on `grayscale_unsync.v` (`topModule: grayscale_unsync`): the bus is named `grayscale_pix`, `gray` is not a whole word in it, and it is one `cdc/unsync-multi-bit` error.
 
 ### 5.4 Tier-gate scenarios
 
@@ -221,6 +224,10 @@ Open Core — no gating.
 | From 1.2: reader choice (slang with CDC's options and `blackboxedModules`, built-in fallback, no probe for Verilog-only), `cdc/needs-slang-frontend`, slang refusals | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_engine_slang_test.dart` |
 | From 1.2: yosys-slang's run-relative `src` files become the project's source paths | `[Coverage: UNIT]` | `test/services/engines/yosys/yosys_span_path_resolver_test.dart`, `test/services/engines/cdc/cdc_engine_slang_test.dart` |
 | From 1.2: the package fixture, live, with and without yosys-slang (tag `oss-cad-live` for the suite; `OSS_CAD_SUITE`, `CDC_LIVE_REQUIRED=1`) | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_slang_live_test.dart`, `test/fixtures/systemverilog/cdc_packages/PROVENANCE.md` |
+| Synchronizer shapes (issue #59): reset and enable multiplexers seen through, vector-shift stages, width counted in source bits, the stage-in-use and select negatives, from both frontends' netlists | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_domain_analysis_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
+| Synchronizer shapes live, with the Yosys on PATH and (tag `oss-cad-live`) with yosys-slang | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_sync_shapes_live_test.dart` |
+| Gray-coded pointers and the per-bit bus, with no licence: the gray FIFO pointer is a safe crossing, the binary bus is `cdc/per-bit-sync-bus`, a `grayscale` name is not recognised | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_gray_and_per_bit_test.dart`, `test/fixtures/verilog/cdc/gray_pointer_sync.v`, `test/fixtures/verilog/cdc/per_bit_sync_bus.v`, `test/fixtures/verilog/cdc/grayscale_unsync.v` |
+| Library `src` spans are never a finding's position (issue #53) | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_source_span_test.dart` |
 | Yosys canned-output → golden SARIF | `[Coverage: GOLDEN]` | `engine_golden_test.dart` + `test/fixtures/engines/yosys/generated/**` |
 | GHDL availability probe (bundled → PATH → null) | `[Coverage: UNIT]` | `test/services/engines/ghdl/ghdl_availability_service_test.dart` |
 | Mixed-language schema round-trip (`ProjectSourceFileLanguage`, auto-detect) | `[Coverage: UNIT]` | `test/services/project/project_file_codec_test.dart` |
@@ -1040,10 +1047,9 @@ EDU status, and the Pro overlay supplies it from its licence service.
 
 | Surface | Test file | Coverage |
 |---|---|---|
-| Chip shows for EDU, nothing for open core / Pro / Enterprise; click opens Settings → License; locale sweep | `test/features/workspace/widgets/lintcrux_edu_status_chip_test.dart` | `[Coverage: WIDGET]` |
+| Chip shows for EDU, nothing for open core / Pro / Enterprise; click opens Settings → License; locale sweep shows the suite's label in each locale (the notice's words come from crux_license, not LintCrux's ARB) | `test/features/workspace/widgets/lintcrux_edu_status_chip_test.dart` | `[Coverage: WIDGET]` |
 | Chip last in the trailing slot of the body, no-tab and tab bars; read from the root scope, not the tab container; locale sweep | `test/features/workspace/widgets/lintcrux_status_bar_test.dart` | `[Coverage: WIDGET]` |
 | Edition badge steps aside under EDU | `test/shared/widgets/lintcrux_edition_surfaces_test.dart` | `[Coverage: WIDGET]` |
-| ARB-backed strings match the English default; every locale fills email and date; the export mark is English in every locale | `test/core/license/lintcrux_edu_notice_strings_test.dart` | `[Coverage: WIDGET]` |
 | Desktop export: EDU marks HTML only, in English with the app in Japanese; open core and Pro mark nothing | `test/app_edu_export_mark_test.dart` | `[Coverage: WIDGET]` |
 | HTML footer rendering and escaping | `test/services/export/violation_exporters_test.dart` | `[Coverage: UNIT]` |
 | Writer: EDU marks HTML; SARIF / JSON / CSV byte-identical; open core / Pro / Enterprise unmarked | `test/services/headless/headless_export_writer_test.dart` | `[Coverage: UNIT]` |
@@ -2173,8 +2179,8 @@ convenience, the code is the contract.
     Expected: lints without a project file; the synthetic project is
     rooted at the sources' common ancestor.
 14. **`--fail-on-new-violations`, both directions.** This needs a
-    baseline, which LintCrux **Pro** writes — see the Pro guide's
-    `baseline set` section. With a baseline in place:
+    baseline: `lintcrux baseline set project.lintcrux` writes one (14a).
+    With a baseline in place:
     - unchanged tree → `0 new, N pre-existing`, exit `0`;
     - introduce a violation → the new line is annotated `(new)`, the
       summary reads `1 new`, exit `2`;
@@ -2188,7 +2194,27 @@ convenience, the code is the contract.
       and run there → still `0 new`, exit `0`: fingerprints are
       project-relative, so a baseline set on a desktop gates a CI checkout;
     - **a version 1 baseline** (written by an earlier build) → read,
-      migrated, and it gates exactly as before.
+      migrated, and it gates exactly as before;
+    - **a baseline set by LintCrux 1.2 on a design with CDC findings**
+      (their 1.2 messages had em dashes; 2.0 reworded them) → still
+      `0 new`, exit `0`. Automated in
+      `test/services/baseline/baseline_1_2_compatibility_test.dart`
+      against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`.
+14a. **`lintcrux baseline set` and `baseline clear`.** No licence file
+    anywhere. `lintcrux baseline set project.lintcrux` prints the run, then
+    `lintcrux: froze N violation(s) into <project>/.lintcrux-baseline.json`,
+    exit `0` even with findings; `--baseline <path>` writes there instead.
+    The next `lintcrux project.lintcrux --fail-on-new-violations` exits
+    `0`. Make an engine fail (a bad `--verilator-path`): `baseline set`
+    exits `3`, says no baseline was written, and an existing file is left
+    as it was. `baseline clear` deletes the file and exits `0`, also when
+    there is none. Automated in `test/core/cli/lintcrux_cli_baseline_test.dart`.
+14b. **svlint `exclude_paths`.** A `.svlint.toml` in the project root with
+    `[option]` `exclude_paths = ["external_lib/"]` and a source under
+    `rtl/external_lib/`. Expected: no svlint finding in that file; the
+    other engines still lint it. A list that names every source makes the
+    svlint run fail (exit `3`) rather than report a clean run. Automated in
+    `test/services/engines/svlint/svlint_engine_test.dart`.
 15. **Corrupt baseline.** Truncate `.lintcrux-baseline.json`. Expected:
     exit `3`, not a silent pass. A gate that cannot read its baseline
     must not wave the build through.
@@ -2222,6 +2248,8 @@ convenience, the code is the contract.
 |---|---|
 | Relative `rootPath` in a committed `.lintcrux` | Ignored in favor of the project file's own directory. Committed files carry a repo-root-relative `rootPath` naming their own directory; joining it would double the path and silently defeat SARIF relativization. |
 | Absolute `rootPath` | Honored as written. |
+| A project made with **New Project…** | Written with `"rootPath": "."`, so the file copied or committed to another folder opens with that folder as its root. Automated in `test/services/project/authored_project_paths_test.dart`. |
+| **Open Source Files** on a file that a project saved on Windows by an earlier version lists as `rtl\top.sv` | One entry, rewritten as `rtl/top.sv`; the file is never listed twice. Automated in the same test, under Windows and POSIX rules on every host. |
 | Source file listed in the project but absent from disk | Exit `3`, naming the file — the project is broken, not the command line. |
 | Unparseable `.lintcrux` | Exit `3`. |
 | A `.lintcrux` path that does not exist | Exit `64` — the command line names nothing. |
@@ -2243,13 +2271,16 @@ works in a free build, under both `kBetaPeriod = true` and
 `kBetaPeriod = false`; there is no tier check anywhere in
 `HeadlessRunner`, and `lintcrux --help` carries no `(PRO)` suffix.
 
-The one tier-adjacent seam is the baseline: `--fail-on-new-violations`
-**reads** `.lintcrux-baseline.json`, and only LintCrux Pro **writes**
-one. An open-core user who runs the gate with no baseline gets the
-strict reading (everything new, exit `2`) plus a note explaining where
-the file was sought — a working gate, not a broken one. Verify both:
+The baseline file is not gated either: `--fail-on-new-violations`
+**reads** `.lintcrux-baseline.json`, and the free `lintcrux baseline set`
+**writes** it, as LintCrux Pro does. A user who runs the gate with no
+baseline gets the strict reading (everything new, exit `2`) plus a note
+explaining where the file was sought: a working gate, not a broken one.
+Verify:
 
 - **Open-core build, no baseline** → exit `2` + the note. Never exit `0`.
+- **Open-core build, `lintcrux baseline set` with no licence** → the file
+  is written and the gate honors it.
 - **Open-core build, Pro-written baseline present** → the gate honors it
   fully. Reading a baseline is not gated.
 

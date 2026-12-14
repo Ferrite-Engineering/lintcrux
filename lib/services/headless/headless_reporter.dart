@@ -120,7 +120,7 @@ class HeadlessReporter {
       }
     }
     if (result.exportPath != null) {
-      b.write(' — wrote ${_shorten(result.exportPath!)}');
+      b.write('; wrote ${_shorten(result.exportPath!)}');
     }
     b.write(' [exit ${result.exitCode}: ${result.exitLabel}]');
     return b.toString();

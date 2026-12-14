@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/services/engines/svlint/svlint_default_ruleset.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_engine.dart';
+import 'package:path/path.dart' as p;
 
 import '../fake_process_runner.dart';
 
@@ -239,6 +241,112 @@ void main() {
       }
     });
 
+    group('a project with no .svlint.toml', () {
+      late Directory dir;
+      setUp(() => dir = Directory.systemTemp.createTempSync('svlint-nocfg-'));
+      tearDown(() => dir.deleteSync(recursive: true));
+
+      Future<List<String>> argsFor(
+        LintRunRequest request,
+        FakeProcessRunner fake,
+      ) async {
+        await SvlintEngine(runner: fake).run(request).toList();
+        return fake.invocations.single.arguments;
+      }
+
+      LintRunRequest request({
+        EngineBinaryConfig binary = const EngineBinaryConfig.system(),
+        Map<String, Object?> options = const <String, Object?>{},
+      }) => LintRunRequest(
+        sourceFiles: ['${dir.path}/a.sv'],
+        binary: binary,
+        language: HdlLanguage.systemVerilog,
+        projectRoot: dir.path,
+        options: options,
+      );
+
+      test(
+        'runs svlint with the default functional set, not every rule',
+        () async {
+          final args = await argsFor(request(), FakeProcessRunner());
+          final idx = args.indexOf('--config');
+          expect(idx, isNonNegative);
+          expect(p.basename(args[idx + 1]), 'svlint-default.toml');
+          // The file is for this run only.
+          expect(File(args[idx + 1]).existsSync(), isFalse);
+        },
+      );
+
+      test('the default set holds no contradictory or style rule', () {
+        final rules = RegExp(
+          r'^([a-z_0-9]+) = true$',
+          multiLine: true,
+        ).allMatches(kSvlintDefaultRuleset).map((m) => m.group(1)!).toSet();
+        expect(rules, isNotEmpty);
+        for (final r in rules) {
+          expect(r, isNot(startsWith('re_')), reason: r);
+          expect(r, isNot(startsWith('prefix_')), reason: r);
+          expect(r, isNot(startsWith('header_')), reason: r);
+        }
+        for (final contradictory in const <String>[
+          'keyword_forbidden_logic',
+          'keyword_forbidden_always_ff',
+          'keyword_forbidden_always_comb',
+          'uppercamelcase_module',
+          'eventlist_or',
+          'eventlist_comma_always_ff',
+        ]) {
+          expect(rules, isNot(contains(contradictory)));
+        }
+        expect(rules, contains('blocking_assignment_in_always_ff'));
+      });
+
+      test('a project .svlint.toml still wins unchanged', () async {
+        File('${dir.path}/.svlint.toml').writeAsStringSync('[option]\n');
+        final args = await argsFor(request(), FakeProcessRunner());
+        expect(args[args.indexOf('--config') + 1], '${dir.path}/.svlint.toml');
+      });
+
+      test('an explicit configPath still wins', () async {
+        final args = await argsFor(
+          request(options: {'configPath': '/x/mine.toml'}),
+          FakeProcessRunner(),
+        );
+        expect(args.where((a) => a == '--config'), hasLength(1));
+        expect(args, contains('/x/mine.toml'));
+      });
+
+      test('a --config in the extra arguments is not overridden', () async {
+        final args = await argsFor(
+          request(
+            binary: const EngineBinaryConfig.system(
+              extraArgs: ['--config', '/x/theirs.toml'],
+            ),
+          ),
+          FakeProcessRunner(),
+        );
+        expect(args.where((a) => a == '--config'), hasLength(1));
+        expect(args, contains('/x/theirs.toml'));
+      });
+
+      test('a .svlint.toml in a parent directory is left to svlint', () async {
+        final sub = Directory('${dir.path}/sub')..createSync();
+        File('${dir.path}/.svlint.toml').writeAsStringSync('[option]\n');
+        final fake = FakeProcessRunner();
+        await SvlintEngine(runner: fake)
+            .run(
+              LintRunRequest(
+                sourceFiles: ['${sub.path}/a.sv'],
+                binary: const EngineBinaryConfig.system(),
+                language: HdlLanguage.systemVerilog,
+                projectRoot: sub.path,
+              ),
+            )
+            .toList();
+        expect(fake.invocations.single.arguments, isNot(contains('--config')));
+      });
+    });
+
     test('custom binary path is honored', () async {
       final fake = FakeProcessRunner();
       final engine = SvlintEngine(runner: fake);
@@ -399,6 +507,74 @@ void main() {
       skip: skip,
     );
 
+    // svlint with no configuration enables every rule it has: a clean
+    // design came back with hundreds of warnings no code could satisfy.
+    test(
+      'a clean design with no .svlint.toml reports nothing',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('svlint-real-');
+        try {
+          final source = File('${dir.path}/top.sv')
+            ..writeAsStringSync(
+              'module top (input logic clk, input logic d, '
+              'output logic q);\n'
+              '  always_ff @(posedge clk) begin\n'
+              '    q <= d;\n'
+              '  end\n'
+              'endmodule\n',
+            );
+          final violations = await SvlintEngine(projectRoot: dir.path)
+              .run(
+                LintRunRequest(
+                  sourceFiles: <String>[source.path],
+                  binary: const EngineBinaryConfig.system(),
+                  language: HdlLanguage.systemVerilog,
+                  projectRoot: dir.path,
+                ),
+              )
+              .toList();
+          expect(violations, isEmpty);
+        } finally {
+          dir.deleteSync(recursive: true);
+        }
+      },
+      skip: skip,
+    );
+
+    test(
+      'the default set still catches a functional defect',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('svlint-real-');
+        try {
+          final source = File('${dir.path}/top.sv')
+            ..writeAsStringSync(
+              'module top (input logic clk, output logic q);\n'
+              '  always_ff @(posedge clk) begin\n'
+              '    q = ~q;\n'
+              '  end\n'
+              'endmodule\n',
+            );
+          final violations = await SvlintEngine(projectRoot: dir.path)
+              .run(
+                LintRunRequest(
+                  sourceFiles: <String>[source.path],
+                  binary: const EngineBinaryConfig.system(),
+                  language: HdlLanguage.systemVerilog,
+                  projectRoot: dir.path,
+                ),
+              )
+              .toList();
+          expect(
+            violations.map((v) => v.ruleId),
+            contains('svlint/blocking_assignment_in_always_ff'),
+          );
+        } finally {
+          dir.deleteSync(recursive: true);
+        }
+      },
+      skip: skip,
+    );
+
     test(
       'a source svlint cannot open is an engine failure',
       () async {
@@ -456,6 +632,131 @@ void main() {
         fake.invocations.single.arguments,
         containsAllInOrder(['--config', '${root.path}/.svlint.toml']),
       );
+    });
+
+    group('exclude_paths', () {
+      LintRunRequest request() => LintRunRequest(
+        sourceFiles: <String>[
+          '${root.path}/rtl/top.sv',
+          '${root.path}/rtl/external_lib/fifo.sv',
+          '${root.path}/rtl/external_lib/sub/ram.sv',
+          '${root.path}/rtl/uart.sv',
+        ],
+        binary: const EngineBinaryConfig.system(),
+        language: HdlLanguage.systemVerilog,
+        projectRoot: root.path,
+      );
+
+      Future<List<String>> argv(String toml) async {
+        File('${root.path}/.svlint.toml').writeAsStringSync(toml);
+        final fake = FakeProcessRunner();
+        await SvlintEngine(runner: fake).run(request()).toList();
+        return fake.invocations.single.arguments;
+      }
+
+      test('drops the sources the list names and keeps the rest', () async {
+        final args = await argv(
+          '[option]\nexclude_paths = ["external_lib/"]\n\n[rules]\n',
+        );
+        expect(
+          args,
+          containsAllInOrder(<String>[
+            '--config',
+            '${root.path}/.svlint.toml',
+            '${root.path}/rtl/top.sv',
+            '${root.path}/rtl/uart.sv',
+          ]),
+        );
+        expect(args.where((a) => a.contains('external_lib')), isEmpty);
+      });
+
+      test(
+        'a pattern is a regular expression over the relative path',
+        () async {
+          // A literal string, over several lines, with a comment and a
+          // trailing comma: the shapes svlint's own TOML reader accepts.
+          const toml = r'''
+[option]
+exclude_paths = [
+  '^rtl/uart\.sv$',  # one file
+]
+''';
+          final args = await argv(toml);
+          expect(args, isNot(contains('${root.path}/rtl/uart.sv')));
+          expect(args, contains('${root.path}/rtl/top.sv'));
+          expect(args, contains('${root.path}/rtl/external_lib/fifo.sv'));
+        },
+      );
+
+      test('a malformed list leaves the sources unchanged', () async {
+        final args = await argv('[option]\nexclude_paths = ["external_lib/"\n');
+        expect(
+          args,
+          containsAllInOrder(request().sourceFiles),
+        );
+      });
+
+      test(
+        'an invalid regular expression leaves the sources unchanged',
+        () async {
+          final args = await argv(
+            '[option]\nexclude_paths = ["external_lib/("]\n',
+          );
+          expect(args, containsAllInOrder(request().sourceFiles));
+        },
+      );
+
+      test(
+        "the key outside [option] is not svlint's and is ignored",
+        () async {
+          final args = await argv(
+            '[rules]\nexclude_paths = ["external_lib/"]\n',
+          );
+          expect(args, containsAllInOrder(request().sourceFiles));
+        },
+      );
+
+      test(
+        'a list that names every source is a failed run, not a clean one',
+        () async {
+          File('${root.path}/.svlint.toml').writeAsStringSync(
+            '[option]\nexclude_paths = ["rtl/"]\n',
+          );
+          final fake = FakeProcessRunner();
+          await expectLater(
+            SvlintEngine(runner: fake).run(request()).toList(),
+            throwsA(
+              isA<EngineRunFailedException>().having(
+                (e) => e.reason,
+                'reason',
+                contains('exclude_paths'),
+              ),
+            ),
+          );
+          expect(fake.invocations, isEmpty);
+        },
+      );
+
+      test('Windows paths are matched by their / form', () {
+        final engine = SvlintEngine();
+        File('${root.path}/.svlint.toml').writeAsStringSync(
+          '[option]\nexclude_paths = ["^rtl/external_lib/"]\n',
+        );
+        final kept = engine.lintedSources(
+          const LintRunRequest(
+            sourceFiles: <String>[
+              r'C:\work\proj\rtl\top.sv',
+              r'C:\work\proj\rtl\external_lib\fifo.sv',
+            ],
+            binary: EngineBinaryConfig.system(),
+            language: HdlLanguage.systemVerilog,
+          ),
+          configPath: '${root.path}/.svlint.toml',
+          root: r'C:\work\proj',
+          context: p.windows,
+        );
+        expect(kept, <String>[r'C:\work\proj\rtl\top.sv']);
+      });
     });
   });
 }

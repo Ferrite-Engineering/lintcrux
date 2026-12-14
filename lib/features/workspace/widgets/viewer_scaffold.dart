@@ -5,10 +5,11 @@ import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
+import 'package:crux_window_chrome/crux_window_chrome.dart'
+    show windowChromeLeftResizeEdge;
 import 'package:crux_workspace/crux_workspace.dart' as crux;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/lintcrux_tab_payload.dart';
 import 'package:lintcrux/features/import_viewer/services/sarif_import_flow.dart';
 import 'package:lintcrux/features/project/providers/project_picker_provider.dart';
@@ -24,6 +25,7 @@ import 'package:lintcrux/features/workspace/widgets/lintcrux_viewer_tab_bar_stri
 import 'package:lintcrux/features/workspace/widgets/project_tab_content.dart';
 import 'package:lintcrux/features/workspace/widgets/workspace_root.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+import 'package:lintcrux/services/project/authored_project_paths.dart';
 import 'package:lintcrux/services/project/project_file_codec.dart';
 import 'package:lintcrux/services/project/project_file_service.dart';
 import 'package:lintcrux/services/telemetry/telemetry_event_catalog.dart';
@@ -137,15 +139,11 @@ class ViewerScaffold extends ConsumerWidget {
       return;
     }
     if (path == null || !context.mounted) return;
-    // Construct a minimal LintProject seeded from the chosen save
-    // location: name from the basename, rootPath from the parent
-    // directory. The user opens project Settings later to add source
-    // files / enabled engines / per-engine options.
-    final normalizedPath = path.endsWith('.lintcrux') ? path : '$path.lintcrux';
-    final project = LintProject(
-      name: p.basenameWithoutExtension(normalizedPath),
-      rootPath: p.dirname(normalizedPath),
-    );
+    // A minimal project seeded from the chosen save location: name from the
+    // basename, root `.` (the project file's own folder, on any machine).
+    // The user opens project Settings later to add source files, enabled
+    // engines and per-engine options.
+    final (path: normalizedPath, :project) = newProjectFile(path);
     const service = ProjectFileService();
     try {
       await service.write(normalizedPath, project);
@@ -241,6 +239,10 @@ class ViewerScaffold extends ConsumerWidget {
                       // scope (`ActiveTab.navigatorFor`).
                       tabNavigators: scope.tabNavigators,
                       strings: LintcruxViewerTabBarStrings(l10n),
+                      // The first tab starts past the window's left resize
+                      // edge on Linux, where the chrome is drawn in-app
+                      // (zero elsewhere), as in WaveCrux.
+                      tabBarLeadingInset: windowChromeLeftResizeEdge,
                       // Match WaveCrux/NetCrux/SimCrux: only show the
                       // tab-strip scroll chevrons when the strip actually
                       // overflows. Otherwise both chevrons render as

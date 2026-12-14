@@ -24,6 +24,10 @@ import 'package:path/path.dart' as p;
 /// candidate with no usable path (a violation with no source line) is left
 /// out. [project] attaches the design id, so a peer with none of this design
 /// open can resolve and open it.
+///
+/// No `time` (CXP §9.3.3) is ever sent: a lint finding names a place in the
+/// source, not a point in simulation time, and LintCrux originates every
+/// selection it sends from a finding rather than forwarding a peer's.
 CrossProbeSelection crossProbeSelectionForViolation(
   Violation violation, {
   LintProject? project,

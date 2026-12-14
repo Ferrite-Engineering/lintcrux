@@ -19,11 +19,33 @@ source, include directory and Verilator configuration file a `.lintcrux`
 project names. A path outside it, a symbolic link that leads outside it, or a
 network path is refused, and nothing is run. A project that hands an engine
 raw flags (`extraOptions`) is refused too: run it from the command line. The
-server writes nothing into the project and makes no network call of its own.
+server writes nothing into the project and opens no listening socket.
+
+Its only network traffic is a usage count: for each tool call, the tool's
+name, its outcome and how long it took, never an argument, a path or a name
+from your design. The count is sent only when usage sharing is on in the
+LintCrux desktop app on that machine (**Send anonymous usage statistics**
+under Settings > Privacy), and never when the `CI` environment variable is
+set.
 
 The engines are the ones on `PATH`. The server offers no way to name another
 engine binary, to write an export or a baseline, or to tolerate a missing
 engine: a person does those from the command line.
+
+LintCrux Pro's command line, `lintcrux_pro`, serves the same three tools, with
+the same inputs:
+
+```
+lintcrux_pro mcp --root <project directory> [--license-file <path>]
+```
+
+Under a Pro license its `lint` applies the project's managed waivers and the
+Pro CDC analysis (clock-tree tracing, and the `cdc.yaml` beside the first
+Verilog or SystemVerilog source), and its `waivers` lists
+the managed waivers too. It reads the license again on every call: the
+`--license-file` given, then the `LINTCRUX_LICENSE_FILE` variable, then the
+organization's policy file. Below Pro it answers the free part and says what
+it left out (see the warnings below).
 
 Each tool is also a command, with the same inputs as flags and the same output
 with `--json`:
@@ -55,7 +77,7 @@ agent read the same document.
 |---|---|---|
 | `lint` | Every engine's run, the counts by severity, and the findings: rule, severity, message, `file:line`, whether a waiver suppressed it, its baseline state | `limit`: default 100, at most 1000; `offset` for the next page |
 | `rule` | A rule's default severity and the engine's help link, by the `engineId/ruleId` a finding gives | |
-| `waivers` | The waivers in force: inline `lint_off` pragmas, the Verilator configuration files' `lint_off` lines, and the baseline's frozen findings | |
+| `waivers` | The waivers in force: inline `lint_off` pragmas, the Verilator configuration files' `lint_off` lines, the baseline's frozen findings, and, from LintCrux Pro under a Pro license, the project's managed waivers with their reason, author and expiry | |
 
 `lint` takes a `.lintcrux` `project`, or `files` (Verilog, SystemVerilog or
 VHDL sources) with an optional `top`. `engines` runs only the engines named;
@@ -73,7 +95,7 @@ order:
 | `schema_version` | `1` |
 | `tool` | `{"name": "lintcrux", "version": ...}` |
 | `command` | `lint`, `rule` or `waivers` |
-| `outcome` | `completed` or `failed_gate` when there is an answer; otherwise `usage_error`, `input_error` or `engine_error` |
+| `outcome` | `completed` or `failed_gate` when there is an answer; otherwise `usage_error`, `input_error`, `engine_error` or (LintCrux Pro) `licence_error` |
 | `engines` | Each engine that ran, with the version its binary reports |
 | `design` | For a lint run: a fingerprint of the source files (`lintcrux-sources-sha256/1`), so two answers about the same sources can be told apart from answers about different ones |
 | `body` | The answer, or `null` when there is none |
@@ -85,10 +107,11 @@ exactly when there is no answer.
 | Outcome | Exit code (`lint`) | Exit code (`rule`, `waivers`) | Means |
 |---|---|---|---|
 | `completed` | 0 | 0 | The engines ran and no gate fired |
-| `failed_gate` | 1, 2 or 4 | | A gate fired: `--exit-code`, `new_only` (`--fail-on-new-violations`), or the organisation's threshold |
+| `failed_gate` | 1, 2 or 4 | | A gate fired: `--exit-code`, `new_only` (`--fail-on-new-violations`), or the organization's threshold |
 | `usage_error` | 64 | 64 | A bad input or a path outside the root; nothing ran |
 | `input_error` | 3, or 65 for an import | 65 | A project that cannot be read, or a source it lists is missing |
-| `engine_error` | 3 | | An engine failed, timed out, was missing, or could not analyse the design |
+| `engine_error` | 3 | | An engine failed, timed out, was missing, or could not analyze the design |
+| `licence_error` | 64 | 64 | LintCrux Pro only: the license file it was told to read cannot be read (`licence.unreadable`); nothing ran |
 
 **An `engine_error` is never a clean result.** Its body still lists the
 findings the other engines returned, and `engine_runs` says which engine did
@@ -98,7 +121,14 @@ the design is lint clean.
 
 **Warnings qualify an answer.** A `licence.withheld` warning means part of
 the analysis needs LintCrux Pro and was left out of this answer, for example a
-project's managed waivers; the rest of the answer stands. A
+project's managed waivers or the Pro CDC analysis; the rest of the answer
+stands. From LintCrux Pro, `licence.source` notes beside it say why the
+license found did not admit it (expired, another product's, no license). A
+`waivers.unreadable` warning in a `lint` answer from LintCrux Pro means the
+project's managed waiver file could not be read, so none of its waivers was
+applied and the findings they cover are counted; a `waivers.outside_root`
+warning names a managed waiver whose file is outside the project root, which
+applies only where that file sits at that path. A
 `rule.not_catalogued` warning means the rule is not in LintCrux's rule
 database, so its help link has not been checked.
 
@@ -110,16 +140,23 @@ with `suppressed: true` is waived and is not counted by severity. `raw`
 carries an engine's own facts, such as a CDC crossing's clock domains and
 registers. `signature` is the finding's identity across runs (the baseline's
 fingerprint: rule, file and message, never the line). `baseline` is `new` or
-`existing` against the project's baseline, and `null` when there is none.
+`existing` against the project's baseline, and `null` when there is none. A
+baseline set by an earlier release still matches a finding whose message has
+since been reworded; that finding's `signature` is the one its current words
+give.
 
-**Rules.** `rule` returns the rule's default severity and `help_uri`; its
-`description` is empty in this version, so read the engine's page at
-`help_uri` for what the rule checks.
+**Rules.** `rule` returns the rule's default severity and `help_uri`. For a
+`cdc` or `constraints` rule its `description` is one sentence saying what the
+rule checks; for any other engine it is empty, so read the engine's page at
+`help_uri`.
 
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,
 the `lint_off` directive as written, or, for a baseline entry, the message of
-the finding it accepts.
+the finding it accepts. A `managed` waiver's `scope` is the first line it
+covers and its `pattern` the lines (`lines 12-14`), or `scope` is `null` and
+`pattern` names the file when it covers the whole file; `expired: true` means
+it no longer suppresses anything.
 
 The schemas of every body are in this repository under `spec/mcp/schemas/`,
 with a golden document for every outcome each tool can produce under
