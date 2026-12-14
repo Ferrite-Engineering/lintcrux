@@ -19,7 +19,14 @@ source, include directory and Verilator configuration file a `.lintcrux`
 project names. A path outside it, a symbolic link that leads outside it, or a
 network path is refused, and nothing is run. A project that hands an engine
 raw flags (`extraOptions`) is refused too: run it from the command line. The
-server writes nothing into the project and makes no network call of its own.
+server writes nothing into the project and opens no listening socket.
+
+Its only network traffic is a usage count: for each tool call, the tool's
+name, its outcome and how long it took, never an argument, a path or a name
+from your design. The count is sent only when usage sharing is on in the
+LintCrux desktop app on that machine (**Send anonymous usage statistics**
+under Settings > Privacy), and never when the `CI` environment variable is
+set.
 
 The engines are the ones on `PATH`. The server offers no way to name another
 engine binary, to write an export or a baseline, or to tolerate a missing
