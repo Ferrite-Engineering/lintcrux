@@ -27,6 +27,18 @@ import 'package:lintcrux/services/telemetry/telemetry_event_catalog.dart';
 ///   container that has never run the GUI is permanently in, so treating it as
 ///   consent would mean every CI fleet in the world opted in by accident.
 ///
+/// ## The `CI` variable
+///
+/// Whatever the store says, nothing is recorded, sent or kept when the `CI`
+/// environment variable is present, with any value, empty included. That is
+/// the rule every headless LintCrux binary follows, and the one the `mcp`
+/// server's counter (`crux_mcp`'s `McpTelemetry`) applies with the same test,
+/// `environment.containsKey('CI')`. A developer who has said yes in the
+/// desktop app and then runs `lintcrux --ci` inside a CI job on the same
+/// machine has not said yes for that job. The check is spelled out here rather
+/// than taken from crux-shared because the shared one is private to its
+/// classes.
+///
 /// ## Why this is not `LiveTelemetryService`
 ///
 /// It would be, if it could be. `crux_telemetry`'s live service reaches
@@ -76,7 +88,8 @@ class HeadlessTelemetry {
   /// Creates a reporter.
   ///
   /// [consent] and [installationId] come from [resolve], which reads the same
-  /// store the desktop app writes. [client] and [now] are the test seams.
+  /// store the desktop app writes. [environment] defaults to the process
+  /// environment; it, [clientOverride] and `now` are the test seams.
   HeadlessTelemetry({
     required this.consent,
     required this.installationId,
@@ -85,15 +98,18 @@ class HeadlessTelemetry {
     this.licenseTier = 'openCore',
     this.clientOverride,
     DateTime Function()? now,
+    Map<String, String>? environment,
     this.postTimeout = kHeadlessTelemetryPostTimeout,
     this.flushBudget = kHeadlessTelemetryFlushBudget,
-  }) : sessionStart = (now ?? DateTime.now)();
+  }) : sessionStart = (now ?? DateTime.now)(),
+       environment = environment ?? Platform.environment;
 
   /// Resolves the reporter for this invocation from the on-disk consent store.
   ///
   /// Returns a reporter whose [transmits] is `false` — recording nothing,
   /// sending nothing, touching no network — unless the stored consent is
-  /// exactly [TelemetryConsentState.enabled]. It never writes to the store, so
+  /// exactly [TelemetryConsentState.enabled] and the `CI` environment variable
+  /// is absent from [environment]. It never writes to the store, so
   /// a headless run cannot mint an installation id for a machine that has
   /// never consented: the id is a per-installation identifier, and creating
   /// one for an installation that declined (or was never asked) is precisely
@@ -113,6 +129,7 @@ class HeadlessTelemetry {
     bool dev = kTelemetryDev,
     http.Client? client,
     DateTime Function()? now,
+    Map<String, String>? environment,
   }) async {
     var consent = TelemetryConsentState.unset;
     String? installationId;
@@ -138,6 +155,7 @@ class HeadlessTelemetry {
       licenseTier: licenseTier,
       clientOverride: client,
       now: now,
+      environment: environment,
     );
   }
 
@@ -175,14 +193,20 @@ class HeadlessTelemetry {
   /// The tests' `MockClient` seam.
   final http.Client? clientOverride;
 
+  /// The process environment, read for `CI` (see the class doc).
+  final Map<String, String> environment;
+
   final List<TelemetryEvent> _events = <TelemetryEvent>[];
 
   /// Whether this invocation may transmit at all.
   ///
-  /// The single predicate every other method consults. `false` for `unset`,
-  /// `false` for `disabled`, and `false` when no installation id was stored.
+  /// The single predicate every other method consults. `false` when `CI` is
+  /// set, `false` for `unset`, `false` for `disabled`, and `false` when no
+  /// installation id was stored.
   bool get transmits =>
-      consent == TelemetryConsentState.enabled && installationId != null;
+      !environment.containsKey('CI') &&
+      consent == TelemetryConsentState.enabled &&
+      installationId != null;
 
   /// Events recorded so far. Always empty when [transmits] is false — a
   /// non-consenting run does not merely fail to *send* the counters, it never
