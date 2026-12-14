@@ -121,9 +121,9 @@ void main() {
     });
 
     test('the executable allowlist waives the name, not a path', () {
-      const file = 'docs-site/docs/baselines.md';
+      const file = 'docs-site/docs/team-database.md';
       expect(
-        scanForPrivateReferences(file, 'Run `lintcrux-pro baseline set`.\n'),
+        scanForPrivateReferences(file, 'Run `simcrux-pro push-results`.\n'),
         isEmpty,
       );
       expect(
@@ -292,26 +292,8 @@ final _executableName = RegExp(r'\b(?:lintcrux|simcrux)-pro\b(?!/)');
 
 /// Exact files allowed to name a shipped executable, with the reason.
 const _executableNameAllowlist = <String, String>{
-  'docs-site/docs/administration.md':
-      'the `lintcrux-pro` CLI enforces the Enterprise CI gate threshold',
-  'docs-site/docs/baselines.md':
-      'the `lintcrux-pro baseline` commands set and clear a baseline',
-  'docs-site/docs/cdc.md': 'the `lintcrux-pro` CLI reads cdc.yaml',
-  'docs-site/docs/cli/invocation.md':
-      'the CLI reference documents the `lintcrux-pro` exit codes',
-  'docs-site/docs/cookbook-baseline-ci.md':
-      'the CI recipe runs `lintcrux-pro baseline` and `push-trends`',
-  'docs-site/docs/cookbook-track-regressions.md':
-      'the recipe runs `lintcrux-pro push-trends`',
-  'docs-site/docs/cookbook/ci-integration.md':
-      'the CI recipe runs `lintcrux-pro baseline` and `push-trends`',
-  'docs-site/docs/exports-and-ci.md':
-      'the exit-code table covers `lintcrux-pro` and `push-trends`',
-  'docs-site/docs/index.md': 'the tier summary names the Pro command line',
   'docs-site/docs/team-database.md':
-      'the page runs `lintcrux-pro push-trends` and compares '
-      '`simcrux-pro push-results` exit codes',
-  'docs-site/docs/trends.md': 'the page links `lintcrux-pro push-trends`',
+      'the page compares `simcrux-pro push-results` exit codes',
 };
 
 /// Whether every Pro-repository-shaped token on [line] is an allowlisted
