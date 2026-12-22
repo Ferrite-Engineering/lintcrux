@@ -593,7 +593,7 @@ class _UnitVisitor extends RecursiveAstVisitor<void> {
         final key = _providerKey(receiver.element);
         final args = node.argumentList.arguments;
         if (key != null && args.isNotEmpty) {
-          graph._noteBinding(key, args.first, _path);
+          graph._noteBinding(key, args.first.argumentExpression, _path);
         }
       }
     }
@@ -728,7 +728,7 @@ class _ReadVisitor extends RecursiveAstVisitor<void> {
   /// parameter IS the provider's build ref.
   bool _isProviderBuildClosure(FunctionExpression closure) {
     var parent = closure.parent;
-    if (parent is NamedExpression) parent = parent.parent;
+    if (parent is NamedArgument) parent = parent.parent;
     if (parent is! ArgumentList) return false;
     final invocation = parent.parent;
     if (invocation is InstanceCreationExpression) {

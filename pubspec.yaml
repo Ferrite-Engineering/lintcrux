@@ -304,9 +304,9 @@ dependencies:
 dev_dependencies:
   # Resolved-AST source analysis for the static guards under `test/static/`
   # (the per-tab provider scope-leak scanner and the lifecycle-Ref scanner).
-  # Pinned below 13.0.0: analyzer 13+ requires Dart 3.13 and this package
-  # targets the 3.12 SDK.
-  analyzer: '>=12.1.0 <13.0.0'
+  # Same window as crux-shared's crux_guards: the one `test` accepts alongside
+  # the `test_api` that the pinned Flutter 3.50.4's flutter_test locks.
+  analyzer: '>=13.0.0 <15.0.0'
   # The audit envelope, named directly by the emission tests' capturing sink.
   # Test-only: production code reaches `AuditEvent` through crux_license's
   # `CruxAuditRecorder`, so the runtime dependency stays where the binding is.
