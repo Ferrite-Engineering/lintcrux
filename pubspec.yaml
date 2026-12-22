@@ -121,6 +121,12 @@ dependencies:
   # and off AppImage.
   crux_linux_integration:
     path: ./crux-shared/packages/crux_linux_integration
+  # Flutter's in-SDK Material library through one import. Flutter 3.50
+  # deprecates `package:flutter/material.dart` for package:material_ui, a
+  # diverged fork; crux_material re-exports the SDK library so the move to the
+  # fork is one deliberate suite-wide commit, not one per file.
+  crux_material:
+    path: ./crux-shared/packages/crux_material
   # The suite's MCP server core, pure Dart: `lintcrux mcp`'s stdio transport,
   # its tool table, the `--json` document lint, rule and waivers write, and
   # path confinement (lib/headless/).

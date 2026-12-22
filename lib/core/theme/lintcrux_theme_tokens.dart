@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:lintcrux/core/theme/lintcrux_colors.dart';
 
 /// Category id for the severity palette in `.crux-theme.json` packs.

@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:crux_license/crux_license.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/app.dart';

@@ -3,9 +3,9 @@
 
 import 'dart:async';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lintcrux/features/web_viewer/providers/sarif_file_loader_provider.dart';

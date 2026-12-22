@@ -3,7 +3,7 @@
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/help_urls.dart';
 import 'package:lintcrux/features/settings/widgets/settings_section_card.dart';

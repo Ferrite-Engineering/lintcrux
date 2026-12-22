@@ -9,9 +9,9 @@ import 'package:crux_ide_layout/crux_ide_layout.dart';
 // LintCrux's wrapper (shortcut_conflicts.dart) is the one in scope.
 import 'package:crux_keybindings/crux_keybindings.dart'
     hide resolveShortcutConflicts;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/shortcuts/action_category.dart';
 import 'package:lintcrux/core/shortcuts/action_label.dart';

@@ -6,8 +6,8 @@ import 'dart:io';
 import 'package:crux_about_dialog/crux_about_dialog.dart';
 import 'package:crux_command_palette/crux_command_palette.dart';
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +35,7 @@ import 'package:lintcrux/services/remote/cxp/lintcrux_cxp_binding.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'support/telemetry_test_store.dart';
 
 /// Table-driven coverage for `_dispatchPaletteAction` in `lib/app.dart` —

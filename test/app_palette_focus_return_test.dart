@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:crux_command_palette/crux_command_palette.dart';
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

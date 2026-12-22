@@ -5,8 +5,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +20,7 @@ import 'package:lintcrux/services/platform/incoming_file_source.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../support/telemetry_test_store.dart';
 
 /// A Finder double-click (or `open -a`, or a drop on the Dock icon) reaches

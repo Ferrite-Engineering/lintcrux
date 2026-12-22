@@ -3,8 +3,8 @@
 
 import 'dart:async';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/features/auto_reload/widgets/auto_reload_host.dart';
 import 'package:lintcrux/features/project/providers/config_load_error_provider.dart';

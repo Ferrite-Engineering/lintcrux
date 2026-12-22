@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_material/crux_material.dart' show Brightness;
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart' show Brightness;
 
 /// Flips the active color-theme preset between Crux Light and Crux Dark.
 /// Wired to `LintcruxAction.toggleTheme` (Cmd/Ctrl+Shift+K).

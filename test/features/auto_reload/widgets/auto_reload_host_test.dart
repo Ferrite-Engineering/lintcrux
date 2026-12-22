@@ -5,9 +5,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_settings/crux_settings.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
@@ -19,6 +19,7 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
+
 import '../../../support/telemetry_test_store.dart';
 
 /// Records every path the controller watches and lets a test fire a
@@ -73,9 +74,9 @@ void main() {
           locale: locale,
           localizationsDelegates: const [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
           home: const Scaffold(body: AutoReloadHost(child: SizedBox())),

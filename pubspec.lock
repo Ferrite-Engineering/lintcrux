@@ -223,7 +223,7 @@ packages:
     source: path
     version: "0.1.0"
   crux_material:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "crux-shared/packages/crux_material"
       relative: true

@@ -17,10 +17,10 @@ import 'dart:io';
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/shortcuts/lintcrux_action.dart';
@@ -46,9 +46,9 @@ const _goldens = 'test/accessibility/goldens';
 
 const _delegates = <LocalizationsDelegate<Object?>>[
   L10N.delegate,
-  GlobalMaterialLocalizations.delegate,
+  cruxMaterialLocalizationsDelegate,
   GlobalWidgetsLocalizations.delegate,
-  GlobalCupertinoLocalizations.delegate,
+  cruxCupertinoLocalizationsDelegate,
 ];
 
 class _IdlePicker extends ProjectPicker {}

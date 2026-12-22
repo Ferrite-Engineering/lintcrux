@@ -3,9 +3,9 @@
 
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/lintcrux_tab_payload.dart';
@@ -16,6 +16,7 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/remote/cxp/cxp_project_open_handle.dart';
 import 'package:lintcrux/services/remote/cxp/cxp_workspace_link.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
+
 import '../../../support/host_absolute_path.dart';
 import '../../../support/in_memory_recent_store.dart';
 import '../../../support/telemetry_test_store.dart';
@@ -335,9 +336,9 @@ void main() {
               locale: locale,
               localizationsDelegates: const [
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: L10N.supportedLocales,
               home: WorkspaceRoot(
