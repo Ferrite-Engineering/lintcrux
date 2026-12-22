@@ -78,8 +78,16 @@ class HeadlessRunner {
     this.engineTimeout = defaultEngineTimeout,
     this.yosysTimeLimit = ElaborationTimeLimit.automatic,
     this.telemetry,
+    this.cancelSignal,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  /// Completes when the caller gives up on the run: an MCP client cancelled
+  /// the `lint` call, whose answer is dropped. The engines still running are
+  /// cancelled (each kills its process) and report
+  /// [EngineRunPhase.cancelled]. Null on the command line, where Ctrl-C ends
+  /// the process.
+  final Future<void>? cancelSignal;
 
   /// The per-engine budget when the command line names none; the value
   /// `--engine-timeout` documents.
@@ -379,6 +387,10 @@ class HeadlessRunner {
         telemetry?.recordEngineOutcome(engineId, outcome);
       },
     );
+    // Attached before runAll: the callback runs after runAll's synchronous
+    // start, so a signal that has already completed still reaches the
+    // engines it started.
+    unawaited(cancelSignal?.then((_) => runner.cancel()));
     try {
       await runner.runAll(plan.pairs);
     } finally {

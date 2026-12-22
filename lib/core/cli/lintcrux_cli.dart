@@ -445,8 +445,9 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
   /// Runs the pipeline. Split out so the Pro CLI can wrap it.
   Future<HeadlessRunResult> _execute(
     CliArgs args,
-    HeadlessTelemetry? telemetry,
-  ) {
+    HeadlessTelemetry? telemetry, {
+    Future<void>? cancelSignal,
+  }) {
     final runner = HeadlessRunner(
       registry: registry,
       extraTransformers: extraTransformers,
@@ -454,6 +455,7 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
       telemetry: telemetry,
       engineTimeout: args.engineTimeout ?? HeadlessRunner.defaultEngineTimeout,
       yosysTimeLimit: HeadlessRunner.yosysTimeLimitFor(args),
+      cancelSignal: cancelSignal,
     );
     return runner.run(args);
   }
@@ -461,8 +463,16 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
   /// A run, and, for a `--json` one, what its document needs beyond the
   /// result: the engines' versions, the design's fingerprint, each
   /// finding's baseline state and the warnings the caller adds.
-  Future<_LintRun> _lintRun(CliArgs args, HeadlessTelemetry? telemetry) async {
-    final result = await _execute(args, telemetry);
+  Future<_LintRun> _lintRun(
+    CliArgs args,
+    HeadlessTelemetry? telemetry, {
+    Future<void>? cancelSignal,
+  }) async {
+    final result = await _execute(
+      args,
+      telemetry,
+      cancelSignal: cancelSignal,
+    );
     if (!args.json) return _LintRun(result);
     final project = result.project;
     final ran = result.statuses.isNotEmpty;
@@ -846,9 +856,14 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
   /// A later page of the same call (`offset` above 0, every other argument
   /// the same, and every file the run read unchanged) reuses the run before
   /// it, so paging does not run the engines again.
+  ///
+  /// When [call] is given, its cancel stops the run: the engines still
+  /// running are killed, and the cancelled run is not kept for a later page.
+  /// The server drops the answer and goes on to the next call.
   Future<McpDocument> lintToolDocument(
     List<String> argv, {
     void Function(String line)? log,
+    McpCall? call,
   }) async {
     final parsed = _parse(<String>[...argv, '--${CliArgsParser.kJsonFlag}']);
     if (!parsed.isSuccess) {
@@ -872,9 +887,9 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
       if (stamps != null && _sameStamps(stamps, last.stamps)) run = last.run;
     }
     if (run == null) {
-      run = await _lintRun(args, null);
+      run = await _lintRun(args, null, cancelSignal: call?.whenCancelled);
       final project = run.result.project;
-      final stamps = project == null
+      final stamps = project == null || (call?.isCancelled ?? false)
           ? null
           : lintInputStamps(project, run.result.projectFilePath);
       _lastPage = stamps == null ? null : _LintPage(key, run, stamps);
@@ -918,7 +933,7 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
     log: log,
     runner: (call) async => McpCommandOutput.document(
       call.tool.name == kLintCommand
-          ? await lintToolDocument(call.arguments.argv, log: log)
+          ? await lintToolDocument(call.arguments.argv, log: log, call: call)
           : await subcommandDocument(call.tool.command, <String>[
               ...call.arguments.argv,
               '--${CliArgsParser.kJsonFlag}',

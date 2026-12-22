@@ -16,6 +16,10 @@ import 'package:crux_mcp/crux_mcp.dart' hide HeadlessTelemetry;
 import 'package:crux_mcp/crux_mcp_testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/cli/lintcrux_cli.dart';
+import 'package:lintcrux/domain/enums/hdl_language.dart';
+import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/headless/lint_document.dart';
 import 'package:lintcrux/headless/lintcrux_mcp.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
@@ -530,4 +534,94 @@ void main() {
       expect(events, isEmpty);
     });
   });
+
+  group('a cancelled lint call', () {
+    test('kills its engines, is not answered, and the next call is', () async {
+      final blocker = _RunsUntilCancelled();
+      final cancellable = LintcruxCli(
+        registry: EngineRegistry(<LintEngine>[
+          blocker,
+          SpecEngine('verible', 'v0.0-3946-g851d3ff4', veribleFindings),
+        ]),
+        installSignalReaper: false,
+        withheld: openCoreWithheld,
+        mcpTelemetry: () => null,
+      );
+      final input = StreamController<List<int>>();
+      final output = StreamController<List<int>>();
+      final answered = <Object?>[];
+      final listening = output.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen((line) => answered.add((jsonDecode(line) as Map)['id']));
+      final serving = cancellable
+          .server(root: root)
+          .serve(input.stream, output.sink);
+      void send(Map<String, Object?> message) => input.add(
+        utf8.encode(
+          '${jsonEncode(<String, Object?>{'jsonrpc': '2.0', ...message})}\n',
+        ),
+      );
+
+      send(<String, Object?>{
+        'id': 1,
+        'method': 'tools/call',
+        'params': <String, Object?>{
+          'name': 'lint',
+          'arguments': <String, Object?>{'project': 'design/design.lintcrux'},
+        },
+      });
+      await blocker.started.future.timeout(const Duration(seconds: 30));
+      send(<String, Object?>{
+        'method': 'notifications/cancelled',
+        'params': <String, Object?>{'requestId': 1},
+      });
+      send(<String, Object?>{'id': 2, 'method': 'ping'});
+      await input.close();
+      await serving.timeout(const Duration(seconds: 30));
+      await listening.cancel();
+
+      expect(blocker.killed, isTrue);
+      expect(answered, <Object?>[2]);
+    });
+  });
+}
+
+/// A `verilator` that runs until it is cancelled, as a long engine process
+/// does until it is killed.
+class _RunsUntilCancelled implements LintEngine {
+  final Completer<void> started = Completer<void>();
+  final Completer<void> _killed = Completer<void>();
+  bool get killed => _killed.isCompleted;
+
+  @override
+  String get id => 'verilator';
+
+  @override
+  String get displayName => id;
+
+  @override
+  EngineCapabilities get capabilities => const EngineCapabilities(
+    supportedLanguages: {HdlLanguage.systemVerilog, HdlLanguage.verilog},
+  );
+
+  @override
+  Future<String?> detectVersion(EngineBinaryConfig config) async => '5.020';
+
+  @override
+  Stream<Violation> run(LintRunRequest request) async* {
+    if (!started.isCompleted) started.complete();
+    await _killed.future;
+  }
+
+  @override
+  Stream<Violation> runIncremental(
+    LintRunRequest request,
+    Set<String> changedFiles,
+  ) => run(request);
+
+  @override
+  void cancel() {
+    if (!_killed.isCompleted) _killed.complete();
+  }
 }

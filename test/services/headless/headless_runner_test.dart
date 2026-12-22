@@ -15,6 +15,7 @@ import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/baseline_violation.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/lint_baseline.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
@@ -95,6 +96,26 @@ class _ParameterRecordingEngine extends _FakeEngine {
   Stream<Violation> run(LintRunRequest request) {
     seen.add(request.parameters);
     return super.run(request);
+  }
+}
+
+/// An engine that runs until it is cancelled, as a long engine process does.
+class _RunsUntilCancelled extends _FakeEngine {
+  _RunsUntilCancelled() : super('blocker');
+
+  final Completer<void> started = Completer<void>();
+  final Completer<void> _killed = Completer<void>();
+  bool get killed => _killed.isCompleted;
+
+  @override
+  Stream<Violation> run(LintRunRequest request) async* {
+    started.complete();
+    await _killed.future;
+  }
+
+  @override
+  void cancel() {
+    if (!_killed.isCompleted) _killed.complete();
   }
 }
 
@@ -191,6 +212,32 @@ void main() {
       mandatoryEngineIds: mandatory,
     );
   }
+
+  group('cancelSignal', () {
+    test('cancels the engines still running when it completes', () async {
+      final engine = _RunsUntilCancelled();
+      final cancel = Completer<void>();
+      final running = HeadlessRunner(
+        registry: EngineRegistry(<LintEngine>[engine]),
+        cancelSignal: cancel.future,
+      ).run(args());
+      await engine.started.future.timeout(const Duration(seconds: 10));
+      cancel.complete();
+      final result = await running.timeout(const Duration(seconds: 10));
+      expect(engine.killed, isTrue);
+      expect(result.statuses['blocker']?.phase, EngineRunPhase.cancelled);
+    });
+
+    test('reaches the engines when it completed before the run', () async {
+      final engine = _RunsUntilCancelled();
+      final result = await HeadlessRunner(
+        registry: EngineRegistry(<LintEngine>[engine]),
+        cancelSignal: Future<void>.value(),
+      ).run(args()).timeout(const Duration(seconds: 10));
+      expect(engine.killed || !engine.started.isCompleted, isTrue);
+      expect(result.statuses['blocker']?.phase, EngineRunPhase.cancelled);
+    });
+  });
 
   group('exit-code contract', () {
     test('violations present but no gate requested → clean (0)', () async {
