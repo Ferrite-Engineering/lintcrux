@@ -235,7 +235,7 @@ See VERIFICATION_GUIDE.md §13 for step-by-step instructions. Shared
 - [ ] Version / Build / Commit rows show the resolved build info (stub values in test) — `[Coverage: WIDGET]` (`lintcrux_about_dialog_test.dart`)
 - [ ] Locale sweep (en / zh_CN / ja / ko) renders without exception — `[Coverage: WIDGET]` (`lintcrux_about_dialog_test.dart`)
 - [ ] Edition chip hidden for openCore; EDU badge shown for the edu tier; "Public Beta" chip while `kBetaPeriod = true` — `[Coverage: WIDGET]` (`lintcrux_about_dialog_test.dart`)
-- [ ] Exactly two action buttons — **Visit Website** + **Copy Version Info** (no attribution section) — `[Coverage: WIDGET]` (`lintcrux_about_dialog_test.dart`)
+- [ ] Action buttons in order — Visit Website, Documentation, Submit Issue…, Check for Updates, Privacy Policy, Terms of Service, **Acknowledgments**, Copy Version Info (no attribution section); Acknowledgments opens the license page — `[Coverage: WIDGET]` (`lintcrux_about_dialog_test.dart`)
 - [ ] Visit Website opens `https://ferriteengineering.com` in the system browser — `[Coverage: MANUAL]`
 - [ ] Copy Version Info copies the version paragraph + shows the confirmation snackbar — `[Coverage: MANUAL]`
 - [ ] Tier-gate: About is never feature-gated; tier only changes which chips render (beta / edition / EDU), both `kBetaPeriod` true and false — `[Coverage: MANUAL]`

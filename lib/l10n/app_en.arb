@@ -1521,6 +1521,10 @@
   "@aboutButtonTerms": {
     "description": "About-dialog action button that opens the LintCrux terms of service."
   },
+  "aboutButtonAcknowledgments": "Acknowledgments",
+  "@aboutButtonAcknowledgments": {
+    "description": "About box action button that opens the open-source license list: every dependency's license, including the bundled JetBrains Mono font's SIL Open Font License."
+  },
   "aboutButtonCopyVersionInfo": "Copy Version Info",
   "@aboutButtonCopyVersionInfo": {
     "description": "About-dialog action button that copies the structured version paragraph."

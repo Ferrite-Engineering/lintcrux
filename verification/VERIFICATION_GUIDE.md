@@ -1421,8 +1421,10 @@ replaced the old Material `showAboutDialog` stub.
   `aboutBuildInfoProvider`.
 - **Branding banner** — Ferrite Engineering square logo + company tagline +
   copyright, pinned to the bottom.
-- **Action buttons** — exactly two: **Visit Website** (opens
-  `https://ferriteengineering.com` via `url_launcher`) and **Copy Version Info**
+- **Action buttons** — in order: Visit Website, Documentation, Submit Issue…,
+  Check for Updates, Privacy Policy, Terms of Service, **Acknowledgments**
+  (opens Flutter's license page over the dialog: every dependency's license,
+  JetBrains Mono's SIL Open Font License among them) and **Copy Version Info**
   (copies the structured version paragraph to the clipboard, then shows a
   confirmation snackbar). LintCrux ships no third-party attribution section.
 

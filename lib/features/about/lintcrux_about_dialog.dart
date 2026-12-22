@@ -24,9 +24,10 @@ import 'package:lintcrux/shared/widgets/glowing_app_icon.dart';
 /// providers and ARB strings onto the shared surface and supplies the
 /// LintCrux-specific pieces — the glowing app icon and the canonical suite
 /// action row (Visit Website, Documentation, Report Issue, Check for Updates,
-/// Privacy Policy, Terms of Service, Copy Version Info). Tier and beta-period
-/// chips are driven by `crux_license` providers inside the shared widget.
-/// LintCrux ships no third-party attribution section.
+/// Privacy Policy, Terms of Service, Acknowledgments, Copy Version Info).
+/// Tier and beta-period chips are driven by `crux_license` providers inside
+/// the shared widget. LintCrux ships no third-party attribution section in the
+/// dialog itself; Acknowledgments opens the license page.
 abstract final class LintcruxAboutDialog {
   /// Opens the About box: a modal dialog on desktop, a pushed route on mobile.
   ///
@@ -113,6 +114,14 @@ abstract final class LintcruxAboutDialog {
           onTap: (_) =>
               unawaited(cruxOpenUrl(Uri.parse(HelpUrls.termsOfService))),
         ),
+        // Every dependency's license, the bundled JetBrains Mono font's SIL
+        // Open Font License among them, beside the legal links and before
+        // Copy Version Info, as in the other three products.
+        AboutAction(
+          label: l10n.aboutButtonAcknowledgments,
+          icon: Icons.favorite_border_outlined,
+          onTap: (ctx) => _showLicensePage(ctx, l10n, info),
+        ),
         AboutAction(
           label: l10n.aboutButtonCopyVersionInfo,
           icon: Icons.copy_outlined,
@@ -121,6 +130,29 @@ abstract final class LintcruxAboutDialog {
               : (ctx) => unawaited(_copyVersionInfo(ctx, l10n, edition, info)),
         ),
       ],
+    );
+  }
+
+  /// Pushes Flutter's built-in [LicensePage], which renders whatever
+  /// `LicenseRegistry` holds: the build's own dependency inventory and the
+  /// licenses registered at startup, rather than a hand-kept list.
+  ///
+  /// Routed on the [Navigator] that owns the About dialog, so on desktop it
+  /// stacks above the modal and Back returns to it.
+  static void _showLicensePage(
+    BuildContext context,
+    L10N l10n,
+    ApplicationBuildInfo? info,
+  ) {
+    showLicensePage(
+      context: context,
+      applicationName: 'LintCrux',
+      applicationVersion: info?.version,
+      applicationIcon: const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: GlowingAppIcon(size: 56),
+      ),
+      applicationLegalese: l10n.aboutCompanyName,
     );
   }
 
