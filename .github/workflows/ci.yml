@@ -122,6 +122,15 @@ jobs:
       - name: Generate l10n
         run: flutter gen-l10n
 
+      # The JIT `--help` before l10n proves the closure compiles; it is not
+      # the binary users get. The release builds that with `dart build cli`,
+      # which also runs the packages' native build hooks (objective_c among
+      # them). Until this step that build first ran on release day (audit
+      # S34). The script builds the bundle and runs `--version` and `--help`
+      # on the real executable.
+      - name: Headless CLI builds AOT, as the release builds it
+        run: tool/build_cli.sh
+
       - name: Analyze
         run: flutter analyze --fatal-infos --fatal-warnings
 
