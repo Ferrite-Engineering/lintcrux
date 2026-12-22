@@ -10,6 +10,7 @@ import 'package:lintcrux/features/remote/widgets/cross_probe_panel.dart';
 import 'package:lintcrux/features/rules/widgets/rules_panel.dart';
 import 'package:lintcrux/features/source_preview/widgets/source_preview_pane.dart';
 import 'package:lintcrux/features/sources/widgets/sources_panel.dart';
+import 'package:lintcrux/features/viewer/providers/bottom_dock_maximized_provider.dart';
 import 'package:lintcrux/features/viewer/providers/panel_layout_provider.dart';
 import 'package:lintcrux/features/viewer/providers/right_dock_provider.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
@@ -128,10 +129,18 @@ class LintcruxBottomDock extends ConsumerWidget {
       onAutoReveal: ref.read(bottomDockTabProvider.notifier).reveal,
       dockId: kDockRegionBottom,
       onTabMovedIn: (id, _) => _moveTab(ref, id, kDockRegionBottom),
-      onCollapse: () => ref
-          .read(panelLayoutProvider.notifier)
-          .setRunLogVisible(visible: false),
+      onCollapse: () {
+        ref.read(bottomDockMaximizedProvider.notifier).clear();
+        ref.read(panelLayoutProvider.notifier).setRunLogVisible(visible: false);
+      },
       collapseTooltip: l10n.dockCollapseTooltip,
+      // Maximize, as in WaveCrux's bottom dock: the dock takes the window's
+      // height down to the center floor, and restoring returns to the stored
+      // height.
+      onMaximize: ref.read(bottomDockMaximizedProvider.notifier).toggle,
+      isMaximized: ref.watch(bottomDockMaximizedProvider),
+      maximizeTooltip: l10n.dockMaximizeTooltip,
+      restoreTooltip: l10n.dockRestoreTooltip,
       semanticsLabel: l10n.accessibilityBottomDockRegion,
     );
   }

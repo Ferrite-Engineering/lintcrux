@@ -7,6 +7,7 @@ import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/panel_layout_state.dart';
+import 'package:lintcrux/features/viewer/providers/bottom_dock_maximized_provider.dart';
 import 'package:lintcrux/features/viewer/providers/panel_layout_provider.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_docks.dart';
 
@@ -63,12 +64,21 @@ class LintcruxIdeLayout extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(panelLayoutProvider);
     final notifier = ref.read(panelLayoutProvider.notifier);
+    final maximized = ref.watch(bottomDockMaximizedProvider);
+    final maximizedNotifier = ref.read(bottomDockMaximizedProvider.notifier);
     // Collapsed regions leave a slim restore bar along their edge
     // (JetBrains tool-window model — the suite panel-reopen canon).
     return LintcruxDockRestoreBars(
       child: CruxIdeLayout(
-        layout: _LintcruxIdePanelLayout(state),
-        sink: _LintcruxIdePanelLayoutSink(notifier),
+        layout: _LintcruxIdePanelLayout(state, bottomMaximized: maximized),
+        sink: _LintcruxIdePanelLayoutSink(
+          notifier,
+          clearBottomMaximized: maximizedNotifier.clear,
+        ),
+        // The floor a maximized bottom dock stops at, so the violation list
+        // keeps a strip to aim the restore at. The same floor NetCrux's
+        // canvas has.
+        centerMinSize: PaneSize.pixel(160),
         leftBuilder: ruleBrowserBuilder,
         centerBuilder: violationsBuilder,
         rightBuilder: violationDetailsBuilder,
@@ -81,9 +91,14 @@ class LintcruxIdeLayout extends ConsumerWidget {
 /// Read-side adapter: LintCrux's [PanelLayoutState] → [IdePanelLayout]
 /// (rule browser→left, violation details→right, run log→bottom; pixel sizes).
 class _LintcruxIdePanelLayout implements IdePanelLayout {
-  const _LintcruxIdePanelLayout(this._state);
+  const _LintcruxIdePanelLayout(this._state, {required this.bottomMaximized});
 
   final PanelLayoutState _state;
+
+  /// [bottomDockMaximizedProvider]: the bottom region asks for the whole
+  /// height and the layout's fit clamp caps it at the window minus the center
+  /// floor. The stored height is untouched, so restoring is clearing the flag.
+  final bool bottomMaximized;
 
   @override
   bool get leftVisible => _state.ruleBrowserVisible;
@@ -105,8 +120,11 @@ class _LintcruxIdePanelLayout implements IdePanelLayout {
   bool get bottomVisible => _state.runLogVisible;
 
   @override
-  PaneSize? get bottomSize =>
-      _state.runLogHeight != null ? PaneSize.pixel(_state.runLogHeight!) : null;
+  PaneSize? get bottomSize => bottomMaximized
+      ? PaneSize.pixel(100000)
+      : _state.runLogHeight != null
+      ? PaneSize.pixel(_state.runLogHeight!)
+      : null;
 }
 
 /// Write-side adapter: drag-to-collapse / drag-to-resize → the LintCrux
@@ -122,9 +140,16 @@ class _LintcruxIdePanelLayout implements IdePanelLayout {
 /// setters defer past their first `await`. (Persistence is unchanged — the
 /// settings codec still captures the value.)
 class _LintcruxIdePanelLayoutSink implements IdePanelLayoutSink {
-  const _LintcruxIdePanelLayoutSink(this._notifier);
+  const _LintcruxIdePanelLayoutSink(
+    this._notifier, {
+    required this.clearBottomMaximized,
+  });
 
   final PanelLayoutNotifier _notifier;
+
+  /// Restores a maximized bottom dock: a drag on its divider or a collapse is
+  /// the user choosing a real size again.
+  final void Function() clearBottomMaximized;
 
   @override
   void setLeftVisible({required bool visible}) => scheduleMicrotask(
@@ -137,9 +162,10 @@ class _LintcruxIdePanelLayoutSink implements IdePanelLayoutSink {
   );
 
   @override
-  void setBottomVisible({required bool visible}) => scheduleMicrotask(
-    () => _notifier.setRunLogVisible(visible: visible),
-  );
+  void setBottomVisible({required bool visible}) => scheduleMicrotask(() {
+    if (!visible) clearBottomMaximized();
+    _notifier.setRunLogVisible(visible: visible);
+  });
 
   @override
   void setLeftSize(double pixels) =>
@@ -150,6 +176,8 @@ class _LintcruxIdePanelLayoutSink implements IdePanelLayoutSink {
       scheduleMicrotask(() => _notifier.setViolationDetailsWidth(pixels));
 
   @override
-  void setBottomSize(double pixels) =>
-      scheduleMicrotask(() => _notifier.setRunLogHeight(pixels));
+  void setBottomSize(double pixels) => scheduleMicrotask(() {
+    clearBottomMaximized();
+    _notifier.setRunLogHeight(pixels);
+  });
 }
