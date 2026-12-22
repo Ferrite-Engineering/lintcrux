@@ -6,10 +6,10 @@
 // For a long time CI proved `lintcrux` only with `dart bin/lintcrux.dart
 // --help` under the JIT VM. The release builds the shipped binary with
 // `dart build cli`, which also runs the native build hooks (objective_c),
-// so the first AOT build of every change happened on release day
-// (audit S34). `tool/build_cli.sh` builds that bundle and smoke-runs the
-// executable; this test pins that ci.yml runs it on every push, outside a
-// comment, with nothing that lets it fail quietly.
+// so the first AOT build of every change happened on release day.
+// `tool/build_cli.sh` builds that bundle and smoke-runs the executable;
+// this test pins that ci.yml runs it on every push, outside a comment, with
+// nothing that lets it fail quietly.
 
 import 'dart:io';
 
