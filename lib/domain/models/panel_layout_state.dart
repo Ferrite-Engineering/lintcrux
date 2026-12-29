@@ -17,9 +17,9 @@ import 'package:meta/meta.dart';
 /// `IdeController` configures via its constructor defaults.
 ///
 /// Mirrors the WaveCrux `PanelLayoutState` design (same field shape, same
-/// `copyWith` / `==` / `hashCode` contract) so the persistence codec in
-/// `crux_settings` can be lifted across products later. The fields stay
-/// LintCrux-specific (rule browser, violation details, run log).
+/// `copyWith` / `==` / `hashCode` contract). The fields stay LintCrux-specific
+/// (rule browser, violation details, run log). It is persisted across launches
+/// by `PanelLayoutSettingsCodec`, except [crossProbeVisible].
 @immutable
 class PanelLayoutState {
   /// Creates a [PanelLayoutState]. All defaults match the open-on-launch
@@ -43,9 +43,10 @@ class PanelLayoutState {
   /// Whether the bottom run-log pane is visible.
   final bool runLogVisible;
 
-  /// Whether the docked cross-probe side-panel is visible. Transient UI state — deliberately *not* persisted:
-  /// it defaults off on every launch and is toggled by the ⌘/Ctrl+Shift+X
-  /// cross-probe action + the toolbar toggle button.
+  /// Whether the docked cross-probe side-panel is visible. Transient UI
+  /// state, deliberately *not* persisted: it defaults off on every launch and
+  /// is toggled by the ⌘/Ctrl+Shift+X cross-probe action + the toolbar toggle
+  /// button.
   final bool crossProbeVisible;
 
   /// Logical-pixel width of the rule-browser pane. `null` ⇒ panes default.

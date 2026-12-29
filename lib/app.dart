@@ -110,6 +110,7 @@ import 'package:lintcrux/services/import/filelist_import_service.dart';
 import 'package:lintcrux/services/import/filelist_reader.dart';
 import 'package:lintcrux/services/logging/severe_log_stderr_sink.dart';
 import 'package:lintcrux/services/persistence/engine_binary_overrides_settings_provider.dart';
+import 'package:lintcrux/services/persistence/panel_layout_settings_provider.dart';
 import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
 import 'package:lintcrux/services/project/authored_project_paths.dart';
@@ -517,6 +518,10 @@ Future<bool> bootstrap({
   // The violation table's column widths, so a restored tab draws its first
   // frame at the saved widths. See [launchViolationColumnLayoutProvider].
   final violationColumnLayout = await loadViolationColumnLayout();
+  // The panes' visibility and sizes, so the first frame of the first tab draws
+  // them as the user left them. See [launchPanelLayoutProvider]. The web
+  // viewer loads no settings and opens at the defaults.
+  final panelLayout = await loadPanelLayout();
 
   // Windows/Linux only: switch the window to frameless (TitleBarStyle.hidden)
   // and show it once ready, so the in-window VS Code-style title bar drawn by
@@ -547,6 +552,7 @@ Future<bool> bootstrap({
         launchViolationColumnLayoutProvider.overrideWithValue(
           violationColumnLayout,
         ),
+        launchPanelLayoutProvider.overrideWithValue(panelLayout),
         ...lintcruxPhase5Overrides(),
         // Bind the EULA gate's persistence and quit path — see the web-mode
         // scope above.

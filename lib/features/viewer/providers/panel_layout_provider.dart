@@ -1,8 +1,18 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:async';
+
+import 'package:crux_settings/crux_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/panel_layout_state.dart';
+import 'package:lintcrux/services/persistence/panel_layout_settings_provider.dart';
+
+/// How long the layout must sit unchanged before it is written.
+///
+/// A splitter drag calls `setRuleBrowserWidth` / `setRunLogHeight` on every
+/// frame; one write at the end of the drag, not one per frame.
+const Duration kPanelLayoutPersistDebounce = Duration(milliseconds: 400);
 
 /// Manages panel visibility and size state for the viewer screen.
 ///
@@ -16,9 +26,17 @@ import 'package:lintcrux/domain/models/panel_layout_state.dart';
 ///   `IdeLayout.onSizeChanged`.
 /// - programmatic toggles applied to `IdeController` via `ref.listen`.
 ///
-/// Initial state comes from the persisted [AppSettings.panelLayout] via
-/// the bootstrap override; widget tests that construct their own
-/// `ProviderScope` get the model defaults if no override is supplied.
+/// **Persistence.** Initial state is [launchPanelLayoutProvider], which
+/// `bootstrap` fills from the previous launch; a `ProviderScope` without that
+/// override (widget tests, the web viewer) starts at the model defaults. A
+/// change to the three visibility flags or the three sizes is written through
+/// [panelLayoutSettingsServiceProvider] [kPanelLayoutPersistDebounce] after
+/// the last change, and once more when the container is disposed.
+/// [PanelLayoutState.crossProbeVisible] is session-only and never written.
+///
+/// **Scope.** Root-scoped: one layout shared by every tab, so that one layout
+/// is the one saved. (The provider is not re-bound in
+/// `lintcruxTabOverridesFactory`.)
 final NotifierProvider<PanelLayoutNotifier, PanelLayoutState>
 panelLayoutProvider = NotifierProvider<PanelLayoutNotifier, PanelLayoutState>(
   PanelLayoutNotifier.new,
@@ -26,8 +44,58 @@ panelLayoutProvider = NotifierProvider<PanelLayoutNotifier, PanelLayoutState>(
 
 /// Notifier backing [panelLayoutProvider].
 class PanelLayoutNotifier extends Notifier<PanelLayoutState> {
+  Timer? _debounce;
+  PanelLayoutState? _unsaved;
+  late PanelLayoutState _lastWritten;
+  late SettingsService<PanelLayoutState> _service;
+
   @override
-  PanelLayoutState build() => const PanelLayoutState();
+  PanelLayoutState build() {
+    final launched = ref.read(launchPanelLayoutProvider);
+    _lastWritten = _persisted(launched);
+    // Captured here: `ref` cannot be read from `onDispose`.
+    _service = ref.read(panelLayoutSettingsServiceProvider);
+    ref.onDispose(_flush);
+    listenSelf((_, next) => _schedule(next));
+    return launched;
+  }
+
+  /// The part of [layout] that is stored.
+  static PanelLayoutState _persisted(PanelLayoutState layout) =>
+      layout.copyWith(crossProbeVisible: false);
+
+  void _schedule(PanelLayoutState next) {
+    final persisted = _persisted(next);
+    if (persisted == _lastWritten) {
+      _debounce?.cancel();
+      _debounce = null;
+      _unsaved = null;
+      return;
+    }
+    _unsaved = persisted;
+    _debounce?.cancel();
+    _debounce = Timer(kPanelLayoutPersistDebounce, _flush);
+  }
+
+  void _flush() {
+    _debounce?.cancel();
+    _debounce = null;
+    final pending = _unsaved;
+    if (pending == null) return;
+    _unsaved = null;
+    _lastWritten = pending;
+    unawaited(_write(pending));
+  }
+
+  Future<void> _write(PanelLayoutState layout) async {
+    try {
+      await _service.save(layout);
+    } on Object {
+      // No preferences backend. The in-memory layout already changed, so the
+      // panes still resize for the running session; a layout is never worth
+      // an error.
+    }
+  }
 
   /// Toggles the visibility of the left rule-browser pane.
   void toggleRuleBrowser() =>
@@ -66,8 +134,8 @@ class PanelLayoutNotifier extends Notifier<PanelLayoutState> {
       state = state.copyWith(crossProbeVisible: visible);
 
   /// Sets the rule-browser pane width (logical pixels). Driven by the
-  /// `IdeController`'s drag-resize callback so user drag persists across
-  /// launches via the settings codec.
+  /// `IdeController`'s drag-resize callback; the resulting layout is
+  /// persisted once the drag settles.
   void setRuleBrowserWidth(double width) =>
       state = state.copyWith(ruleBrowserWidth: width);
 
@@ -79,12 +147,10 @@ class PanelLayoutNotifier extends Notifier<PanelLayoutState> {
   void setRunLogHeight(double height) =>
       state = state.copyWith(runLogHeight: height);
 
-  /// Replaces the whole state — used by the bootstrap override to seed
-  /// the notifier from the persisted [AppSettings.panelLayout]. Kept as
-  /// a method rather than a setter so the standard notifier call
-  /// pattern `ref.read(...).replace(next)` reads cleanly at every call
-  /// site; the no-op identity guard short-circuits a redundant rebuild
-  /// when the persisted state happens to match the in-memory state.
+  /// Replaces the whole state. Kept as a method rather than a setter so the
+  /// standard notifier call pattern `ref.read(...).replace(next)` reads
+  /// cleanly at every call site; the no-op identity guard short-circuits a
+  /// redundant rebuild when the new state equals the current one.
   void replace(PanelLayoutState next) {
     if (state == next) return;
     state = next;
