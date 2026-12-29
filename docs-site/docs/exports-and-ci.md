@@ -28,6 +28,7 @@ The `lintcrux` binary runs without a window. It loads a project, runs the config
 - `lintcrux project.lintcrux`: run all configured engines and print the findings and a summary. Exits `0`: a bare run is a report, not a gate.
 - `lintcrux project.lintcrux --exit-code`: exit `1` on any unwaived finding.
 - `lintcrux project.lintcrux --fail-on-new-violations`: exit `2` only on findings not in the [baseline](baselines.md).
+- `lintcrux baseline set project.lintcrux`: freeze the run's findings into that baseline, with no license (see [CLI invocation](cli/invocation.md#lintcrux-baseline)).
 - `lintcrux project.lintcrux --export sarif --out lint.sarif`: emit SARIF for upload.
 
 The exit codes are disjoint on purpose. Most lint binaries exit non-zero *because* they found violations, `verible-verilog-lint` does exactly that, so "non-zero" alone tells you nothing about whether the tool worked. LintCrux keeps the two apart:
@@ -37,9 +38,9 @@ The exit codes are disjoint on purpose. Most lint binaries exit non-zero *becaus
 | `0` | Clean, or findings present that no gate failed on: no gate requested, every finding in the baseline, or within the organization's ceiling. |
 | `1` | `--exit-code` was passed and findings remain. |
 | `2` | `--fail-on-new-violations` was passed and a finding is absent from the baseline. |
-| `3` | **The run itself failed**: an engine died, timed out, or was not installed (an engine the organization's policy [mandates](administration.md#mandatory-engines) is not installed whatever `--allow-missing-engines` says; `lintcrux-pro` only); an engine ran but could not analyse the design (CDC's `cdc/elaboration-failed`); the project file could not be loaded (unparseable, no sources, or a listed source missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. Whatever count was printed is a partial result. |
-| `4` | Returned only by `lintcrux-pro`, when an organization's signed `ciGateThreshold` is exceeded <span class="tier tier-enterprise">Enterprise</span>: see [Administration](administration.md#ci-gate). |
-| `5`, `6` | Returned only by `lintcrux-pro push-trends` after a clean lint, when the shared team database was unreachable (`5`, retry) or refused the schema (`6`, do not retry) <span class="tier tier-enterprise">Enterprise</span>: see [Team database](team-database.md#ci). |
+| `3` | **The run itself failed**: an engine died, timed out, or was not installed (an engine the organization's policy [mandates](administration.md#mandatory-engines) is not installed whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but could not analyze the design (CDC's `cdc/elaboration-failed`); the project file could not be loaded (unparseable, no sources, or a listed source missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. Whatever count was printed is a partial result. |
+| `4` | Returned only by `lintcrux_pro`, when an organization's signed `ciGateThreshold` is exceeded <span class="tier tier-enterprise">Enterprise</span>: see [Administration](administration.md#ci-gate). |
+| `5`, `6` | Returned only by `lintcrux_pro push-trends` after a clean lint, when the shared team database was unreachable (`5`, retry) or refused the schema (`6`, do not retry) <span class="tier tier-enterprise">Enterprise</span>: see [Team database](team-database.md#ci). |
 | `64` | Bad command line, including a positional argument LintCrux cannot use, or a path that does not exist. |
 | `65` | `--import-filelist` / `--import-edam` could not convert the input file. |
 
@@ -50,22 +51,21 @@ A run where one engine died and another found violations reports `3`, not `1`. T
 
 ## Managed waivers in CI <span class="tier tier-pro">Pro</span> {#waivers-in-ci}
 
-`lintcrux-pro`, the Pro build of the same binary, takes the same flags and returns the same exit codes, and also applies the project's committed `.lintcrux-waivers.json` (the [managed waivers](waivers.md) your team records in the app) so a waived finding does not fail the gate:
+`lintcrux_pro`, the Pro build of the same binary, takes the same flags and returns the same exit codes, and also applies the project's committed `.lintcrux-waivers.json` (the [managed waivers](waivers.md) your team records in the app) so a waived finding does not fail the gate:
 
 ```bash
-lintcrux-pro project.lintcrux --fail-on-new-violations
+lintcrux_pro project.lintcrux --fail-on-new-violations
 ```
 
-It applies the file when the licence the run resolved is Pro, EDU or Enterprise; a build agent supplies one with `--license-file` or `LINTCRUX_LICENSE_FILE` (see [the licence a CI agent runs as](team-database.md#ci-license)). Without one the file is not applied: the findings it waives are reported and count toward `--exit-code` and `--fail-on-new-violations`, and one line on stderr says why:
+It applies the file when the license the run resolved is Pro, EDU or Enterprise; a build agent supplies one with `--license-file` or `LINTCRUX_LICENSE_FILE` (see [the license a CI agent runs as](team-database.md#ci-license)). Without one the file is not applied: the findings it waives are reported and count toward `--exit-code` and `--fail-on-new-violations`, and one line on stderr says why:
 
 ```
-lintcrux-pro: rtl/.lintcrux-waivers.json was not applied: managed waivers require a LintCrux Pro license, so this run reports the violations it waives (inline pragma waivers still apply). See https://lintcrux.app/pricing
+lintcrux_pro: rtl/.lintcrux-waivers.json was not applied: managed waivers require a LintCrux Pro license, so this run reports the violations it waives (inline pragma waivers still apply). See https://lintcrux.app/pricing
 ```
 
 Inline pragma waivers apply at every tier, in both binaries.
 
-!!! warning "Waivers match absolute paths today"
-    In LintCrux 1.2, a managed waiver stores the absolute path of the file it waives, and the match is exact. A committed `.lintcrux-waivers.json` therefore waives nothing on a CI runner (or in a teammate's clone) whose checkout is at a different path: the findings are reported and count toward `--exit-code` and `--fail-on-new-violations`. This fails safe, but it means the gate above only honours waivers recorded under the same absolute path. Relative-path waivers are planned; until they ship, run the gate from the path the waivers were recorded under, or use inline pragma waivers, which travel with the source. See [Waivers in CI](waivers.md#ci).
+The waiver file names each file relative to the project root, so the runner's checkout path does not matter. A waiver file written by LintCrux 1.2 or earlier stores absolute paths: on a runner at another path its entries are reported on stderr as outside the project root and are not applied. Add, edit or delete a waiver once in the checkout that wrote the file, which saves it in the new format, and commit it. See [The waiver file & audit log](waivers.md#files).
 
 ## Setting up a CI gate {#ci-setup}
 
@@ -91,7 +91,7 @@ Inline pragma waivers apply at every tier, in both binaries.
 
 6. **Push trends from CI <span class="tier tier-pro">Pro</span>.**
 
-    Add `lintcrux-pro push-trends project.lintcrux` to record the run in the [trend history](trends.md), so the charts reflect CI runs, not just local ones. `--db <path>` names the SQLite trend database to write; with `LINTCRUX_TEAM_DB_URL` set, the run is also pushed to the Enterprise [team database](team-database.md#ci). A failed run pushes nothing: a partial run recorded as a data point would read as a fake improvement.
+    Add `lintcrux_pro push-trends project.lintcrux` to record the run in the [trend history](trends.md), so the charts reflect CI runs, not just local ones. `--db <path>` names the SQLite trend database to write; with `LINTCRUX_TEAM_DB_URL` set, the run is also pushed to the Enterprise [team database](team-database.md#ci). A failed run pushes nothing: a partial run recorded as a data point would read as a fake improvement.
 
 !!! tip "Sharing a report with a human"
     For a reviewer who does not want to install anything, link `https://app.lintcrux.app/?sarif=<url-encoded-url>` from the job summary and the SARIF renders as a sortable table in the browser. The host serving the file must allow the viewer's origin via CORS. See [the web viewer](user-guide/web-mode.md).
@@ -104,7 +104,7 @@ A CI job produces a SARIF file; the desktop app can read it back. **Import SARIF
 
 Pro adds a lint result cache at `.lintcrux/cache.db` in the project root. When the inputs to an engine run (the files, the project and engine configuration (including a project-root `.rules.verible_lint` or `.svlint.toml`), and the engine binary's version) are unchanged since the last run, LintCrux serves the cached result instead of re-running the engine. (CDC is never cached; see [Clock-domain crossings](cdc.md#running).)
 
-The cache is part of Pro. Without a Pro licence every run executes every engine and nothing is written to `.lintcrux/`; a project that already has a cache from a licensed session says so in the banner above the violation table. The cache is the desktop app's: the command-line binaries never cache, because a CI job starts from a fresh checkout where a cache would never hit.
+The cache is part of Pro. Without a Pro license every run executes every engine and nothing is written to `.lintcrux/`; a project that already has a cache from a licensed session says so in the banner above the violation table. The cache is the desktop app's: the command-line binaries never cache, because a CI job starts from a fresh checkout where a cache would never hit.
 
 `Settings → Lint Cache` has **Enable lint result cache**, a **Maximum cache size** in MB, **Cache statistics** (cached entries, disk usage, hits, misses, hit rate and estimated time saved), **Show invalidations log**, and **Clear cache now**. From the `Tools` menu, **Clear Lint Cache…** and **Show Lint Cache Stats…** do the same, and **Run Lint (Bypass Cache)** runs once with the cache ignored in both directions when you want to be certain.
 

@@ -30,7 +30,7 @@ The engine runs when `enabledEngineIds` is empty or lists `constraints`, and `--
 | [`constraints/bit-out-of-range`](#bit-out-of-range) | Error | The constraint line that names a bit the port does not have |
 | [`constraints/pin-reused`](#pin-reused) | Error | Each constraint line after the first that puts a second port on one pin |
 | [`constraints/port-reassigned`](#port-reassigned) | Warning | A constraint line that places a port, or a bus bit, on a second pin |
-| [`constraints/unparsed-line`](#unparsed-line) | Note | A line no reader recognised, so nothing is silently ignored |
+| [`constraints/unparsed-line`](#unparsed-line) | Note | A line no reader recognized, so nothing is silently ignored |
 
 ### constraints/unknown-port {#unknown-port}
 
@@ -54,7 +54,7 @@ One port, or one bus bit, is placed on two different pins. Placing it again on t
 
 ### constraints/unparsed-line {#unparsed-line}
 
-A line that none of the three readers recognises. It is reported as a note so a misspelt command is visible rather than quietly ignored. The line may be fine for a tool or a version LintCrux does not read.
+A line that none of the three readers recognizes. It is reported as a note so a misspelled command is visible rather than quietly ignored. The line may be fine for a tool or a version LintCrux does not read.
 
 ### Runs that did not happen {#did-not-run}
 
@@ -87,7 +87,7 @@ Each case below was run through the nextpnr of the same family, one mistake per 
 | Bit out of range | Warns | Accepts | Accepts |
 | Pin used by two ports | Rejects, at placement | Rejects, at placement | Rejects, at placement |
 | Port on two pins | Rejects | Accepts, the later line wins | Accepts, the later line wins |
-| Unrecognised line | Rejects | Accepts | Warns |
+| Unrecognized line | Rejects | Accepts | Warns |
 
 Three things follow. A typo in a port name is only a warning on iCE40 and is invisible on the other two; what stops the run is the missing pin on the port the typo should have named, and the message names that port, not the typo or its line. A bit that does not exist is accepted by ECP5 and Gowin, so a constraint for `led[4]` on a 4-bit `led` does nothing and the board is still built. A port placed twice is accepted by ECP5 and Gowin, with the later line quietly replacing the earlier. Where nextpnr does reject, the message for a shared pin names a cell and a location in the chip, not the pin or the line.
 

@@ -17,7 +17,7 @@ A project is a single JSON file with a stable, version-controllable schema. It c
 
 Relative paths resolve against the directory that holds the `.lintcrux` file, so a committed project works from any checkout location. Because the file is plain JSON, you check it into the same repository as your RTL and your whole team lints identically. The full schema is in the [project file reference](reference/project-file.md).
 
-**Creating one.** **New Project…** on the welcome screen, or **New Tab** (++cmd+t++ / ++ctrl+t++), asks where to save, writes an empty `.lintcrux`, and opens it. `File → Open Source Files…` (++cmd+shift+o++ / ++ctrl+shift+o++) then adds the files you pick to the active project, stored relative to the project file with `/` as the separator on every system (from LintCrux 1.2; a project saved on Windows by an earlier version still opens on macOS and Linux), and re-runs the engines. The **Sources** tab in the left dock lists what the project holds and removes a file from it.
+**Creating one.** **New Project…** on the welcome screen, or **New Tab** (++cmd+t++ / ++ctrl+t++), asks where to save, writes an empty `.lintcrux` whose `rootPath` is `"."` (the project file's own folder, so the project opens with the right root after it is copied or committed elsewhere), and opens it. `File → Open Source Files…` (++cmd+shift+o++ / ++ctrl+shift+o++) then adds the files you pick to the active project, stored relative to the project file with `/` as the separator on every system (from LintCrux 1.2; a project saved on Windows by an earlier version still opens on macOS and Linux), and re-runs the engines. A file the project already lists is not added twice, however its entry is spelled: from LintCrux 2.0 an older `rtl\top.sv` entry is rewritten as `rtl/top.sv` instead. The **Sources** tab in the left dock lists what the project holds and removes a file from it.
 
 **Opening one.** `File → Open Project…` (++cmd+o++ / ++ctrl+o++), the welcome screen, or a `.lintcrux` path on the command line. Each project opens in its own tab; opening a project that is already open focuses its tab instead. Opening a project runs its engines immediately.
 
@@ -86,16 +86,16 @@ LintCrux registers seven engines. Six run a real tool as a subprocess and normal
 | Engine id | Tool and invocation | Languages | Options in `perEngineOptions` |
 |---|---|---|---|
 | `verilator` | Verilator, `--lint-only` with `-Wall` by default | Verilog, SystemVerilog | `warnFlags` (the `-W*` selectors), `extraOptions` (raw flags), `waiverFiles` (`.vlt` files) |
-| `verible` | `verible-verilog-lint` | Verilog, SystemVerilog | `ruleProfile`, `rulesConfigSearch`, `textModeFallback` |
-| `slang` | Slang | Verilog, SystemVerilog | `textModeFallback` |
+| `verible` | `verible-verilog-lint` | Verilog, SystemVerilog | `ruleProfile`, `rulesConfigSearch`, `textModeFallback`, `extraOptions` |
+| `slang` | Slang | Verilog, SystemVerilog | `textModeFallback`, `extraOptions` |
 | `yosys` | Yosys `hierarchy -check` + `check -assert` | Verilog, SystemVerilog (see [below](#yosys-systemverilog)) | `workingDirectory` |
-| `ghdl` | GHDL `-a` | VHDL | `warnFlags` (the `--warn-*` classes) |
-| `svlint` | Svlint | Verilog, SystemVerilog | `configPath` |
+| `ghdl` | GHDL `-a` (`-s` with `syntaxOnly`) | VHDL | `warnFlags` (the `--warn-*` classes), `std` (the VHDL standard), `syntaxOnly`, `extraOptions` |
+| `svlint` | Svlint | Verilog, SystemVerilog | `configPath`, `extraOptions` |
 | `cdc` | Structural clock-domain-crossing lint | Verilog, SystemVerilog |: (no binary of its own; it drives Yosys: see [Clock-domain crossings](cdc.md)) |
 
 From LintCrux 1.2, when the Verilator in use is 5.038 or later, LintCrux reads Verilator's own SARIF output (`--diagnostics-sarif-output`, written to a temporary file) instead of parsing its text. The findings are the same: same rules, severities, messages and locations. An older Verilator, or a SARIF file that is missing or unreadable, falls back to the text. If a Verilator release attaches suggested edits (SARIF `fixes`) to a result, they are kept on the finding and written back out by SARIF export; LintCrux does not apply them.
 
-Defines, include paths and the top module are project-level, so every engine that understands them receives them. The option keys and their defaults are in the [project file reference](reference/project-file.md). Engine options are edited in the `.lintcrux` file; `Settings → Engines` configures binaries and severity overrides, not engine flags.
+Defines, include paths and the top module are project-level, so every engine that understands them receives them. The option keys and their defaults are in the [project file reference](reference/project-file.md). Engines run in the project root, whatever folders the sources are in (see [Where the engines run](reference/project-file.md#engine-working-directory)), and `extraOptions` passes raw flags to any of them (see [Raw flags for any engine](reference/project-file.md#extra-options)). Engine options are edited in the `.lintcrux` file; `Settings → Engines` configures binaries and severity overrides, not engine flags.
 
 ### Which SystemVerilog the Yosys engine reads {#yosys-systemverilog}
 
@@ -121,7 +121,7 @@ Verible can be pointed at a named, curated rule selection instead of its own def
 
 `lowrisc` is the lowRISC / OpenTitan Verilog style guide, the one Ibex and OpenTitan follow, packaged so you do not have to transcribe it. See [Rule profiles](reference/project-file.md#rule-profiles).
 
-A `.rules.verible_lint` in the project root turns on Verible's config search by itself, and a `.svlint.toml` in the project root is passed to Svlint with `--config`: even for sources that live outside the root. Set `"rulesConfigSearch": true` under `perEngineOptions.verible` to have Verible look for per-directory `.rules.verible_lint` files when the root has none. With the Pro lint cache on, editing either file invalidates that engine's cached result.
+A `.rules.verible_lint` in the project root turns on Verible's config search by itself, and a `.svlint.toml` in the project root is passed to Svlint with `--config`: even for sources that live outside the root. LintCrux names every source on Svlint's command line, so it honors the file's `exclude_paths` itself: a source whose path relative to the project root matches one of those regular expressions (for example `exclude_paths = ["external_lib/"]` under `[option]`) is left out of the Svlint run, and the other engines still lint it. A list that excludes every source makes the Svlint run fail rather than report a clean result. With no `.svlint.toml` Svlint would switch on every rule it has, including rules that contradict each other (`keyword_forbidden_logic` against `keyword_forbidden_always_ff`, `prefix_module` against `uppercamelcase_module`, naming patterns that reject almost every name), so a clean design came back with hundreds of warnings that no code could satisfy. When nothing supplies a configuration, LintCrux instead runs Svlint with its own `simsynth` rule set, the functional one: blocking assignments in `always_ff` and `always_latch`, non-blocking assignments in `always_comb`, a `case` without `default`, an `always` with no edge, `unique` and `priority`, `===` and `!==`, procedural continuous assignments, an `enum` without a type, and a `function` without `automatic`. It holds no naming, layout or header rule. A configuration of your own replaces it entirely: a `.svlint.toml` in the project root, one in a directory above it (Svlint searches upward), the `configPath` option, a `--config` among the engine's extra arguments, or the `SVLINT_CONFIG` environment variable. To lint against more rules, start your `.svlint.toml` from one of the rule sets that ship with Svlint (`designintent`, `style`, `verifintent`) or from `svlint --config-example`. Set `"rulesConfigSearch": true` under `perEngineOptions.verible` to have Verible look for per-directory `.rules.verible_lint` files when the root has none. With the Pro lint cache on, editing either file invalidates that engine's cached result.
 
 ### Engine binaries {#binaries}
 
@@ -137,7 +137,7 @@ The `cdc` engine has no binary of its own and no row in `Settings → Engines`: 
 
 From LintCrux 1.2 there is an eighth engine, `constraints`, which checks FPGA pin-constraint files (`.pcf`, `.lpf`, `.cst`) against the top module's ports. It is also LintCrux's own, takes its ports from a Yosys elaboration, has no row in `Settings → Engines`, and has nothing to check unless the project lists constraint files. See [Pin constraints](pin-constraints.md).
 
-The desktop app lists each engine's run status (Pending, Running, Completed, Failed, Binary not available, Cancelled) in the **Details** pane while no violation is selected; one engine being unavailable does not stop the others. The headless binary is stricter: a missing engine fails the run unless you pass `--allow-missing-engines`: see [Missing engines](cli/invocation.md#missing-engines).
+The desktop app lists each engine's run status (Pending, Running, Completed, Failed, Binary not available, Canceled) in the **Details** pane while no violation is selected; one engine being unavailable does not stop the others. The headless binary is stricter: a missing engine fails the run unless you pass `--allow-missing-engines`: see [Missing engines](cli/invocation.md#missing-engines).
 
 ### The Yosys time limit {#yosys-time-limit}
 
@@ -162,7 +162,7 @@ Engines rename and retire rules between releases. LintCrux carries a rule-alias 
 - **Re-run automatically**: the engines re-run shortly after the save, re-linting only the changed files where an engine supports it.
 - **Do nothing**: no files are watched; re-run with ++f5++ or the toolbar run button.
 
-From LintCrux 1.2 the three options are labelled **Prompt**, **Auto** and **Off** so they fit the settings row; they do what **Prompt me first**, **Re-run automatically** and **Do nothing** do above.
+From LintCrux 1.2 the three options are labeled **Prompt**, **Auto** and **Off** so they fit the settings row; they do what **Prompt me first**, **Re-run automatically** and **Do nothing** do above.
 
 Each tab watches its own project's source files, so a save re-runs only that project. The choice applies to the current session; it is not saved across restarts.
 

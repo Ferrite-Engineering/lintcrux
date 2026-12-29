@@ -13,6 +13,8 @@ Twenty-one actions ship with a default binding. Everything else is reachable fro
 | ++cmd+p++ / ++ctrl+p++ | Switch Project… <span class="tier tier-pro">Pro</span> | File |
 | ++cmd+t++ / ++ctrl+t++ | New Tab | File |
 | ++cmd+w++ / ++ctrl+w++ | Close Tab | File |
+| ++cmd+shift+w++ / ++ctrl+shift+w++ | Close Project | File |
+| ++cmd+shift+s++ / ++ctrl+shift+s++ | Save Session As… | File |
 | ++cmd+shift+r++ / ++ctrl+shift+r++ | Reset Workspace… | File |
 | ++cmd+shift+p++ / ++ctrl+shift+p++ | Command Palette… | View |
 | ++cmd+shift+x++ / ++ctrl+shift+x++ | Cross-probe Peers | View |
@@ -42,7 +44,7 @@ Twenty-one actions ship with a default binding. Everything else is reachable fro
 
 These actions ship unbound. They are fully available from the command palette (++cmd+shift+p++ / ++ctrl+shift+p++) and the menu bar, and you can assign your own shortcut to any of them.
 
-- **File:** New Workspace, Open Workspace…, Open Session…, Import Vivado Filelist…, Import FuseSoC EDAM…, Import SARIF report…, Save Session As…, Save Workspace As…, the four **Export Violations as …** actions, Close All Tabs, Close Active Project, Clear Recent Projects, and the Pro project actions Reopen Recent Project, Pin Project Tab and Close All Projects.
+- **File:** New Workspace, Open Workspace…, Open Session…, Import Vivado Filelist…, Import FuseSoC EDAM…, Import SARIF report…, Save Workspace As…, the four **Export Violations as …** actions, Close All Tabs, Clear Recent Projects, and the Pro project actions Reopen Recent Project, Pin Project Tab and Close All Projects.
 - **View:** Save Filter Preset…, Manage Filter Presets…, Close Pane, Focus Other Pane, Move Tab to Other Pane.
 - **Tools:** Run Lint (Bypass Cache), the bookmark actions, and every Pro waiver, baseline, trend, Verible and lint-cache action.
 - **Help:** Documentation, Submit Issue…, Check for Updates.

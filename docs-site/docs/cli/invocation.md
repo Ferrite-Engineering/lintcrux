@@ -33,7 +33,7 @@ Prebuilt archives ship with each desktop release: see
 [Getting the binary](../cookbook/ci-integration.md#getting-the-binary).
 To build from source, use the `dart` that comes with the Flutter SDK
 (the package's dependency graph includes Flutter, so a standalone Dart
-SDK cannot resolve it) and initialise the `crux-shared` submodule first:
+SDK cannot resolve it) and initialize the `crux-shared` submodule first:
 
 ```bash
 git submodule update --init --recursive
@@ -77,7 +77,7 @@ clean run over zero files.
 | Flag | Description |
 | --- | --- |
 | `--top <module>` | Top module / entity. Sets it for an ad-hoc source-file run; overrides the project file's `topModule` when a project is loaded. |
-| `--param <NAME=VALUE>` | From 1.2: set a top-level parameter for this run (repeatable), on top of the project file's [`parameters`](../reference/project-file.md#parameters). Passed to Verilator and Slang as `-G` and to the Yosys-based engines as `hierarchy -chparam`, which needs a top module. A malformed value is a usage error (`64`). See [Lint every configuration of a parameterised core](../cookbook-parameterised-core.md). |
+| `--param <NAME=VALUE>` | From 1.2: set a top-level parameter for this run (repeatable), on top of the project file's [`parameters`](../reference/project-file.md#parameters). Passed to Verilator and Slang as `-G` and to the Yosys-based engines as `hierarchy -chparam`, which needs a top module. A malformed value is a usage error (`64`). See [Lint every configuration of a parameterized core](../cookbook-parameterised-core.md). |
 | `--engine <id>` | Run only this engine. Repeatable. One of `verilator`, `verible`, `slang`, `yosys`, `ghdl`, `svlint`, `cdc`, and from 1.2 `constraints`. Overrides the project's `enabledEngineIds` for this invocation: the usual shape for a CI image that installs one engine. |
 | `--constraints <file>` | From 1.2. Check this FPGA pin-constraint file (`.pcf`, `.lpf` or `.cst`; the extension picks the format) against the top module's ports. Repeatable, and added to the project's own `constraintFiles`. Needs a top module: a run with none exits `3`, it is never clean. An extension that is none of the three, or a path that does not exist, is a usage error. See [Pin constraints](../pin-constraints.md). |
 | `--config <path>`, `-c` | Overlay a partial `.lintcrux` document (JSON) on the loaded project. Only the keys present are replaced. See [Config overlay](#config-overlay). |
@@ -86,10 +86,14 @@ clean run over zero files.
 | `--sarif <out.sarif>` | Shorthand for `--export sarif --out <path>`. |
 | `--relative-to <dir>` | From 1.2: the directory the file paths in a JSON, CSV or HTML export are written relative to. Defaults to the project root. A path outside it stays absolute. SARIF uses `--sarif-root`. |
 | `--sarif-root <dir>` | The directory SARIF paths are written relative to and declared as `%SRCROOT%`. Defaults to the nearest enclosing git repository root of the project, else the project root. GitHub code scanning resolves paths against the repository root, so set this only when the checkout root is not the git root. |
-| `--baseline <path>` | Baseline file for `--fail-on-new-violations`. Defaults to `.lintcrux-baseline.json` in the project root. |
+| `--baseline <path>` | Baseline file for `--fail-on-new-violations`, and the file `lintcrux baseline set` writes. Defaults to `.lintcrux-baseline.json` in the project root. |
+| `--author <name>` | For `lintcrux baseline set`: the name recorded in the baseline file's `createdBy`. Left out by default, because the file is committed and shared. |
 | `--exit-code` | Exit `1` when any non-suppressed violation remains. |
 | `--fail-on-new-violations` | Exit `2` when a violation is absent from the baseline. Pre-existing findings do not fail the build. Composes with `--exit-code`. |
 | `--allow-missing-engines` | Treat an engine whose binary cannot be found as skipped rather than as a run failure. Off by default: see [Missing engines](#missing-engines). |
+| `--json` | From 2.0. Write the findings to stdout as one JSON document instead of the listing: the outcome, every engine that ran, the counts and the findings with absolute paths. The exit codes are unchanged. Does not combine with `--export` or `--sarif`: the pair is a usage error (`64`), so run the export as a separate invocation. See [JSON output](#json-output). |
+| `--limit <n>` | From 2.0, with `--json` only. List at most `n` findings, from `0` to `1000`; the default is `100`. The counts and the total still cover every finding. Without `--json` it is a usage error (`64`), as is a value that is not a whole number in range. |
+| `--offset <n>` | From 2.0, with `--json` only. List findings from the `n`th, counting from `0`. Without `--json`, or with a value that is not a whole number of `0` or more, it is a usage error (`64`). |
 | `--quiet`, `-q` | Suppress the per-violation listing; print only the summary. Exit codes are unaffected. |
 | `--engine-timeout <seconds>` | Wall-clock budget per engine; an engine still running when it runs out is killed and the run exits `3`. Default `300`. Raise it for a Yosys-based engine (`yosys`, `cdc`) flattening a full SoC, which can reasonably take longer than five minutes. From LintCrux 1.2, without this option the engines that elaborate with Yosys (`yosys`, `cdc`, `constraints`) are allowed time in proportion to the size of their sources, never less than `300` seconds (see [The Yosys time limit](../projects-and-engines.md#yosys-time-limit)); given, it applies to every engine. A value that is not a positive whole number is a usage error. |
 | `--import-filelist <rtl.f>` | Convert a Vivado-style `.f` filelist into a `.lintcrux` project, print the emitted path, then lint it. Recursive `-f` includes, `+incdir+`, `+define+` and env-var expansion are honored. |
@@ -102,6 +106,119 @@ clean run over zero files.
 | `--help`, `-h` | Print the usage block and exit `0`. |
 | `--version` | Print the version string and exit `0`. |
 
+## JSON output
+
+`--json` makes stdout carry one JSON document and nothing else; notes and
+errors still go to stderr. It is the document `lintcrux mcp` returns to an
+agent, so a script and an agent read the same answer. The exit code is
+whatever the same run would have produced without `--json`: the
+[exit codes](#exit-codes) below apply unchanged, and `--json` never turns a
+failing run into `0`.
+
+```bash
+lintcrux project.lintcrux --json --exit-code
+lintcrux project.lintcrux --json --limit 50 --offset 50
+```
+
+`--limit` and `--offset` page the list of findings. The counts and the total
+describe every finding, whatever page is shown, and each document says when
+the list was cut short. Because `--json` already uses stdout, it cannot be
+combined with `--export` or `--sarif`: run the export as its own
+invocation, as the [CI cookbook](../cookbook/ci-integration.md) does.
+
+## Subcommands
+
+From 2.0 the headless binary answers four subcommands before it reads the
+rest of the command line. `rule` and `waivers` are the command-line form of
+a tool the [MCP server](#lintcrux-mcp) offers, with the same inputs and the
+same output; `baseline` writes the baseline file and is not offered to an
+agent. `lintcrux <command> --help` prints that command's usage.
+
+### `lintcrux rule`
+
+```
+lintcrux rule <engine>/<rule> [--json]
+```
+
+Describes one rule by the `engine/rule` id a finding gives, for example
+`verilator/WIDTH`: its default severity and the engine's help link. Without
+`--json` it prints those as plain lines. The rule's description is empty in
+this version, so read the engine's own page at the help link for what the
+rule checks. A rule that LintCrux's rule databases do not list is answered
+with no default severity and a `rule.not_catalogued` warning.
+
+### `lintcrux waivers`
+
+```
+lintcrux waivers <project.lintcrux> [--json]
+```
+
+Lists the waivers in force for a project, and changes nothing. It reports
+inline `lint_off` pragmas, the `lint_off` lines of the project's Verilator
+configuration files, and the findings the project's baseline accepts. Each
+entry gives its kind, the rule, where it is written (`file:line`) and a
+pattern. No engine runs. A project with managed waivers
+(`.lintcrux-waivers.json`) needs LintCrux Pro to read them: the open-core
+binary says so in a `licence.withheld` warning and leaves them out.
+
+### `lintcrux baseline`
+
+```
+lintcrux baseline set [options] <project>
+lintcrux baseline clear [options] <project>
+```
+
+`baseline set` runs the lint as the plain command line does, with the same
+options, and freezes every finding no waiver or pragma suppresses into the
+baseline file `--fail-on-new-violations` reads: `.lintcrux-baseline.json`
+in the project root, or `--baseline <path>`. It prints
+`lintcrux: froze N violation(s) into <path>` and exits `0`, also when it
+froze findings, because that is what it was asked to do. A run that did not
+work (exit `3`, `64` or `65`) writes nothing, leaves an existing baseline
+as it was, and exits with its own code. The file is meant to be committed, so it records no machine path and no user name: `projectPath` is relative to the file, each frozen file is relative to the project root, and `createdBy` is written only when you pass `--author <name>`. A baseline written on one machine gates identically when checked out on another, and a file written by an earlier release still reads. `baseline clear` deletes the file
+and exits `0`, also when there was none. Neither needs a license, and
+neither accepts `--json`. See [Baselines](#baselines).
+
+### `lintcrux mcp`
+
+```
+lintcrux mcp [--root <dir>]
+```
+
+Serves LintCrux to an agent as Model Context Protocol tools (`lint`, `rule`
+and `waivers`) over stdin and stdout. Every path a tool receives, and every
+source, include directory and configuration file a project names, must be
+inside `--root`; it defaults to the working directory. A path outside it, or
+a project that hands an engine raw flags (`extraOptions`), is refused and
+nothing runs. The server writes nothing into the project and opens no
+listening socket. It calls no language model and never decides a verdict
+itself: every finding is an engine's, or LintCrux's own CDC and
+pin-constraint check's.
+
+Its only network traffic is a usage count: for each tool call, the tool's
+name, its outcome and how long it took, never an argument, a path or a name
+from your design. The count is sent only when usage sharing is on in the
+LintCrux desktop app on that machine
+(`Settings → Privacy → Send anonymous usage statistics`), and never when the
+`CI` environment variable is set.
+
+A separate agent page, written for the person who configures an agent and
+for the agent itself, covers how to register the server and how to read a
+document. This page is the command-line reference only.
+
+### Exit codes of `rule` and `waivers`
+
+The two subcommands use the suite's shared exit codes, a subset of the table
+below. They run no engine, so `1`, `2`, `3` and `4` never occur.
+
+| Outcome | Exit code | Means |
+| --- | --- | --- |
+| completed | `0` | The answer was produced. |
+| usage error | `64` | A bad flag, the wrong number of operands, or a malformed rule id. |
+| input error | `65` | The project could not be read, or the engine named in a rule id is not one LintCrux has. |
+
+With `--json` the same outcome is the `outcome` member of the document.
+
 ## Exit codes
 
 This is the part a pipeline depends on, so it is spelled out in full.
@@ -111,17 +228,17 @@ This is the part a pipeline depends on, so it is spelled out in full.
 | `0` | `clean` | Nothing to report, **or** findings present that no gate failed on: no gate was requested, every finding is in the baseline, or the count is within the organization's ceiling. |
 | `1` | `violations` | `--exit-code` was passed and at least one non-suppressed violation remains. |
 | `2` | `new-violations` | `--fail-on-new-violations` was passed and at least one violation is absent from the baseline. |
-| `3` | `run-failed` | An engine failed, timed out, was cancelled, or was unavailable (an engine the organization's policy mandates is unavailable whatever `--allow-missing-engines` says; `lintcrux-pro` only); an engine ran but reported that it could not analyse the design (CDC's `cdc/elaboration-failed` and `cdc/unsupported-sources`, from 1.2 `cdc/needs-slang-frontend` and the Yosys engine's `yosys/frontend-failed`, and from 1.2 the `constraints/no-top-module`, `constraints/unsupported-sources`, `constraints/elaboration-failed` and `constraints/constraint-file-unreadable` of the pin-constraint check); no engine had a compatible source file; the project file named on the command line could not be loaded (unparseable, no source files, or a listed source file missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. From 1.2, a run that ends with this code writes no export (see [Exports & CI](../exports-and-ci.md#exports)). |
-| `4` | `over-threshold` | Never returned by the open-core binary. The Pro/Enterprise `lintcrux-pro` binary returns it when an organization's signed policy file sets a violation ceiling and the run exceeds it. |
+| `3` | `run-failed` | An engine failed, timed out, was canceled, or was unavailable (an engine the organization's policy mandates is unavailable whatever `--allow-missing-engines` says; `lintcrux_pro` only); an engine ran but reported that it could not analyze the design (CDC's `cdc/elaboration-failed` and `cdc/unsupported-sources`, from 1.2 `cdc/needs-slang-frontend` and the Yosys engine's `yosys/frontend-failed`, and from 1.2 the `constraints/no-top-module`, `constraints/unsupported-sources`, `constraints/elaboration-failed` and `constraints/constraint-file-unreadable` of the pin-constraint check); no engine had a compatible source file; the project file named on the command line could not be loaded (unparseable, no source files, or a listed source file missing); the `--config` overlay was malformed; the baseline was corrupt; or the export could not be written. From 1.2, a run that ends with this code writes no export (see [Exports & CI](../exports-and-ci.md#exports)). |
+| `4` | `over-threshold` | Never returned by the open-core binary. The Pro/Enterprise `lintcrux_pro` binary returns it when an organization's signed policy file sets a violation ceiling and the run exceeds it. |
 | `64` | `usage-error` | Bad flag, `--export` without `--out`, an unknown `--engine` id, no positional argument, an unusable positional argument, or a project or source path that does not exist. |
 | `65` | `data-error` | `--import-filelist` could not read or convert the filelist, or `--import-edam` could not read or convert the EDAM file. |
-| `130` | – | **Cancelled.** `SIGINT`, reported as `128 + 2` the way a shell expects. Ctrl+C, and what a CI runner sends on a cancelled job. Any engine process still running is reaped first. |
+| `130` | – | **Canceled.** `SIGINT`, reported as `128 + 2` the way a shell expects. Ctrl+C, and what a CI runner sends on a canceled job. Any engine process still running is reaped first. |
 | `143` | – | **Terminated.** `SIGTERM`, reported as `128 + 15`. A runner timeout or a scheduler kill. Same reaping. |
 
-`130` and `143` carry no label on the summary line, because a signalled run is
-stopped rather than finished: there is no result to summarise. A pipeline that
+`130` and `143` carry no label on the summary line, because a signaled run is
+stopped rather than finished: there is no result to summarize. A pipeline that
 branches on the code must handle them explicitly: a catch-all that reads
-"usage error" turns every cancelled job into a hunt for a typo. See the
+"usage error" turns every canceled job into a hunt for a typo. See the
 [CI cookbook](../cookbook/ci-integration.md#the-exit-code-contract).
 
 !!! note "A refused policy file is said out loud, and yields no threshold"
@@ -130,7 +247,7 @@ branches on the code must handle them explicitly: a catch-all that reads
     `.crux-policy.json`. If that file is found and **refused** (a bad
     signature, an unsigned file reached through `CRUX_POLICY`, a signed file on
     a machine with no organization public key installed, or a world-writable
-    well-known path) `lintcrux-pro` prints one line on stderr and applies no
+    well-known path) `lintcrux_pro` prints one line on stderr and applies no
     threshold:
 
     ```
@@ -223,7 +340,7 @@ makes both the `yosys` and `cdc` engines unavailable, and the message
 for either names `--yosys-path`.
 
 The one thing the flag does not reach is an engine the organization's
-policy mandates (`mandatoryEngines`, Enterprise, read by `lintcrux-pro`
+policy mandates (`mandatoryEngines`, Enterprise, read by `lintcrux_pro`
 only). A missing mandated engine fails the run with exit `3` whatever
 `--allow-missing-engines` says, and the message begins
 `mandated engine "<id>" is not available`. See
@@ -265,9 +382,13 @@ regression. The file component is relative to the project root (a
 source outside the root keeps its absolute path), so a baseline matches
 from any checkout location.
 
-The baseline file is **written by LintCrux Pro**
-(`lintcrux-pro baseline set`, or `Tools → Set Baseline from Current
-Run…` in the desktop app); the open-core CLI reads it. With no baseline present, every
+The free CLI writes the baseline file:
+[`lintcrux baseline set`](#lintcrux-baseline) freezes a run into it and
+`lintcrux baseline clear` deletes it, with no license. LintCrux Pro writes
+the same file from `lintcrux_pro baseline set` (which freezes the Pro run,
+with managed waivers applied and the Pro CDC findings in it) and from
+`Tools → Set Baseline from Current Run…` in the desktop app. With no
+baseline present, every
 violation counts as new and the run exits `2`, with a note saying where
 the file was looked for. That is strict, not broken: you get a
 fail-on-anything gate until you have a baseline to relax it with.

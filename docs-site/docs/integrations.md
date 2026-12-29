@@ -8,6 +8,7 @@ Cross-probe (CXP) is the suite's lightweight protocol for "show me this location
 
 - **Enable CXP server** turns it on, and **CXP port** sets where it listens. The section also shows whether the server is running and how many peers are connected. From LintCrux 1.2, each setting takes effect as soon as you change it, and a new port restarts the server on it.
 - **Request attention on cross-probe** bounces the dock icon (or flashes the taskbar) when a peer sends a cross-probe. It never steals focus.
+- **Bring the target forward on a directed cross-probe**: when you cross-probe to one named app, that app comes to the front. Both apps need this on. A broadcast selection never brings an app forward.
 - **Broadcast selection automatically** (on by default) announces every violation you select to connected peers, so a waveform or schematic viewer can follow along. Turn it off to keep selections to yourself; explicit sends still work.
 
 Two directions exist, and from 1.1 both are free in every tier, with no license key:
@@ -48,7 +49,7 @@ Large efforts span many projects. Open Core already opens several projects as ta
 
 The project switcher, **Switch Project…** (++cmd+p++ / ++ctrl+p++), lists your open projects and your recents together, so reopening one lands in the same place rather than in a second dialog showing half the picture. **Search Across Projects…** (++cmd+shift+f++ / ++ctrl+shift+f++) searches every open project's violations at once. These actions are in the `File` and `Search` menus and the command palette.
 
-All of them are Pro. In Open Core they are visible and badged, and choosing one tells you it requires LintCrux Pro rather than doing nothing: a press answered with silence is indistinguishable from a broken build. The Open Core **Close All Tabs** and **Close Active Project** actions work at every tier.
+All of them are Pro. In Open Core they are visible and badged, and choosing one tells you it requires LintCrux Pro rather than doing nothing: a press answered with silence is indistinguishable from a broken build. The Open Core **Close All Tabs** and **Close Project** actions work at every tier.
 
 !!! note "Next steps"
     The suite siblings have their own documentation: WaveCrux for waveforms, NetCrux for netlists, SimCrux for regressions. For sharing trend data across a team, see the [team trend database](team-database.md) <span class="tier tier-enterprise">Enterprise</span>.
