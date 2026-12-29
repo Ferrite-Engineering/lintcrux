@@ -596,6 +596,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'verilator/MODDUP': 'warning',
   'verilator/MODMISSING': 'warning',
   'verilator/MULTIDRIVEN': 'warning',
+  'verilator/MULTIDRIVENPROC': 'warning',
   'verilator/MULTITOP': 'warning',
   'verilator/NEWERSTD': 'warning',
   'verilator/NOEFFECT': 'warning',

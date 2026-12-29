@@ -105,7 +105,8 @@ void main() {
       // The answer from the RTL (the header comment of sarif_design.sv):
       // one WIDTHTRUNC on line 21, UNUSEDSIGNAL for `unread_sig` (line 18)
       // and for the upper bits of `a` (the declaration, line 13), UNDRIVEN
-      // for `undriven_sig` (line 19), and MULTIDRIVEN twice for `md`.
+      // for `undriven_sig` (line 19), and MULTIDRIVEN for `md`: twice up to
+      // Verilator 5.054, once from verilator/verilator#8990 on (see below).
       Map<String, int> byRule(List<Violation> vs) {
         final out = <String, int>{};
         for (final v in vs) {
@@ -114,13 +115,30 @@ void main() {
         return out;
       }
 
+      // MULTIDRIVEN is a range, not a count: verilator/verilator#8990
+      // (commit e42e2805, after the v5.054 tag) dropped the "multiple
+      // driving blocks with different clocking" report at line 15, column
+      // 22, so older Verilators print two and newer ones print one. The
+      // report at the always_ff (line 24, column 29) is in both.
+      final counts = byRule(sarif);
+      final multiDriven = counts.remove('verilator/MULTIDRIVEN') ?? 0;
+      expect(multiDriven, inInclusiveRange(1, 2));
+      expect(
+        sarif.any(
+          (v) =>
+              v.ruleId == 'verilator/MULTIDRIVEN' &&
+              v.location.line == 24 &&
+              v.location.column == 29,
+        ),
+        isTrue,
+        reason: 'MULTIDRIVEN at the always_ff of `md` (24:29)',
+      );
       const answer = <String, int>{
         'verilator/WIDTHTRUNC': 1,
         'verilator/UNUSEDSIGNAL': 2,
         'verilator/UNDRIVEN': 1,
-        'verilator/MULTIDRIVEN': 2,
       };
-      expect(byRule(sarif), answer);
+      expect(counts, answer);
       expect(
         sarif
             .where((v) => v.ruleId == 'verilator/WIDTHTRUNC')
