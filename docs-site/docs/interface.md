@@ -83,7 +83,7 @@ The Cross-Probe panel (++cmd+shift+x++ / ++ctrl+shift+x++, `View → Cross-probe
 
 ## About box {#about}
 
-The About box (++f1++, `Help → About LintCrux`) shows the tagline, version, build and commit, and your edition when it is not Open Core. It carries **Visit Website**, **Documentation**, **Submit Issue**, **Check for Updates**, **Privacy Policy**, **Terms of Service** and **Copy Version Info** actions.
+The About box (++f1++, `Help → About LintCrux`) shows the tagline, version, build and commit, and your edition when it is not Open Core. It carries **Visit Website**, **Documentation**, **Submit Issue**, **Check for Updates**, **Privacy Policy**, **Terms of Service**, **Acknowledgments** and **Copy Version Info** actions. **Acknowledgments** opens the license page: every open-source component LintCrux ships, with its license.
 
 !!! note "Next steps"
     Now that you know the layout, set up your [project and engines](projects-and-engines.md), then learn the [violations dashboard](violations.md) in depth.
