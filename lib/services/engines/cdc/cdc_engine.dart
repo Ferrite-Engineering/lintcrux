@@ -244,6 +244,8 @@ class CdcEngine implements LintEngine {
             return;
           }
         }
+        // No netlist exists, so no top module to cite: the failure is about
+        // the sources as a set, and the first one is where the run began.
         yield Violation(
           engineId: id,
           ruleId: 'cdc/elaboration-failed',
@@ -282,14 +284,19 @@ class CdcEngine implements LintEngine {
       );
       return;
     }
-    final fallback = SourceLocation(
-      file: request.sourceFiles.isEmpty ? '' : request.sourceFiles.first,
-      line: 1,
-      column: 1,
-    );
     // Every span goes through this before it becomes a location: yosys-slang
     // names files relative to the directory Yosys ran in.
     final paths = YosysSpanPathResolver(request);
+    // Where a finding about the design as a whole lives (the summary, the
+    // analysis notes, a crossing Yosys gave no span): the declaration of the
+    // module that was analysed. `sourceFiles.first` is not that: with the
+    // sources `aaa.sv` (module `other`) and `top2.sv` (the top), it is a file
+    // outside the elaborated design. With no declaration to cite the file is
+    // empty, which every renderer shows as "no location", rather than a file
+    // that is not the design's.
+    final fallback =
+        _toLocation(CdcSourceSpan.parse(read?.designSrc), paths) ??
+        const SourceLocation(file: '', line: 1, column: 1);
 
     var unsafe = 0;
     var reviewed = 0;
@@ -423,12 +430,13 @@ class CdcEngine implements LintEngine {
   /// source register rides along in `relatedLocations` so the UI can show both
   /// ends of the crossing.
   ///
-  /// The [fallback] is used only when Yosys recorded no `src` attribute. It
-  /// deliberately keeps the old anchor shape rather than dropping the finding:
-  /// a crossing you cannot place is still a crossing worth reporting. But note
-  /// what it costs — every fallback finding lands on the same (file, line 1),
-  /// so a waiver written against one waives all of them. That is the reason
-  /// real spans matter here and not merely for navigation.
+  /// The [fallback] (the declaration of the analysed top module) is used only
+  /// when Yosys recorded no `src` attribute. It deliberately keeps the old
+  /// anchor shape rather than dropping the finding: a crossing you cannot
+  /// place is still a crossing worth reporting. But note what it costs —
+  /// every fallback finding lands on the same (file, line), so a waiver
+  /// written against one waives all of them. That is the reason real spans
+  /// matter here and not merely for navigation.
   Violation _violationFor(
     CdcCrossing crossing,
     SourceLocation fallback,
@@ -607,8 +615,10 @@ class CdcEngine implements LintEngine {
     } on Object catch (e) {
       return _NetlistOutcome.unreadable('$e');
     }
+    final top = topModule != null ? model.modules[topModule] : model.topModule;
     return _NetlistOutcome.analysed(
       analysis.analyze(model, topModuleName: topModule),
+      designSrc: top?.attributes['src'],
     );
   };
 
@@ -680,20 +690,28 @@ class CdcEngine implements LintEngine {
 /// What the worker isolate sends back: the analysis, or why the netlist could
 /// not be read, or that the run was cancelled. Holds plain data only.
 final class _NetlistOutcome {
-  const _NetlistOutcome.analysed(CdcAnalysisResult this.analysis)
-    : readError = null,
-      cancelled = false;
+  const _NetlistOutcome.analysed(
+    CdcAnalysisResult this.analysis, {
+    this.designSrc,
+  }) : readError = null,
+       cancelled = false;
 
   const _NetlistOutcome.unreadable(String this.readError)
     : analysis = null,
+      designSrc = null,
       cancelled = false;
 
   const _NetlistOutcome.cancelled()
     : analysis = null,
+      designSrc = null,
       readError = null,
       cancelled = true;
 
   final CdcAnalysisResult? analysis;
+
+  /// The `src` attribute of the analysed top module, as Yosys wrote it
+  /// (`top2.sv:1.1-7.10`), or null when it wrote none.
+  final String? designSrc;
   final String? readError;
   final bool cancelled;
 }
