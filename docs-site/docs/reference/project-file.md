@@ -98,7 +98,7 @@ From LintCrux 1.2, a project can list FPGA pin-constraint files:
 
 | Key | Type | Meaning |
 |---|---|---|
-| `constraintFiles` | string list | `.pcf`, `.lpf` or `.cst` files for the `constraints` engine to check against the top module's ports. Relative paths resolve against the project file's directory, like `sourceFiles`. The extension picks the format. Omitted when empty, so a project without constraint files is saved exactly as before; a project file from an earlier release loads unchanged. |
+| `constraintFiles` | string list | `.pcf`, `.lpf`, `.cst` or `.ccf` pin files, and from 2.1 `.sdc` or `.xdc` timing files, for the `constraints` engine to check against the design. Relative paths resolve against the project file's directory, like `sourceFiles`. The extension picks the format. Omitted when empty, so a project without constraint files is saved exactly as before; a project file from an earlier release loads unchanged. |
 
 The files are not sources: no other engine reads them. A project whose
 `enabledEngineIds` is not empty runs the check only when that list

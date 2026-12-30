@@ -20,7 +20,7 @@ shows the engine's own message; it just has no tags or link.
 | `ghdl.json` | 38 | `ghdl help-warnings` on 6.0.0 and 5.1.1 |
 | `yosys.json` | 17 | LintCrux's own ids: Yosys does not name its checks. From 1.2 this includes `frontend-failed` and `check-not-run`, which report a run that stopped before the check pass, and `unknown-port`, `unknown-parameter`, `module-not-found`, `bad-parameter-value` and `module-redefinition` for the design errors that stop it |
 | `cdc.json` | 10 | First-party CDC rules: every id the CDC engine emits |
-| `constraints.json` | 10 | From 1.2: first-party pin-constraint rules, every id the `constraints` engine emits. See [Pin constraints](../pin-constraints.md) |
+| `constraints.json` | 14 | From 1.2: first-party constraint rules, every id the `constraints` engine emits (four more from 2.1 for SDC and XDC). See [Pin constraints](../pin-constraints.md) |
 
 The database is community-extensible: pull requests adding or
 correcting rule metadata are welcome. `lib/data/rule_aliases.json`

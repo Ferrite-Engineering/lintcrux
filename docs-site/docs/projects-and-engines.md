@@ -156,7 +156,7 @@ To keep such a file out of Svlint's run altogether, list it in `exclude_paths` (
 
 The `cdc` engine has no binary of its own and no row in `Settings → Engines`: it runs the `yosys` that the **Yosys check** row (or `--yosys-path`) selects.
 
-From LintCrux 1.2 there is an eighth engine, `constraints`, which checks FPGA pin-constraint files (`.pcf`, `.lpf`, `.cst`) against the top module's ports. It is also LintCrux's own, takes its ports from a Yosys elaboration, has no row in `Settings → Engines`, and has nothing to check unless the project lists constraint files. See [Pin constraints](pin-constraints.md).
+From LintCrux 1.2 there is an eighth engine, `constraints`, which checks FPGA pin-constraint files (`.pcf`, `.lpf`, `.cst`, and from 2.1 `.ccf`) against the top module's ports, and from 2.1 the objects SDC and XDC files name against the design. It is also LintCrux's own, takes its ports from a Yosys elaboration, has no row in `Settings → Engines`, and has nothing to check unless the project lists constraint files. See [Pin constraints](pin-constraints.md).
 
 The desktop app lists each engine's run status (Pending, Running, Completed, Failed, Binary not available, Canceled) in the **Details** pane while no violation is selected; one engine being unavailable does not stop the others. The headless binary is stricter: a missing engine fails the run unless you pass `--allow-missing-engines`: see [Missing engines](cli/invocation.md#missing-engines).
 
