@@ -47,6 +47,34 @@ From LintCrux 2.1, two more things are reported about that logic:
 
 **Upgrading from LintCrux 2.0.** Mixed-domain logic is reported in place of the finding 2.0 gave the same flop. A crossing through logic that also reads another clock domain, the flop's own included (`r <= foreign & local_state;`, `cnt <= cnt + foreign_inc;`), was `cdc/unsync-single-bit` (or another `cdc/unsync-*` rule) in 2.0 and is `cdc/mixed-domain-logic` from 2.1, with a new message. On unchanged code, a baseline set with 2.0 then shows one new finding and one fixed finding for that flop, and a waiver written for the `cdc/unsync-*` rule no longer covers it, so a run with `--fail-on-new-violations` fails after the upgrade. Review those flops, then refresh the baseline and move the waivers to `cdc/mixed-domain-logic`.
 
+## Top-level inputs {#inputs}
+
+A top-level input is driven from outside the design, so the netlist cannot say which clock, if any, it changes on. A UART `rx` pin changes whenever the far end sends; an enable driven by a flop of the same clock upstream changes on that clock. From LintCrux 2.1, every top-level input that a flop samples (into its data input, or the select of its own synchronous reset or enable, directly or through one level of logic) is decided in this order:
+
+1. **Declared asynchronous.** Named in the project's `cdc` options, or with `--cdc-async-input` for one run, or in Pro in `cdc.yaml` (see [below](#cdc-yaml)):
+
+    ```json
+    "perEngineOptions": {
+      "cdc": { "asyncInputs": ["rx", "gpio_*"] }
+    }
+    ```
+
+    `*` and `?` match as in a glob, so `["*"]` declares every input. A name that matches no input is reported as a `cdc/analysis-note`, so a typo does not look like a declaration that worked.
+
+2. **Declared synchronous.** A project SDC or XDC file gives the input a `set_input_delay -clock` on every bit (`get_ports rx`, `get_ports {din[*]}`, every index of the bus listed, a glob on the port name, or `all_inputs`). A delay on some bits only, on pins, or through `-of_objects` or a filter does not count. When an input is declared both ways, the asynchronous declaration wins and a `cdc/analysis-note` says so.
+
+3. **Inferred asynchronous.** The input reaches, directly or through logic, the first flop of a synchronizer: a flop whose output feeds only a second flop of the same clock. Writing a synchronizer is how a design says an input is asynchronous, so LintCrux takes it at its word.
+
+4. **Otherwise synchronous** to the flops that sample it, as every input was before 2.1.
+
+A port that clocks a flop is a clock, not an input, and a port that reaches only asynchronous reset pins is reset-domain territory, which this analysis does not cover.
+
+Each bit of an asynchronous input is a crossing source in a clock domain of its own, named `async:rx`, or `async:din[3]` for one bit of a wider port, counted from its least significant bit. The domain is asynchronous to every clock and to every other input, so the rules above apply to it unchanged: a flop that samples it with no synchronizer is `cdc/unsync-single-bit`, logic in front of its synchronizer is `cdc/logic-before-sync`, and logic that combines it with a flop of the design (a loopback multiplexer such as `lb ? tx_q : rx`) is `cdc/mixed-domain-logic`. The bits of one port are separate sources because nothing in the netlist says they change together: a bank of GPIO pins, each synchronized on its own, is correct and reports nothing, and an asynchronous bus captured with no synchronizer is one `cdc/unsync-single-bit` per bit, never `cdc/per-bit-sync-bus` or `cdc/unsync-multi-bit`. If a bus at a port carries one value, qualify it with a synchronized strobe, as for a handshake.
+
+What the analysis cannot see is an asynchronous input that reaches no synchronizer at all: it is treated as synchronous until you declare it. The summary note says how each input was treated (see [below](#summary-note)), and its `raw.inputs` field lists every input with `declared`, `inferred`, `constraint` or `assumed`. An input registered twice through a pipeline whose first flop feeds only the second looks like a synchronizer and is inferred asynchronous; its crossing is a protected chain and reports nothing, unless strict mode asks it for `ASYNC_REG` or logic sits in front of the first flop. A `set_input_delay` on it in the project's SDC or XDC file marks it synchronous.
+
+**Upgrading from LintCrux 2.0.** A design whose input reaches a synchronizer, such as a synchronizer module linted as the top, or an input registered twice, now counts that crossing: its summary note changes, and the `only 1 clock domain(s) found` note goes away. On unchanged code, a baseline set with 2.0 shows one new note and two fixed ones for that run. Refresh the baseline after checking the new findings, if any.
+
 ## Strict mode {#strict}
 
 Strict mode asks every synchronizer to say it is one. Turn it on for a run with `--cdc-strict`, or for the project:
@@ -122,6 +150,8 @@ Open core resolves each register's clock to the literal net driving it, and trea
 | Asynchronous set, reset and clear driven by logic; held test pins (from 2.1) | ✓ | ✓ |
 | Strict mode: `ASYNC_REG` on every synchronizer (from 2.1) | ✓ | ✓ |
 | Strict mode: a declared handshake counts as marked (from 2.1) | – | ✓ |
+| Asynchronous top-level inputs: inferred from a synchronizer, declared with `asyncInputs` or `--cdc-async-input`, synchronous by `set_input_delay` (from 2.1) | ✓ | ✓ |
+| Asynchronous top-level inputs declared in `cdc.yaml` (from 2.1) | – | ✓ |
 | N-flop chains (three or more stages) | – | ✓ |
 
 ## The `cdc.yaml` constraints file <span class="tier tier-pro">Pro</span> {#cdc-yaml}
@@ -152,9 +182,12 @@ handshakes:
   - request: req
     acknowledge: ack
     data: [payload]
+
+# Top-level inputs that are asynchronous to every clock (from LintCrux 2.1).
+async_inputs: [uart_rx, gpio_*]
 ```
 
-A `waive` entry without `net` covers the whole domain pair, and `*` in `from` or `to` matches any clock. The names are the clock nets as the analysis names them, which is what the `cdc/summary` note lists and what the finding's message shows.
+`async_inputs` adds to the project's `asyncInputs` option (see [Top-level inputs](#inputs)); a name that matches no input is a `cdc/analysis-note` naming `cdc.yaml`. A `waive` entry without `net` covers the whole domain pair, and `*` in `from` or `to` matches any clock. The names are the clock nets as the analysis names them, which is what the `cdc/summary` note lists and what the finding's message shows.
 
 A crossing a `waive` rule covers is not dropped. It is reported as a `cdc/reviewed-crossing` **note** carrying the rule's `reason`, at the same position and with the same cross-probe fields as the error it replaces, and the summary note counts it separately (`2 unsafe, 1 reviewed`). An accepted crossing that disappeared from the table would be indistinguishable from one the analysis never found; a reviewer six months later should see both the crossing and why it was accepted. A rule covering a crossing the analysis already recognizes as protected changes nothing: the structural answer is the more informative one.
 
@@ -174,7 +207,15 @@ CDC analyzed 3 clock domain(s) (generated clock (clocking.v:24), clk, div2)
 and found 0 crossing(s), 0 unsafe.
 ```
 
-It is a *note*, so it stays out of an error-and-warning filter, and it means a clean run is self-evidently a clean run. When a `cdc.yaml` `waive:` rule accepted a crossing, the count says so (`… 3 crossing(s), 0 unsafe, 1 reviewed.`), so a run that is clean because of a review reads differently from one that is clean by construction. From LintCrux 2.1, a run that reports one of the 2.1 rules, or runs in strict mode, adds the findings by rule (`Findings by rule: 4 cdc/unsync-single-bit, 2 cdc/mixed-domain-logic.`); a run with none of them keeps the sentence above word for word, so a baseline set before 2.1 still matches it. Anything the analysis could not do (a register whose clock it could not resolve, a design that elaborated to a single domain) arrives alongside it as `cdc/analysis-note` rather than being silently dropped.
+It is a *note*, so it stays out of an error-and-warning filter, and it means a clean run is self-evidently a clean run. When a `cdc.yaml` `waive:` rule accepted a crossing, the count says so (`… 3 crossing(s), 0 unsafe, 1 reviewed.`), so a run that is clean because of a review reads differently from one that is clean by construction. From LintCrux 2.1, a run that reports one of the 2.1 rules, or runs in strict mode, adds the findings by rule (`Findings by rule: 4 cdc/unsync-single-bit, 2 cdc/mixed-domain-logic.`); a run with none of them keeps the sentence above word for word, so a baseline set before 2.1 still matches it. When a top-level input is asynchronous, or the project declares one either way, the note adds how inputs were treated:
+
+```
+Top-level inputs: 3 asynchronous (`rx`, `rx2` and `rx3`, inferred from a
+synchronizer), 1 treated as synchronous to the flops that sample it. Declare
+an asynchronous input with the cdc asyncInputs option or --cdc-async-input.
+```
+
+A run where every input was treated as synchronous, and nothing is declared, keeps its earlier words for the same baseline reason; the note's `raw.inputs` field lists every input either way. Anything the analysis could not do (a register whose clock it could not resolve, a design that elaborated to a single domain) arrives alongside it as `cdc/analysis-note` rather than being silently dropped.
 
 ## Running it {#running}
 

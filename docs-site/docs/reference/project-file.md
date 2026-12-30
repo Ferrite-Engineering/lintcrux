@@ -186,6 +186,7 @@ Svlint has no structured output mode; LintCrux parses its default report, which 
 | `workingDirectory` | string | As for `yosys`: CDC drives Yosys and resolves memory images the same way. |
 | `blackboxedModules` | list of strings | From LintCrux 1.2. Modules yosys-slang reads as black boxes (ports kept, contents not elaborated), for a behavioral model it cannot lower, such as an analog macro's. Each entry is a bare module name; anything else fails the run before Yosys starts. Applies only when CDC reads SystemVerilog with yosys-slang (see [CDC](../cdc.md#systemverilog)). |
 | `strict` | boolean | From LintCrux 2.1. `true` runs CDC in strict mode: every synchronizer stage must carry `ASYNC_REG`, and an inverter before a synchronizer is an error. Off unless `true`. `--cdc-strict` sets it for one run (see [CDC](../cdc.md#strict)). |
+| `asyncInputs` | list of strings | From LintCrux 2.1. Top-level inputs that are asynchronous to every clock of the design, by port name; `*` and `?` match as in a glob, so `["*"]` names every input. Each bit becomes a crossing source in a domain of its own, `async:<port>`. An entry that matches no input is reported as a `cdc/analysis-note`. `--cdc-async-input` adds to it for one run (see [CDC](../cdc.md#inputs)). |
 
 ## `perEngineOptions.netlist`
 
