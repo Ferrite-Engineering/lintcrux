@@ -66,8 +66,9 @@ class ViolationRowLeadingCell {
   final String id;
 
   /// Width in logical pixels claimed by this cell. Mirrors the
-  /// width-only checkbox cell on the open-core row (32 dp). Pro
-  /// bookmark cells typically reserve 32 dp — enough room for a
+  /// width-only checkbox cell on the open-core row (32 dp). The
+  /// open-core bookmark cell (`kBookmarkLeadingCell`) reserves 32 dp —
+  /// enough room for a
   /// 24 dp icon with 4 dp padding on either side, fitting the
   /// existing `kCruxTableRowHeight` (28 dp) row.
   final double width;
@@ -81,12 +82,12 @@ class ViolationRowLeadingCell {
   final ViolationRowLeadingCellHeaderBuilder headerBuilder;
 }
 
-/// Open-core extension point through which the Pro overlay
-/// contributes leading cells (prefixed before the open-core columns)
-/// to each row of the violation table.
+/// Open-core extension point through which an overlay can contribute
+/// leading cells (prefixed before the open-core columns) to each row
+/// of the violation table. No edition binds it, so it stays empty.
 ///
-/// Default returns an empty list. The violation table always renders
-/// its own bookmark column first (when a project is open) and the
+/// Default returns an empty list. The violation table renders the
+/// open-core bookmark column first (when a project is open) and any
 /// contributions from this list after it.
 ///
 /// Consumers (the row + header widgets) iterate the list and render
