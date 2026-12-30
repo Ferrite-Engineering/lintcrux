@@ -180,28 +180,6 @@
             "Y": [ 27 ]
           }
         },
-        "$procmux$1": {
-          "hide_name": 1,
-          "type": "$mux",
-          "parameters": {
-            "WIDTH": "00000000000000000000000000001000"
-          },
-          "attributes": {
-            "src": "t_unmasked.sv:11.38-11.48|t_unmasked.sv:11.28-11.48"
-          },
-          "port_directions": {
-            "A": "input",
-            "B": "input",
-            "S": "input",
-            "Y": "output"
-          },
-          "connections": {
-            "A": [ 14, 15, 16, 17, 18, 19, 20, 21 ],
-            "B": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
-            "S": [ 25 ],
-            "Y": [ 28, 29, 30, 31, 32, 33, 34, 35 ]
-          }
-        },
         "$procmux$10": {
           "hide_name": 1,
           "type": "$mux",
@@ -219,7 +197,7 @@
             "Y": "output"
           },
           "connections": {
-            "A": [ 36 ],
+            "A": [ 28 ],
             "B": [ "1" ],
             "S": [ 25 ],
             "Y": [ 26 ]
@@ -244,7 +222,7 @@
             "A": [ "x" ],
             "B": [ "0" ],
             "S": [ 13 ],
-            "Y": [ 37 ]
+            "Y": [ 29 ]
           }
         },
         "$procmux$6": {
@@ -264,10 +242,10 @@
             "Y": "output"
           },
           "connections": {
-            "A": [ 37 ],
+            "A": [ 29 ],
             "B": [ "x" ],
             "S": [ 25 ],
-            "Y": [ 36 ]
+            "Y": [ 28 ]
           }
         }
       },
@@ -290,13 +268,6 @@
           "attributes": {
           }
         },
-        "$data$9": {
-          "hide_name": 1,
-          "bits": [ 28, 29, 30, 31, 32, 33, 34, 35 ],
-          "attributes": {
-            "src": "t_unmasked.sv:11.28-11.48"
-          }
-        },
         "$procmux$10_Y": {
           "hide_name": 1,
           "bits": [ 26 ],
@@ -305,13 +276,13 @@
         },
         "$procmux$3_Y": {
           "hide_name": 1,
-          "bits": [ 37 ],
+          "bits": [ 29 ],
           "attributes": {
           }
         },
         "$procmux$6_Y": {
           "hide_name": 1,
-          "bits": [ 36 ],
+          "bits": [ 28 ],
           "attributes": {
           }
         },

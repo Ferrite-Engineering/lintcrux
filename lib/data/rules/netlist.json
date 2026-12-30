@@ -25,6 +25,35 @@
       ]
     },
     {
+      "id": "strobe-from-logic",
+      "defaultSeverity": "warning",
+      "summary": "A signal named as a tick, strobe or clock enable (perEngineOptions.netlist.strobeNames; by default tick, *_tick, strobe*, *_stb, *_ce and clk_en, never a count such as tick_cnt) is driven by logic, not by a flop, a constant or an input. A compare in its place sits in the path of everything it drives and can glitch. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "timing"
+      ]
+    },
+    {
+      "id": "enable-from-logic",
+      "defaultSeverity": "warning",
+      "summary": "A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "timing"
+      ]
+    },
+    {
+      "id": "invalid-option",
+      "defaultSeverity": "error",
+      "summary": "perEngineOptions.netlist.strobeNames or enableFanOut has a value an enabled netlist rule cannot use, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
       "id": "no-rules-enabled",
       "defaultSeverity": "error",
       "summary": "The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.",

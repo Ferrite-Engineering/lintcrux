@@ -6,7 +6,7 @@ import 'package:lintcrux/services/violations/finding_merge.dart';
 import 'package:meta/meta.dart';
 
 // The `netlist/unreset-control` rule (lintcrux#58), over the netlist Yosys
-// writes after `proc; flatten; opt_expr; opt_clean; opt_dff` (`opt_dff`
+// writes after `proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean` (`opt_dff`
 // turns a hold into an enable, so a flop's own enable is a port, not a mux
 // loop).
 //

@@ -17,8 +17,12 @@ For each design in test/fixtures/systemverilog/netlist_unreset_control/ it
 writes, beside the design:
 
   <design>.flat.json        Yosys `write_json` after `proc; flatten;
-                            opt_expr; opt_clean; opt_dff`, the netlist the
-                            `netlist/unreset-control` rule reads
+                            opt_expr; opt_clean; opt_dff; opt_clean`, the
+                            netlist the `netlist/unreset-control` rule reads
+
+For each design in test/fixtures/systemverilog/netlist_strobe/ (strobe.sv,
+fanout.sv, hier.sv) it writes the same `<design>.flat.json`, the netlist the
+`netlist/strobe-from-logic` and `netlist/enable-from-logic` rules read.
 
 Each tool runs from the fixture directory with relative file names, so no
 path of the machine that recorded them ends up in the files.
@@ -30,7 +34,7 @@ PROVENANCE.md), never from this tool's output or from LintCrux's.
 Usage:
     tool/capture_netlist_fixtures.py --suite <oss-cad-suite directory> \
         [--verilator <verilator executable>] \
-        [--fixture initial-value|unreset-control]
+        [--fixture initial-value|unreset-control|strobe]
 """
 
 import argparse
@@ -51,9 +55,12 @@ UNRESET_CONTROL_DESIGNS = (
     "stall", "t", "t_sync", "t_unmasked", "noreset_ctrl", "sync_clear",
 )
 
+STROBE = os.path.join(FIXTURES, "netlist_strobe")
+STROBE_DESIGNS = ("strobe", "fanout", "hier")
+
 # The passes the netlist engine runs after `proc` for a rule that reads the
 # flattened netlist (NetlistEngine.flattenedPasses).
-FLATTENED_PASSES = "flatten; opt_expr; opt_clean; opt_dff"
+FLATTENED_PASSES = "flatten; opt_expr; opt_clean; opt_dff; opt_clean"
 
 
 def record_yosys(yosys, design):
@@ -64,14 +71,13 @@ def record_yosys(yosys, design):
     subprocess.run([yosys, "-q", "-p", script], cwd=INITIAL_VALUE, check=True)
 
 
-def record_flattened(yosys, design):
+def record_flattened(yosys, design, fixture_dir):
     script = (
         f"read_slang --ignore-assertions {design}.sv; "
         f"hierarchy -check -auto-top; proc; {FLATTENED_PASSES}; "
         f"write_json {design}.flat.json"
     )
-    subprocess.run([yosys, "-q", "-p", script], cwd=UNRESET_CONTROL,
-                   check=True)
+    subprocess.run([yosys, "-q", "-p", script], cwd=fixture_dir, check=True)
 
 
 def record_verilator(verilator, design):
@@ -109,7 +115,7 @@ def main():
     parser.add_argument("--verilator", default="verilator",
                         help="Verilator executable (default: on PATH)")
     parser.add_argument("--fixture",
-                        choices=("initial-value", "unreset-control"),
+                        choices=("initial-value", "unreset-control", "strobe"),
                         help="record one fixture set (default: both)")
     args = parser.parse_args()
     yosys = os.path.join(args.suite, "bin", "yosys")
@@ -122,8 +128,12 @@ def main():
         print(f"recorded {INITIAL_VALUE}")
     if args.fixture in (None, "unreset-control"):
         for design in UNRESET_CONTROL_DESIGNS:
-            record_flattened(yosys, design)
+            record_flattened(yosys, design, UNRESET_CONTROL)
         print(f"recorded {UNRESET_CONTROL}")
+    if args.fixture in (None, "strobe"):
+        for design in STROBE_DESIGNS:
+            record_flattened(yosys, design, STROBE)
+        print(f"recorded {STROBE}")
 
 
 if __name__ == "__main__":

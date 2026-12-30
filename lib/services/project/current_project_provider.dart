@@ -150,6 +150,59 @@ class CurrentProjectNotifier extends Notifier<LintProject?> {
     );
   }
 
+  /// Sets option [key] of [engineId] to [value] for the loaded project, or
+  /// removes it when [value] is `null`, then writes the same change to the
+  /// project file under `perEngineOptions.<engineId>.<key>`: a rule setting
+  /// such as `perEngineOptions.netlist.enableFanOut`.
+  ///
+  /// Only that key changes; an emptied option bag is removed, so clearing
+  /// the setting leaves the file as it was. No-op in memory when no project
+  /// is loaded.
+  Future<void> saveEngineOption(String engineId, String key, Object? value) {
+    final current = state;
+    if (current != null) {
+      state = current.copyWith(
+        perEngineOptions: _withOption(
+          current.perEngineOptions,
+          engineId,
+          key,
+          value,
+        ),
+      );
+    }
+    return updateProjectFile(
+      (authored) => authored.copyWith(
+        perEngineOptions: _withOption(
+          authored.perEngineOptions,
+          engineId,
+          key,
+          value,
+        ),
+      ),
+    );
+  }
+
+  static Map<String, Map<String, Object?>> _withOption(
+    Map<String, Map<String, Object?>> options,
+    String engineId,
+    String key,
+    Object? value,
+  ) {
+    final bag = Map<String, Object?>.from(options[engineId] ?? const {});
+    if (value == null) {
+      bag.remove(key);
+    } else {
+      bag[key] = value;
+    }
+    final next = Map<String, Map<String, Object?>>.from(options);
+    if (bag.isEmpty) {
+      next.remove(engineId);
+    } else {
+      next[engineId] = Map<String, Object?>.unmodifiable(bag);
+    }
+    return Map<String, Map<String, Object?>>.unmodifiable(next);
+  }
+
   static Map<String, Map<String, Object?>> _withRule(
     Map<String, Map<String, Object?>> options,
     String engineId,

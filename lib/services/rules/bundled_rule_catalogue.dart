@@ -137,6 +137,9 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'ghdl/vital-generic': 'warning',
   'netlist/initial-value': 'warning',
   'netlist/unreset-control': 'warning',
+  'netlist/strobe-from-logic': 'warning',
+  'netlist/enable-from-logic': 'warning',
+  'netlist/invalid-option': 'error',
   'netlist/no-rules-enabled': 'error',
   'netlist/unknown-rule': 'error',
   'netlist/unsupported-sources': 'error',
@@ -834,6 +837,12 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.',
   'netlist/unreset-control':
       "A flop with no reset whose value reaches a control input (a flop's enable, reset, set or clear, a multiplexer select or a memory enable) through combinational logic, so the control input is X out of reset. Not reported when a flop that has a reset decides that control input while it holds its reset value. Off by default.",
+  'netlist/strobe-from-logic':
+      'A signal named as a tick, strobe or clock enable (perEngineOptions.netlist.strobeNames; by default tick, *_tick, strobe*, *_stb, *_ce and clk_en, never a count such as tick_cnt) is driven by logic, not by a flop, a constant or an input. A compare in its place sits in the path of everything it drives and can glitch. Off by default.',
+  'netlist/enable-from-logic':
+      'A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. Off by default.',
+  'netlist/invalid-option':
+      'perEngineOptions.netlist.strobeNames or enableFanOut has a value an enabled netlist rule cannot use, so nothing was checked.',
   'netlist/no-rules-enabled':
       'The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.',
   'netlist/unknown-rule':

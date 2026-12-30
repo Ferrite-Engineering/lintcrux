@@ -224,28 +224,6 @@
             "Y": [ 29 ]
           }
         },
-        "$procmux$1": {
-          "hide_name": 1,
-          "type": "$mux",
-          "parameters": {
-            "WIDTH": "00000000000000000000000000001000"
-          },
-          "attributes": {
-            "src": "t_sync.sv:11.38-11.48|t_sync.sv:11.28-11.48"
-          },
-          "port_directions": {
-            "A": "input",
-            "B": "input",
-            "S": "input",
-            "Y": "output"
-          },
-          "connections": {
-            "A": [ 14, 15, 16, 17, 18, 19, 20, 21 ],
-            "B": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
-            "S": [ 27 ],
-            "Y": [ 30, 31, 32, 33, 34, 35, 36, 37 ]
-          }
-        },
         "$procmux$13": {
           "hide_name": 1,
           "type": "$mux",
@@ -263,10 +241,10 @@
             "Y": "output"
           },
           "connections": {
-            "A": [ 38 ],
+            "A": [ 30 ],
             "B": [ "1" ],
             "S": [ 27 ],
-            "Y": [ 39 ]
+            "Y": [ 31 ]
           }
         },
         "$procmux$16": {
@@ -286,33 +264,10 @@
             "Y": "output"
           },
           "connections": {
-            "A": [ 39 ],
+            "A": [ 31 ],
             "B": [ "x" ],
             "S": [ 3 ],
             "Y": [ 28 ]
-          }
-        },
-        "$procmux$20": {
-          "hide_name": 1,
-          "type": "$mux",
-          "parameters": {
-            "WIDTH": "00000000000000000000000000000001"
-          },
-          "attributes": {
-            "full_case": "00000000000000000000000000000001",
-            "src": "t_sync.sv:7.14-7.26|t_sync.sv:7.5-9.31"
-          },
-          "port_directions": {
-            "A": "input",
-            "B": "input",
-            "S": "input",
-            "Y": "output"
-          },
-          "connections": {
-            "A": [ 28 ],
-            "B": [ "0" ],
-            "S": [ 3 ],
-            "Y": [ 40 ]
           }
         },
         "$procmux$3": {
@@ -334,7 +289,7 @@
             "A": [ "x" ],
             "B": [ "0" ],
             "S": [ 13 ],
-            "Y": [ 41 ]
+            "Y": [ 32 ]
           }
         },
         "$procmux$6": {
@@ -354,10 +309,10 @@
             "Y": "output"
           },
           "connections": {
-            "A": [ 41 ],
+            "A": [ 32 ],
             "B": [ "x" ],
             "S": [ 27 ],
-            "Y": [ 42 ]
+            "Y": [ 33 ]
           }
         },
         "$procmux$9": {
@@ -377,10 +332,10 @@
             "Y": "output"
           },
           "connections": {
-            "A": [ 42 ],
+            "A": [ 33 ],
             "B": [ "x" ],
             "S": [ 3 ],
-            "Y": [ 38 ]
+            "Y": [ 30 ]
           }
         }
       },
@@ -415,16 +370,9 @@
           "attributes": {
           }
         },
-        "$data$11": {
-          "hide_name": 1,
-          "bits": [ 30, 31, 32, 33, 34, 35, 36, 37 ],
-          "attributes": {
-            "src": "t_sync.sv:11.28-11.48"
-          }
-        },
         "$procmux$13_Y": {
           "hide_name": 1,
-          "bits": [ 39 ],
+          "bits": [ 31 ],
           "attributes": {
           }
         },
@@ -434,27 +382,21 @@
           "attributes": {
           }
         },
-        "$procmux$20_Y": {
-          "hide_name": 1,
-          "bits": [ 40 ],
-          "attributes": {
-          }
-        },
         "$procmux$3_Y": {
           "hide_name": 1,
-          "bits": [ 41 ],
+          "bits": [ 32 ],
           "attributes": {
           }
         },
         "$procmux$6_Y": {
           "hide_name": 1,
-          "bits": [ 42 ],
+          "bits": [ 33 ],
           "attributes": {
           }
         },
         "$procmux$9_Y": {
           "hide_name": 1,
-          "bits": [ 38 ],
+          "bits": [ 30 ],
           "attributes": {
           }
         },

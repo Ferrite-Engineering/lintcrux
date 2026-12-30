@@ -212,6 +212,17 @@ control input that a flop with a reset decides out of reset (the qualified
 case). checkrtl's `xctrl` on the same register is the same finding and is
 shown once.
 
+`netlist/strobe-from-logic` reports a signal named as a tick, strobe or clock
+enable (`perEngineOptions.netlist.strobeNames`) that logic drives rather than
+a flop, a constant or an input; `netlist/enable-from-logic` reports a net
+driven by logic that is the enable of at least
+`perEngineOptions.netlist.enableFanOut` registers (4 by default), whatever
+its name. Each sits at the driving cell's line and gives the driver and the
+fan-out in `raw` (`driver`, `fan_out`, `enable_registers`). Neither says the
+design fails timing; each says where a flop would take logic out of a shared
+path. A setting an enabled rule cannot use is `netlist/invalid-option`, an
+analysis failure.
+
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,
 the `lint_off` directive as written, or, for a baseline entry, the message of

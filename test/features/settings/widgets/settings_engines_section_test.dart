@@ -28,6 +28,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// persistence, and the standard locale sweep.
 /// (`settings_screen_test.dart` only exercises the General / Appearance /
 /// Editors rails; this file owns the Engines content.)
+/// The engine row's path field: the first text field of the section. The
+/// netlist rule settings further down (Signal names, Fan-out threshold) are
+/// text fields too.
+final Finder _pathField = find.byType(TextField).first;
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -233,7 +238,7 @@ void main() {
         await tester.pump();
         await switchToCustom(tester);
 
-        await tester.enterText(find.byType(TextField), '/opt/fake/bin/fake');
+        await tester.enterText(_pathField, '/opt/fake/bin/fake');
         await tester.tap(
           find.text(l10nOf(tester).engineConfigBinaryProbeButton),
         );
@@ -283,7 +288,7 @@ void main() {
         );
         await tester.pump();
         await switchToCustom(tester);
-        await tester.enterText(find.byType(TextField), '/opt/fake/bin/fake');
+        await tester.enterText(_pathField, '/opt/fake/bin/fake');
         await tester.pump();
 
         final label = l10nOf(tester).engineConfigBinaryPathLabel;
@@ -291,14 +296,11 @@ void main() {
         // which the desktop theme would hide once it holds a value.
         expect(find.text(label), findsOneWidget);
         expect(
-          tester
-              .widget<TextField>(find.byType(TextField))
-              .decoration
-              ?.labelText,
+          tester.widget<TextField>(_pathField).decoration?.labelText,
           isNull,
         );
         // The accessible name is the same label the field had.
-        final node = tester.getSemantics(find.byType(TextField));
+        final node = tester.getSemantics(_pathField);
         expect(node.label, contains(label));
         expect(node.value, '/opt/fake/bin/fake');
         semantics.dispose();

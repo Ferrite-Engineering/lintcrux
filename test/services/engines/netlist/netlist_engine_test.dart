@@ -27,6 +27,7 @@ import 'package:path/path.dart' as p;
 
 const _fixture = 'test/fixtures/systemverilog/netlist_initial_value';
 const _unresetFixture = 'test/fixtures/systemverilog/netlist_unreset_control';
+const _strobeFixture = 'test/fixtures/systemverilog/netlist_strobe';
 
 /// A Yosys stand-in: answers the version and slang probes, records the
 /// script and the slang command file, and either writes [json] where the
@@ -250,13 +251,15 @@ void main() {
       expect(v.raw[MergeKey.rawKey], 'unreset/reg:stall.vld');
     });
 
-    test('reads the netlist after flatten; opt_expr; opt_clean; opt_dff, in '
-        'one run', () async {
+    test('reads the netlist after flatten; opt_expr; opt_clean; opt_dff; '
+        'opt_clean, in one run', () async {
       final yosys = _FakeYosys(json: flat('stall'));
       await run(yosys, unresetRequest('stall'));
       expect(
         yosys.script,
-        contains('; proc; flatten; opt_expr; opt_clean; opt_dff; write_json'),
+        contains(
+          '; proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean; write_json',
+        ),
       );
       expect(yosys.runs, 1);
     });
@@ -324,6 +327,201 @@ void main() {
     });
   });
 
+  group('netlist/strobe-from-logic and netlist/enable-from-logic', () {
+    late String strobeSv;
+    late String fanoutSv;
+    final strobeJson = File(
+      p.join(_strobeFixture, 'strobe.flat.json'),
+    ).readAsStringSync();
+    final fanoutJson = File(
+      p.join(_strobeFixture, 'fanout.flat.json'),
+    ).readAsStringSync();
+
+    setUp(() {
+      strobeSv = p.join(root, 'strobe.sv');
+      fanoutSv = p.join(root, 'fanout.sv');
+      File(p.join(_strobeFixture, 'strobe.sv')).copySync(strobeSv);
+      File(p.join(_strobeFixture, 'fanout.sv')).copySync(fanoutSv);
+    });
+
+    test('the issue example in name mode is exactly one warning, on '
+        'tick_bad, at its compare', () async {
+      final yosys = _FakeYosys(json: strobeJson);
+      final violations = await run(
+        yosys,
+        request(
+          sources: <String>[strobeSv],
+          options: const <String, Object?>{
+            'rules': <String>['strobe-from-logic'],
+          },
+        ),
+      );
+      expect(violations, hasLength(1));
+      final v = violations.single;
+      expect(v.ruleId, 'netlist/strobe-from-logic');
+      expect(v.severity, Severity.warning);
+      expect(v.isAnalysisFailure, isFalse);
+      expect(v.location.file, strobeSv);
+      expect(v.location.line, 13);
+      expect(v.relatedLocations.single.line, 8, reason: 'the declaration');
+      expect(
+        v.message,
+        startsWith(r'`tick_bad` is driven by a compare (`$eq`)'),
+      );
+      expect(v.message, contains('not a flop'));
+      expect(v.message, contains('Its fan-out is 1 cell input'));
+      expect(v.message, contains('the enable of 1 register (8 flip-flops)'));
+      expect(v.message, isNot(contains('—')), reason: 'no em dashes');
+      expect(v.raw['signal'], 'tick_bad');
+      expect(v.raw['driver'], r'$eq');
+      expect(v.raw['fan_out'], 1);
+      expect(v.raw['enable_registers'], 1);
+      expect(v.raw.containsKey(MergeKey.rawKey), isFalse);
+    });
+
+    test('the flattened netlist is asked for: flatten, opt_expr, opt_clean, '
+        'opt_dff, opt_clean, then write_json', () async {
+      final yosys = _FakeYosys(json: strobeJson);
+      await run(
+        yosys,
+        request(
+          sources: <String>[strobeSv],
+          options: const <String, Object?>{
+            'rules': <String>['strobe-from-logic'],
+          },
+        ),
+      );
+      expect(
+        yosys.script,
+        contains(
+          '; proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean; write_json',
+        ),
+      );
+      expect(yosys.script, isNot(contains('opt_merge')));
+      expect(yosys.runs, 1);
+    });
+
+    test('a name list from the project is used: without tick in it, '
+        'tick_bad is not checked', () async {
+      final violations = await run(
+        _FakeYosys(json: strobeJson),
+        request(
+          sources: <String>[strobeSv],
+          options: const <String, Object?>{
+            'rules': <String>['strobe-from-logic'],
+            'strobeNames': <String>['*_stb'],
+          },
+        ),
+      );
+      expect(violations, isEmpty);
+    });
+
+    test('structural mode at the default threshold reports the compare that '
+        'is the enable of four registers', () async {
+      final violations = await run(
+        _FakeYosys(json: fanoutJson),
+        request(
+          sources: <String>[fanoutSv],
+          options: const <String, Object?>{
+            'rules': <String>['enable-from-logic'],
+          },
+        ),
+      );
+      expect(violations, hasLength(1));
+      final v = violations.single;
+      expect(v.ruleId, 'netlist/enable-from-logic');
+      expect(v.location.file, fanoutSv);
+      expect(v.location.line, 34);
+      expect(
+        v.message,
+        startsWith(
+          r'A net the design does not name, driven by a compare (`$eq`), is '
+          'the enable of 4 registers (32 flip-flops), at or above the fan-out '
+          'threshold of 4.',
+        ),
+      );
+      expect(v.message, contains('enableFanOut'));
+      expect(v.raw['threshold'], 4);
+      expect(v.raw['enable_registers'], 4);
+      expect(v.raw.containsKey('signal'), isFalse);
+    });
+
+    test('the project threshold is used: at five it is silent', () async {
+      final violations = await run(
+        _FakeYosys(json: fanoutJson),
+        request(
+          sources: <String>[fanoutSv],
+          options: const <String, Object?>{
+            'rules': <String>['enable-from-logic'],
+            'enableFanOut': 5,
+          },
+        ),
+      );
+      expect(violations, isEmpty);
+    });
+
+    test('both rules read one flattened netlist from one Yosys run', () async {
+      final yosys = _FakeYosys(json: fanoutJson);
+      final violations = await run(
+        yosys,
+        request(
+          sources: <String>[fanoutSv],
+          options: const <String, Object?>{
+            'rules': <String>['strobe-from-logic', 'enable-from-logic'],
+            'enableFanOut': 3,
+          },
+        ),
+      );
+      expect(yosys.runs, 1);
+      expect(
+        violations.map((v) => (v.ruleId, v.location.line)),
+        <(String, int)>[
+          ('netlist/enable-from-logic', 34),
+          ('netlist/enable-from-logic', 41),
+        ],
+      );
+    });
+
+    for (final bad in <String, Map<String, Object?>>{
+      'a threshold of zero': const {
+        'rules': <String>['enable-from-logic'],
+        'enableFanOut': 0,
+      },
+      'a name list that is a string': const {
+        'rules': <String>['strobe-from-logic'],
+        'strobeNames': 'tick',
+      },
+    }.entries) {
+      test(
+        '${bad.key} is one analysis failure, and Yosys is never started',
+        () async {
+          final yosys = _FakeYosys(json: strobeJson);
+          final v = (await run(
+            yosys,
+            request(sources: <String>[strobeSv], options: bad.value),
+          )).single;
+          expect(v.ruleId, 'netlist/invalid-option');
+          expect(v.isAnalysisFailure, isTrue);
+          expect(v.message, startsWith('Netlist rules did not run: '));
+          expect(yosys.runs, 0);
+        },
+      );
+    }
+
+    test('a setting for a rule that is off is not checked', () async {
+      final violations = await run(
+        _FakeYosys(json: recorded),
+        request(
+          options: const <String, Object?>{
+            'rules': <String>['initial-value'],
+            'enableFanOut': 'many',
+          },
+        ),
+      );
+      expect(violations, hasLength(3));
+      expect(violations.every((v) => !v.isAnalysisFailure), isTrue);
+    });
+  });
   group('when nothing can be checked', () {
     test('no rule enabled is one analysis failure that says how to turn one '
         'on, and Yosys is never started', () async {
@@ -428,7 +626,7 @@ void main() {
     });
 
     test('a flattened-stage rule alone runs flatten; opt_expr; opt_clean; '
-        'opt_dff, the passes lintcrux#58 names', () {
+        'opt_dff; opt_clean, and no opt_merge', () {
       final plan = NetlistEngine.yosysPlan(<NetlistStage>[
         NetlistStage.flattened,
       ], intermediatePath: '/tmp/a.json');
@@ -437,6 +635,7 @@ void main() {
         'opt_expr',
         'opt_clean',
         'opt_dff',
+        'opt_clean',
       ]);
       expect(plan.intermediate, isNull);
     });
@@ -453,6 +652,7 @@ void main() {
         'opt_expr',
         'opt_clean',
         'opt_dff',
+        'opt_clean',
       ]);
       expect(plan.intermediate, NetlistStage.proc);
     });

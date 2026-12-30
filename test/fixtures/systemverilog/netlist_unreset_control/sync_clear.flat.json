@@ -267,52 +267,6 @@
             "S": [ 33 ],
             "Y": [ 26 ]
           }
-        },
-        "$procmux$4": {
-          "hide_name": 1,
-          "type": "$mux",
-          "parameters": {
-            "WIDTH": "00000000000000000000000000000001"
-          },
-          "attributes": {
-            "full_case": "00000000000000000000000000000001",
-            "src": "sync_clear.sv:20.37-20.50|sync_clear.sv:20.28-20.70"
-          },
-          "port_directions": {
-            "A": "input",
-            "B": "input",
-            "S": "input",
-            "Y": "output"
-          },
-          "connections": {
-            "A": [ 13 ],
-            "B": [ "0" ],
-            "S": [ 12 ],
-            "Y": [ 34 ]
-          }
-        },
-        "$procmux$7": {
-          "hide_name": 1,
-          "type": "$mux",
-          "parameters": {
-            "WIDTH": "00000000000000000000000000000001"
-          },
-          "attributes": {
-            "full_case": "00000000000000000000000000000001",
-            "src": "sync_clear.sv:15.37-15.50|sync_clear.sv:15.28-15.70"
-          },
-          "port_directions": {
-            "A": "input",
-            "B": "input",
-            "S": "input",
-            "Y": "output"
-          },
-          "connections": {
-            "A": [ 13 ],
-            "B": [ "0" ],
-            "S": [ 11 ],
-            "Y": [ 35 ]
-          }
         }
       },
       "memories": {
@@ -339,20 +293,6 @@
           "hide_name": 1,
           "bits": [ 27, 28, 29, 30 ],
           "attributes": {
-          }
-        },
-        "$go_c$5": {
-          "hide_name": 1,
-          "bits": [ 34 ],
-          "attributes": {
-            "src": "sync_clear.sv:20.28-20.70"
-          }
-        },
-        "$go_r$1": {
-          "hide_name": 1,
-          "bits": [ 35 ],
-          "attributes": {
-            "src": "sync_clear.sv:15.28-15.70"
           }
         },
         "a": {

@@ -13,7 +13,7 @@ the netlist Yosys wrote for it.
 | `t_unmasked.sv` | `t` without the `~vld` term in `load`, the case the maintainer's reply on lintcrux#58 says must be reported |
 | `noreset_ctrl.sv` | Written for LintCrux on 2026-12-30: four cases of the shapes lintcrux#58 describes, c1 to c4 |
 | `sync_clear.sv` | Written for LintCrux on 2026-12-30: a synchronous clear driven by a reset-named net and by one that is not, and a register with a declaration initializer as a memory's write enable |
-| `<design>.flat.json` | Yosys `write_json` after `proc; flatten; opt_expr; opt_clean; opt_dff`, read with yosys-slang |
+| `<design>.flat.json` | Yosys `write_json` after `proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean`, read with yosys-slang |
 
 ## Recorded
 
@@ -21,7 +21,7 @@ the netlist Yosys wrote for it.
 unreset-control`, with Yosys from the OSS CAD Suite 2026-10-13, `Yosys
 0.69+286 (git sha1 37f25dae9)`, yosys-slang built in:
 `read_slang --ignore-assertions <design>.sv; hierarchy -check -auto-top;
-proc; flatten; opt_expr; opt_clean; opt_dff; write_json <design>.flat.json`,
+proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean; write_json <design>.flat.json`,
 run from this directory. Nothing in a recording is edited.
 
 ## The expected answer, not from the tools

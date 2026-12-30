@@ -13,6 +13,8 @@ import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
 import 'package:lintcrux/services/engines/cdc/sv_package_use.dart';
+import 'package:lintcrux/services/engines/netlist/enable_netlist_reader.dart';
+import 'package:lintcrux/services/engines/netlist/enable_rules.dart';
 import 'package:lintcrux/services/engines/netlist/flat_netlist_reader.dart';
 import 'package:lintcrux/services/engines/netlist/initial_value_rule.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
@@ -28,7 +30,8 @@ import 'package:path/path.dart' as p;
 ///
 /// The CDC and constraints engines each answer one question about a Yosys
 /// netlist; this engine is where single-netlist rules live, each a small
-/// function over the document (`netlist/initial-value` first, lintcrux#71).
+/// function over the document: `netlist/initial-value` (lintcrux#71), and
+/// `netlist/strobe-from-logic` and `netlist/enable-from-logic` (lintcrux#72).
 /// Every rule is off until the project turns it on
 /// (`perEngineOptions.netlist.rules`, see [NetlistRules]), and with none on
 /// the engine is not run at all ([EngineCapabilities.runsOnlyWithEnabledRules]).
@@ -37,7 +40,7 @@ import 'package:path/path.dart' as p;
 /// CDC engine reads it (yosys-slang when the Yosys has it, else
 /// `read_verilog -sv`), elaborated, and written at each [NetlistStage] an
 /// enabled rule needs: straight after `proc`, and after
-/// `flatten; opt_expr; opt_clean; opt_dff` ([flattenedPasses]).
+/// `flatten; opt_expr; opt_clean; opt_dff; opt_clean` ([flattenedPasses]).
 /// Findings are ordinary [Violation]s with the declaration as their
 /// location, so waivers, baselines, SARIF and cross-probe need nothing
 /// specific to this engine.
@@ -50,6 +53,7 @@ class NetlistEngine implements LintEngine {
     this.bundledBinaryResolver = const BundledBinaryResolver(),
     this.initialValueReader = const InitialValueReader(),
     this.flatNetlistReader = const FlatNetlistReader(),
+    this.enableNetlistReader = const EnableNetlistReader(),
   });
 
   /// Spawns Yosys and its probes.
@@ -67,6 +71,10 @@ class NetlistEngine implements LintEngine {
 
   /// Reads the flattened netlist for `netlist/unreset-control`.
   final FlatNetlistReader flatNetlistReader;
+
+  /// Reads the flattened netlist for `netlist/strobe-from-logic` and
+  /// `netlist/enable-from-logic`.
+  final EnableNetlistReader enableNetlistReader;
 
   @override
   String get id => NetlistRules.engineId;
@@ -158,17 +166,19 @@ class NetlistEngine implements LintEngine {
   }
 
   /// The passes after `proc` that give [NetlistStage.flattened]: the flow
-  /// lintcrux#58 asked for. `opt_expr` and `opt_clean` simplify the logic
-  /// and drop what nothing reads, so `opt_dff` can turn a hold (a flop fed
-  /// back through a multiplexer) into an enable and a clear into a
-  /// synchronous reset. `opt_dff` runs last, so a multiplexer it folded
-  /// into a flop stays in the netlist with nothing reading it; the rules
-  /// that read this stage leave such cells out.
+  /// lintcrux#58 asked for, and the one lintcrux#72 needs. `opt_expr` and
+  /// `opt_clean` simplify the logic and drop what nothing reads, so
+  /// `opt_dff` can turn a hold (a flop fed back through a multiplexer) into
+  /// an enable on the flop's EN pin and a clear into a synchronous reset.
+  /// The `opt_clean` after it removes the multiplexers `opt_dff` made dead,
+  /// which would otherwise read the enable a second time. No `opt_merge`:
+  /// two equal expressions stay two nets, as written.
   static const List<String> flattenedPasses = <String>[
     'flatten',
     'opt_expr',
     'opt_clean',
     'opt_dff',
+    'opt_clean',
   ];
 
   bool _cancelRequested = false;
@@ -218,6 +228,22 @@ class NetlistEngine implements LintEngine {
             '${selection.unknown.length == 1 ? 'is not a rule' : 'are not rules'}. '
             'The netlist rules are '
             '${NetlistRules.all.map((r) => '`${r.name}`').join(', ')}.',
+        fallback,
+      );
+      return;
+    }
+    // A setting the enabled rules read, given in a shape they cannot use, is
+    // said before Yosys starts, never read as "nothing to check".
+    final problems = <String>[
+      if (selection.enabled.contains(NetlistRules.strobeFromLogic))
+        ?EnableRuleSettings.strobeNames(request.options).problem,
+      if (selection.enabled.contains(NetlistRules.enableFromLogic))
+        ?EnableRuleSettings.enableFanOut(request.options).problem,
+    ];
+    if (problems.isNotEmpty) {
+      yield didNotRun(
+        'invalid-option',
+        'Netlist rules did not run: ${problems.join(' ')}',
         fallback,
       );
       return;
@@ -333,12 +359,24 @@ class NetlistEngine implements LintEngine {
     try {
       if (_cancelRequested) return;
       final paths = YosysSpanPathResolver(request);
+      // The flattened netlist is read once for both rules that use it.
+      EnableNetlistScan? enableScan;
       for (final rule in selection.enabled) {
         final file = files[rule.stage];
         if (file == null) continue;
         final List<Violation> found;
         try {
-          found = _runRule(rule, file, request, paths, fallback);
+          found = _runRule(
+            rule,
+            file,
+            request,
+            paths,
+            fallback,
+            () => enableScan ??= enableNetlistReader.readFile(
+              file,
+              topModule: request.topModule,
+            ),
+          );
         } on FormatException catch (e) {
           yield didNotRun(
             'elaboration-failed',
@@ -365,6 +403,7 @@ class NetlistEngine implements LintEngine {
     LintRunRequest request,
     YosysSpanPathResolver paths,
     SourceLocation fallback,
+    EnableNetlistScan Function() enableScan,
   ) {
     if (rule == NetlistRules.initialValue) {
       final scan = initialValueReader.readFile(
@@ -384,6 +423,25 @@ class NetlistEngine implements LintEngine {
       return <Violation>[
         for (final f in UnresetControlRule.findings(model))
           unresetControlViolation(f, paths, fallback),
+      ];
+    }
+    if (rule == NetlistRules.strobeFromLogic) {
+      // Checked before Yosys ran: a problem never reaches here.
+      final patterns = EnableRuleSettings.strobeNames(request.options).patterns;
+      if (patterns == null) return const <Violation>[];
+      return <Violation>[
+        for (final f in StrobeFromLogicRule.findings(enableScan(), patterns))
+          enableViolation(f, paths, fallback),
+      ];
+    }
+    if (rule == NetlistRules.enableFromLogic) {
+      final threshold = EnableRuleSettings.enableFanOut(
+        request.options,
+      ).threshold;
+      if (threshold == null) return const <Violation>[];
+      return <Violation>[
+        for (final f in EnableFromLogicRule.findings(enableScan(), threshold))
+          enableViolation(f, paths, fallback, threshold: threshold),
       ];
     }
     return const <Violation>[];
@@ -469,6 +527,86 @@ class NetlistEngine implements LintEngine {
     );
   }
 
+  /// The [Violation] for one `netlist/strobe-from-logic` or
+  /// `netlist/enable-from-logic` finding, at the cell that drives the
+  /// signal: where the fix goes. [threshold] is the structural rule's.
+  @visibleForTesting
+  Violation enableViolation(
+    EnableFinding finding,
+    YosysSpanPathResolver paths,
+    SourceLocation fallback, {
+    int? threshold,
+  }) {
+    SourceLocation at(CdcSourceSpan? span) => span == null
+        ? fallback
+        : SourceLocation(
+            file: paths.resolve(span.file),
+            line: span.line,
+            column: span.column,
+          );
+    final driver =
+        '${EnableDrivers.describe(finding.driverType)} '
+        '(`${finding.driverType}`)';
+    final signal = finding.signal;
+    final net = finding.net;
+    final named = signal == null
+        ? null
+        : '`$signal`${net != null && net != signal && finding.instances == 1 ? ' (`$net`)' : ''}';
+    final instances = finding.instances > 1
+        ? ' in ${finding.instances} instances'
+        : '';
+    final enables = finding.registers == 0
+        ? ''
+        : ', among them the enable of ${_count(finding.registers, 'register')} '
+              '(${_count(finding.flipFlops, 'flip-flop')})';
+    final fanOut =
+        'Its fan-out is ${_count(finding.fanOut, 'cell input')}$enables.';
+    final String message;
+    if (finding.rule == NetlistRules.enableFromLogic) {
+      final subject = named == null
+          ? 'A net the design does not name, driven by $driver,'
+          : '$named, driven by $driver,';
+      message =
+          '$subject is the enable of '
+          '${_count(finding.registers, 'register')} '
+          '(${_count(finding.flipFlops, 'flip-flop')})$instances, at or '
+          'above the fan-out threshold of $threshold. A shared enable from '
+          'logic puts that logic in the path of every flip-flop it enables; '
+          'a flop does not (compute it one cycle early). $fanOut If this '
+          'enable is logic by design, such as a stall or a handshake, raise '
+          'perEngineOptions.netlist.${NetlistRules.enableFanOutOption}.';
+    } else {
+      message =
+          '$named is driven by $driver$instances, not a flop. A tick, strobe '
+          "or clock enable should be a flop's Q, a constant or an input: "
+          'logic in its place sits in the path of everything it drives, and '
+          'can glitch. Register it instead, computed one cycle early. '
+          '$fanOut';
+    }
+    return Violation(
+      engineId: id,
+      ruleId: finding.rule.id,
+      severity: Severity.warning,
+      message: message,
+      location: at(finding.span),
+      relatedLocations: <SourceLocation>[
+        if (finding.declaration != null && finding.declaration != finding.span)
+          at(finding.declaration),
+      ],
+      raw: <String, dynamic>{
+        'module': finding.module,
+        'signal': ?signal,
+        'net': ?net,
+        'driver': finding.driverType,
+        'fan_out': finding.fanOut,
+        'enable_registers': finding.registers,
+        'enable_flip_flops': finding.flipFlops,
+        'instances': finding.instances,
+        'threshold': ?threshold,
+      },
+    );
+  }
+
   /// The control input [hit] names, as a phrase: "its own enable", "the
   /// enable of `cnt`", "the select of a multiplexer (`$mux`)", "the write
   /// enable of memory `mem`". [register] is the unreset register.
@@ -497,6 +635,8 @@ class NetlistEngine implements LintEngine {
     final kind = write ? 'write enable' : 'read enable';
     return memory.isEmpty ? 'a memory $kind' : 'the $kind of memory `$memory`';
   }
+
+  static String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
 
   /// The [Violation] for one `netlist/initial-value` finding, at the
   /// signal's declaration.

@@ -599,6 +599,44 @@
   "@engineConfigRuleUnresetControlHelp": {
     "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
   },
+  "engineConfigRuleStrobeFromLogicHelp": "名前で見つけた tick、ストローブ、クロックイネーブルのうち、フリップフロップではなくロジックで駆動されているものをそれぞれ報告します。その位置の比較器は、駆動先すべてのパスに入ります。",
+  "@engineConfigRuleStrobeFromLogicHelp": {
+    "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
+  },
+  "engineConfigRuleEnableFromLogicHelp": "ロジックで駆動され、多数のレジスタのイネーブルになっているネットを、名前に関係なくそれぞれ報告します。使用箇所のロジック (tick & run など) は報告しません。",
+  "@engineConfigRuleEnableFromLogicHelp": {
+    "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
+  },
+  "engineConfigStrobeNamesLabel": "信号名",
+  "@engineConfigStrobeNamesLabel": {
+    "description": "Label of the field under the netlist/strobe-from-logic switch that holds the signal-name patterns the rule checks."
+  },
+  "engineConfigStrobeNamesHelp": "strobe-from-logic のパターン (カンマ区切り)。単語は名前のアンダースコアで区切られた部分に一致します (tick は tick_1us に一致)。* と ? は任意の文字列に一致します。cnt、count、counter、ticks を含む名前は対象外です。空欄の場合は既定値を使います。",
+  "@engineConfigStrobeNamesHelp": {
+    "description": "Help under the signal names field. strobe-from-logic is a rule id; tick, tick_1us, cnt, count, counter and ticks are signal names and name parts; all stay untranslated."
+  },
+  "engineConfigStrobeNamesInvalid": "名前のパターンを 1 つ以上入力してください。",
+  "@engineConfigStrobeNamesInvalid": {
+    "description": "Error under the signal names field when its text holds no pattern (only commas); the text is not saved."
+  },
+  "engineConfigEnableFanOutLabel": "ファンアウトしきい値",
+  "@engineConfigEnableFanOutLabel": {
+    "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
+  },
+  "engineConfigEnableFanOutHelp": "ロジックで駆動されるネットがこの数以上のレジスタのイネーブルである場合に、enable-from-logic が報告します。空欄の場合は既定値の {threshold} を使います。",
+  "@engineConfigEnableFanOutHelp": {
+    "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
+    "placeholders": {
+      "threshold": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "engineConfigEnableFanOutInvalid": "1 以上の整数を入力してください。",
+  "@engineConfigEnableFanOutInvalid": {
+    "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
+  },
   "engineConfigOverrideBadge": "上書き済み",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."

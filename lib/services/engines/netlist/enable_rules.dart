@@ -1,0 +1,633 @@
+// Copyright 2026 Ferrite Engineering LLC
+// SPDX-License-Identifier: Apache-2.0
+
+import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
+import 'package:lintcrux/services/engines/netlist/enable_netlist_reader.dart';
+import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
+import 'package:meta/meta.dart';
+
+// The two rules of lintcrux#72 over the flattened netlist: a tick, strobe or
+// clock enable comes from a flop.
+//
+// - `netlist/strobe-from-logic` finds the signals by name (a project list of
+//   patterns, StrobeNamePatterns) and reports one whose bits are not all a
+//   flip-flop's Q, a constant or an input.
+// - `netlist/enable-from-logic` finds them by structure: a net that is the
+//   enable of at least N flip-flop cells (N a project setting) and is driven
+//   by logic.
+//
+// Both rest on one decision, what drives a bit (EnableDrivers.classify), and
+// the structural rule on a second, the threshold comparison
+// (EnableFromLogicRule.meetsThreshold). Each has a permanent mutation test
+// (test/services/engines/netlist/enable_rules_mutation_test.dart).
+//
+// Logic at the point of use (`if (tick & run)`) is a net of its own for
+// each consumer, named by nobody, so the name rule never sees it, and the
+// structural rule sees one register per such net, under any threshold above
+// one.
+
+/// What drives a bit.
+enum DriverKind {
+  /// A flip-flop's Q.
+  flop,
+
+  /// A constant `0`, `1`, `x` or `z`.
+  constant,
+
+  /// An input port of the top module.
+  input,
+
+  /// A cell Yosys has no definition for (a vendor primitive declared as a
+  /// black box): its pins are its own, and what is inside is unknown.
+  blackBox,
+
+  /// Nothing.
+  undriven,
+
+  /// Any other cell: a compare, a gate, a multiplexer, an adder, a latch.
+  logic,
+}
+
+/// What drives one bit, after looking through `$pos` and `$buf`.
+@immutable
+class BitDriver {
+  /// Creates the record.
+  const BitDriver(this.kind, {this.cell, this.bit = ConstantBit.x});
+
+  /// The kind of driver.
+  final DriverKind kind;
+
+  /// The index of the driving cell in [EnableNetlistScan.cells], for a
+  /// [DriverKind.flop], [DriverKind.blackBox] or [DriverKind.logic].
+  final int? cell;
+
+  /// The bit the driver drives: the input bit after looking through wires.
+  final int bit;
+}
+
+/// Who drives what in a scan.
+abstract final class EnableDrivers {
+  /// [bit] with every `$pos` and `$buf` in front of it looked through.
+  static int root(EnableNetlistScan scan, int bit) {
+    var b = bit;
+    final seen = <int>{};
+    while (!ConstantBit.isConstant(b) && seen.add(b)) {
+      final next = scan.through[b];
+      if (next == null) break;
+      b = next;
+    }
+    return b;
+  }
+
+  /// The **driver classification**: what drives [bit] in [scan].
+  static BitDriver classify(EnableNetlistScan scan, int bit) {
+    final b = root(scan, bit);
+    if (ConstantBit.isConstant(b)) {
+      return BitDriver(DriverKind.constant, bit: b);
+    }
+    if (scan.inputs.contains(b)) return BitDriver(DriverKind.input, bit: b);
+    final index = scan.driverOf[b];
+    if (index == null) return BitDriver(DriverKind.undriven, bit: b);
+    final cell = scan.cells[index];
+    if (cell.isFlop) return BitDriver(DriverKind.flop, cell: index, bit: b);
+    if (!cell.type.startsWith(r'$')) {
+      return BitDriver(DriverKind.blackBox, cell: index, bit: b);
+    }
+    return BitDriver(DriverKind.logic, cell: index, bit: b);
+  }
+
+  /// For each enable bit (after [root]), the flip-flop cells it enables and
+  /// the flip-flops they hold.
+  static Map<int, ({int registers, int flipFlops})> enables(
+    EnableNetlistScan scan,
+  ) {
+    final out = <int, ({int registers, int flipFlops})>{};
+    for (final cell in scan.cells) {
+      final en = cell.enable;
+      if (en == null || !cell.isFlop) continue;
+      final r = root(scan, en);
+      final was = out[r];
+      out[r] = (
+        registers: (was?.registers ?? 0) + 1,
+        flipFlops: (was?.flipFlops ?? 0) + cell.flipFlops,
+      );
+    }
+    return out;
+  }
+
+  /// What a user reads for a cell type: `a compare`, `a multiplexer`.
+  static String describe(String type) {
+    const compares = <String>{
+      r'$eq',
+      r'$ne',
+      r'$eqx',
+      r'$nex',
+      r'$lt',
+      r'$le',
+      r'$gt',
+      r'$ge',
+    };
+    if (compares.contains(type)) return 'a compare';
+    if (type == r'$mux' || type == r'$pmux' || type == r'$bmux') {
+      return 'a multiplexer';
+    }
+    if (type.contains('latch') || type.contains('LATCH')) return 'a latch';
+    if (type == r'$add' || type == r'$sub') return 'an adder';
+    return 'logic';
+  }
+}
+
+/// The signal-name patterns of `netlist/strobe-from-logic`.
+///
+/// Each pattern is matched against a signal's last name part (`tick` in
+/// `u_uart.tick`), ignoring case:
+///
+/// - with a `*` or `?` it is a glob over the whole name: `strobe*` matches
+///   `strobe` and `strobe_54`, `*_ce` matches `mul_ce`;
+/// - without one it is a word, matched against the name's `_`-separated
+///   parts: `tick` matches `tick`, `tick_1us`, `btn_tick` and `tick_bad`,
+///   and `clk_en` matches `clk_en` and `core_clk_en`, but not `ticker`.
+///
+/// A name with a counting part, [counterParts], is never a strobe:
+/// `tick_cnt`, `strobe_count` and `last_ticks` count ticks.
+@immutable
+class StrobeNamePatterns {
+  /// The matcher for [patterns]. Blank entries are dropped.
+  factory StrobeNamePatterns(List<String> patterns) {
+    final kept = <String>[
+      for (final p in patterns)
+        if (p.trim().isNotEmpty) p.trim(),
+    ];
+    return StrobeNamePatterns._(
+      List<String>.unmodifiable(kept),
+      List.unmodifiable(<bool Function(String, List<String>)>[
+        for (final p in kept) _matcherFor(p.toLowerCase()),
+      ]),
+    );
+  }
+
+  const StrobeNamePatterns._(this.patterns, this._matchers);
+
+  /// The patterns as given.
+  final List<String> patterns;
+
+  final List<bool Function(String leaf, List<String> parts)> _matchers;
+
+  /// The patterns a project starts with.
+  static const List<String> defaults = <String>[
+    'tick',
+    '*_tick',
+    'strobe*',
+    '*_stb',
+    '*_ce',
+    'clk_en',
+  ];
+
+  /// Name parts that make a name a count, never a strobe.
+  static const Set<String> counterParts = <String>{
+    'cnt',
+    'count',
+    'counter',
+    'ticks',
+  };
+
+  static bool Function(String, List<String>) _matcherFor(String pattern) {
+    if (pattern.contains('*') || pattern.contains('?')) {
+      final regex = RegExp(
+        '^${pattern.split('').map((c) => switch (c) {
+          '*' => '.*',
+          '?' => '.',
+          _ => RegExp.escape(c),
+        }).join()}\$',
+      );
+      return (leaf, _) => regex.hasMatch(leaf);
+    }
+    final words = pattern.split('_');
+    return (_, parts) {
+      for (var i = 0; i + words.length <= parts.length; i++) {
+        var all = true;
+        for (var j = 0; j < words.length && all; j++) {
+          all = parts[i + j] == words[j];
+        }
+        if (all) return true;
+      }
+      return false;
+    };
+  }
+
+  /// [name]'s last part, without a trailing array index: `tick` for
+  /// `gen[2].u_rx.tick`, `stb` for `lane.stb[3]`.
+  static String leafOf(String name) {
+    final dot = name.lastIndexOf('.');
+    var leaf = dot < 0 ? name : name.substring(dot + 1);
+    final bracket = leaf.indexOf('[');
+    if (bracket > 0) leaf = leaf.substring(0, bracket);
+    return leaf;
+  }
+
+  /// Whether [name] (a full flattened name) is a strobe by these patterns.
+  bool matches(String name) {
+    final leaf = leafOf(name).toLowerCase();
+    final parts = leaf.split('_');
+    if (parts.any(counterParts.contains)) return false;
+    for (final m in _matchers) {
+      if (m(leaf, parts)) return true;
+    }
+    return false;
+  }
+}
+
+/// The project settings of the two enable rules, under
+/// `perEngineOptions.netlist`.
+abstract final class EnableRuleSettings {
+  /// The patterns [options] gives under [NetlistRules.strobeNamesOption]
+  /// (the defaults when absent), or the problem with what it gives: a value
+  /// that is not a list of strings, or a list with no pattern in it. A
+  /// problem is said, never read as "no names", which would turn the rule
+  /// off without a word.
+  static ({StrobeNamePatterns? patterns, String? problem}) strobeNames(
+    Map<String, Object?> options,
+  ) {
+    const key = NetlistRules.strobeNamesOption;
+    final raw = options[key];
+    if (raw == null) {
+      return (
+        patterns: StrobeNamePatterns(StrobeNamePatterns.defaults),
+        problem: null,
+      );
+    }
+    if (raw is! List || raw.any((e) => e is! String)) {
+      return (
+        patterns: null,
+        problem:
+            'perEngineOptions.netlist.$key must be a list of signal-name '
+            'patterns, such as ["tick", "*_stb"], but it is ${_shown(raw)}.',
+      );
+    }
+    final patterns = StrobeNamePatterns(raw.cast<String>());
+    if (patterns.patterns.isEmpty) {
+      return (
+        patterns: null,
+        problem:
+            'perEngineOptions.netlist.$key names no pattern, so no signal '
+            'could be checked. Remove it to use the defaults '
+            '(${StrobeNamePatterns.defaults.join(', ')}), or list the '
+            'names your design uses.',
+      );
+    }
+    return (patterns: patterns, problem: null);
+  }
+
+  /// The threshold [options] gives under [NetlistRules.enableFanOutOption]
+  /// (the default when absent), or the problem with what it gives: anything
+  /// but a whole number of 1 or more.
+  static ({int? threshold, String? problem}) enableFanOut(
+    Map<String, Object?> options,
+  ) {
+    const key = NetlistRules.enableFanOutOption;
+    final raw = options[key];
+    if (raw == null) {
+      return (threshold: EnableFromLogicRule.defaultThreshold, problem: null);
+    }
+    if (raw is int && raw >= 1) return (threshold: raw, problem: null);
+    return (
+      threshold: null,
+      problem:
+          'perEngineOptions.netlist.$key must be a whole number of 1 or '
+          'more, the registers a net must be the enable of to be reported, '
+          'but it is ${_shown(raw)}.',
+    );
+  }
+
+  static String _shown(Object? raw) => raw is String ? '"$raw"' : '$raw';
+}
+
+/// One finding of either enable rule.
+@immutable
+class EnableFinding {
+  /// Creates the finding.
+  const EnableFinding({
+    required this.rule,
+    required this.module,
+    required this.driverType,
+    required this.fanOut,
+    required this.registers,
+    required this.flipFlops,
+    this.signal,
+    this.net,
+    this.span,
+    this.declaration,
+    this.instances = 1,
+  });
+
+  /// `netlist/strobe-from-logic` or `netlist/enable-from-logic`.
+  final NetlistRule rule;
+
+  /// The top module.
+  final String module;
+
+  /// The signal's last name part (`tick_bad`), or `null` for a net the
+  /// design never named.
+  final String? signal;
+
+  /// The signal's full flattened name (`u_rx.tick`), or `null` when unnamed.
+  final String? net;
+
+  /// The Yosys type of the cell that drives it (`$eq`).
+  final String driverType;
+
+  /// Where that cell is in the source, or `null` when Yosys recorded none.
+  final CdcSourceSpan? span;
+
+  /// Where the signal is declared, or `null`.
+  final CdcSourceSpan? declaration;
+
+  /// How many cell input pins read it.
+  final int fanOut;
+
+  /// How many flip-flop cells (registers) it is the enable of.
+  final int registers;
+
+  /// How many flip-flops those registers hold.
+  final int flipFlops;
+
+  /// How many instances of the same source line it stands for: after
+  /// flattening each instance has its own copy.
+  final int instances;
+}
+
+/// `netlist/strobe-from-logic`: the name mode.
+abstract final class StrobeFromLogicRule {
+  /// The findings for [scan] under [patterns].
+  ///
+  /// One per driving cell: a signal and its aliases (a port of an instance
+  /// connected to it) are one finding under the shortest name. The same
+  /// source line in several instances is one finding that counts them.
+  ///
+  /// [classify] exists for the mutation proof only; every caller leaves it
+  /// at its default.
+  static List<EnableFinding> findings(
+    EnableNetlistScan scan,
+    StrobeNamePatterns patterns, {
+    @visibleForTesting
+    BitDriver Function(EnableNetlistScan, int) classify =
+        EnableDrivers.classify,
+  }) {
+    final enables = EnableDrivers.enables(scan);
+    // Driven bit -> its driver and the best-named signal on it. Keyed by
+    // the driven bit (after looking through wires), which names one driver.
+    final byDriver = <int, (BitDriver, ScannedNet)>{};
+    for (final net in scan.nets) {
+      if (!patterns.matches(net.name)) continue;
+      BitDriver? logic;
+      for (final bit in net.bits) {
+        final d = classify(scan, bit);
+        if (d.kind == DriverKind.logic) {
+          logic = d;
+          break;
+        }
+      }
+      if (logic == null) continue;
+      final held = byDriver[logic.bit];
+      if (held == null || _better(net, held.$2, _spanOf(scan, logic.cell))) {
+        byDriver[logic.bit] = (logic, net);
+      }
+    }
+    final raw = <EnableFinding>[
+      for (final (driver, net) in byDriver.values)
+        _finding(
+          NetlistRules.strobeFromLogic,
+          scan,
+          driver.cell,
+          net,
+          _fanOut(scan, net.bits),
+          _enablesOf(scan, net.bits, enables),
+        ),
+    ];
+    return _collapseInstances(raw);
+  }
+}
+
+/// `netlist/enable-from-logic`: the structural mode.
+abstract final class EnableFromLogicRule {
+  /// The fan-out threshold a project starts with: a net driven by logic is
+  /// reported when it is the enable of at least this many registers.
+  ///
+  /// Chosen on cv32e40p (OpenHW, flattened, Yosys 0.69 with yosys-slang),
+  /// a CPU whose enables are pipeline stalls and handshakes,
+  /// logic by design: of its 135 enables driven by logic, 5 reach two or
+  /// more registers, 4 reach three, 2 reach four and none reaches five, so
+  /// four reports the two widest shared enables and leaves the rest of a
+  /// design like it quiet. Counting flip-flops instead of registers does not
+  /// separate a shared enable from logic at the point of use: 62 of the 135
+  /// reach 32 flip-flops, each a 32-bit register-file word behind its own
+  /// write decode. A starting point, to tune on real designs.
+  static const int defaultThreshold = 4;
+
+  /// The **threshold comparison**: whether an enable of [registers]
+  /// registers is reported under [threshold].
+  static bool meetsThreshold(int registers, int threshold) =>
+      registers >= threshold;
+
+  /// The findings for [scan] at [threshold].
+  ///
+  /// [classify] and [meets] exist for the mutation proof only; every caller
+  /// leaves them at their defaults.
+  static List<EnableFinding> findings(
+    EnableNetlistScan scan,
+    int threshold, {
+    @visibleForTesting
+    BitDriver Function(EnableNetlistScan, int) classify =
+        EnableDrivers.classify,
+    @visibleForTesting bool Function(int, int) meets = meetsThreshold,
+  }) {
+    final enables = EnableDrivers.enables(scan);
+    final flagged = <int, int?>{}; // enable bit -> driving cell
+    for (final MapEntry(key: bit, value: count) in enables.entries) {
+      if (!meets(count.registers, threshold)) continue;
+      final d = classify(scan, bit);
+      if (d.kind != DriverKind.logic) continue;
+      flagged[bit] = d.cell;
+    }
+    if (flagged.isEmpty) return const <EnableFinding>[];
+
+    // The best name each flagged bit has, if any.
+    final names = <int, ScannedNet>{};
+    for (final net in scan.nets) {
+      for (final b in net.bits) {
+        if (ConstantBit.isConstant(b)) continue;
+        final r = EnableDrivers.root(scan, b);
+        if (!flagged.containsKey(r)) continue;
+        final held = names[r];
+        if (held == null || _better(net, held, _spanOf(scan, flagged[r]))) {
+          names[r] = net;
+        }
+      }
+    }
+    final raw = <EnableFinding>[
+      for (final MapEntry(key: bit, value: cellIndex) in flagged.entries)
+        _finding(
+          NetlistRules.enableFromLogic,
+          scan,
+          cellIndex,
+          names[bit],
+          _fanOut(scan, <int>[bit]),
+          enables[bit]!,
+        ),
+    ];
+    return _collapseInstances(raw);
+  }
+}
+
+/// Where the cell at [index] is in the source, if anywhere.
+CdcSourceSpan? _spanOf(EnableNetlistScan scan, int? index) =>
+    index == null ? null : CdcSourceSpan.parse(scan.cells[index].src);
+
+EnableFinding _finding(
+  NetlistRule rule,
+  EnableNetlistScan scan,
+  int? cellIndex,
+  ScannedNet? net,
+  int fanOut,
+  ({int registers, int flipFlops}) enables,
+) {
+  final cell = cellIndex == null ? null : scan.cells[cellIndex];
+  final declaration = CdcSourceSpan.parse(net?.src);
+  return EnableFinding(
+    rule: rule,
+    module: scan.module,
+    signal: net == null ? null : StrobeNamePatterns.leafOf(net.name),
+    net: net?.name,
+    // A logic driver always has a cell; without one the type is unknown
+    // rather than the finding dropped.
+    driverType: cell?.type ?? '?',
+    span: _spanOf(scan, cellIndex) ?? declaration,
+    declaration: declaration,
+    fanOut: fanOut,
+    registers: enables.registers,
+    flipFlops: enables.flipFlops,
+  );
+}
+
+/// The cell input pins reading [bits] (each bit once).
+int _fanOut(EnableNetlistScan scan, List<int> bits) {
+  var total = 0;
+  for (final b in bits.toSet()) {
+    if (ConstantBit.isConstant(b)) continue;
+    total += scan.loads[b] ?? 0;
+  }
+  return total;
+}
+
+({int registers, int flipFlops}) _enablesOf(
+  EnableNetlistScan scan,
+  List<int> bits,
+  Map<int, ({int registers, int flipFlops})> enables,
+) {
+  var registers = 0;
+  var flipFlops = 0;
+  for (final b in <int>{
+    for (final b in bits)
+      if (!ConstantBit.isConstant(b)) EnableDrivers.root(scan, b),
+  }) {
+    final e = enables[b];
+    if (e == null) continue;
+    registers += e.registers;
+    flipFlops += e.flipFlops;
+  }
+  return (registers: registers, flipFlops: flipFlops);
+}
+
+/// Whether [a] is the better of two names for one net driven by the cell at
+/// [driver]. After flattening, a net driven inside an instance also carries
+/// the names of the ports it reaches above (`u_rx.tick` and the parent's
+/// `uart_tick`); the name to show is the one in the driver's own module,
+/// which Yosys does not record. Taken as: declared in the driver's file at
+/// or before its line, the nearest such first (a module declares a signal
+/// above the logic that drives it); then declared in the driver's file;
+/// then fewer hierarchy levels, shorter, first in order.
+bool _better(ScannedNet a, ScannedNet b, CdcSourceSpan? driver) {
+  final ra = _proximity(a, driver);
+  final rb = _proximity(b, driver);
+  if (ra != rb) return ra < rb;
+  final da = '.'.allMatches(a.name).length;
+  final db = '.'.allMatches(b.name).length;
+  if (da != db) return da < db;
+  if (a.name.length != b.name.length) return a.name.length < b.name.length;
+  return a.name.compareTo(b.name) < 0;
+}
+
+/// Lower is nearer: the lines from [net]'s declaration down to [driver] in
+/// the same file, else a large constant for the same file below the driver,
+/// else a larger one.
+int _proximity(ScannedNet net, CdcSourceSpan? driver) {
+  const sameFileBelow = 1000000000;
+  const elsewhere = 2000000000;
+  final declared = CdcSourceSpan.parse(net.src);
+  if (driver == null || declared == null || declared.file != driver.file) {
+    return elsewhere;
+  }
+  final above = driver.line - declared.line;
+  return above >= 0 ? above : sameFileBelow;
+}
+
+/// One finding per source line, signal name and driver: flattening gives
+/// each instance its own copy of a block, and the fix is made once, in the
+/// source. The kept finding has the largest fan-out of the group and counts
+/// its instances.
+List<EnableFinding> _collapseInstances(List<EnableFinding> findings) {
+  final groups = <String, List<EnableFinding>>{};
+  for (final f in findings) {
+    final s = f.span;
+    final key = [
+      s?.file ?? '',
+      s?.line ?? 0,
+      s?.column ?? 0,
+      f.signal ?? '',
+      f.driverType,
+    ].join('\u0000');
+    (groups[key] ??= <EnableFinding>[]).add(f);
+  }
+  final out = <EnableFinding>[];
+  for (final group in groups.values) {
+    group.sort((a, b) {
+      final byRegisters = b.registers.compareTo(a.registers);
+      if (byRegisters != 0) return byRegisters;
+      final byFanOut = b.fanOut.compareTo(a.fanOut);
+      if (byFanOut != 0) return byFanOut;
+      return (a.net ?? '').compareTo(b.net ?? '');
+    });
+    final kept = group.first;
+    out.add(
+      group.length == 1
+          ? kept
+          : EnableFinding(
+              rule: kept.rule,
+              module: kept.module,
+              signal: kept.signal,
+              net: kept.net,
+              driverType: kept.driverType,
+              span: kept.span,
+              declaration: kept.declaration,
+              fanOut: kept.fanOut,
+              registers: kept.registers,
+              flipFlops: kept.flipFlops,
+              instances: group.length,
+            ),
+    );
+  }
+  // Source order, so a run lists findings the same way every time.
+  out.sort((a, b) {
+    final fa = a.span?.file ?? '';
+    final fb = b.span?.file ?? '';
+    if (fa != fb) return fa.compareTo(fb);
+    final la = a.span?.line ?? 0;
+    final lb = b.span?.line ?? 0;
+    if (la != lb) return la.compareTo(lb);
+    final ca = a.span?.column ?? 0;
+    final cb = b.span?.column ?? 0;
+    if (ca != cb) return ca.compareTo(cb);
+    return (a.signal ?? '').compareTo(b.signal ?? '');
+  });
+  return out;
+}

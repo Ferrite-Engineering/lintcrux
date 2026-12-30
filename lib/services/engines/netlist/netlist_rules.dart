@@ -15,9 +15,10 @@ enum NetlistStage {
   /// on, which later passes (`opt_dff`, `flatten`) move or drop.
   proc,
 
-  /// After `proc; flatten; opt_expr; opt_clean; opt_dff`: one module,
-  /// flip-flops in their final shape, a hold turned into an enable. For
-  /// rules about registers, resets and enables.
+  /// After `proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean`: one
+  /// module, flip-flops in their final shape, a hold turned into an enable on
+  /// the flip-flop's EN pin. For rules about registers, resets and enables.
+  /// No `opt_merge`: two equal expressions stay two nets, as written.
   flattened,
 }
 
@@ -74,11 +75,35 @@ abstract final class NetlistRules {
     NetlistStage.flattened,
   );
 
+  /// `netlist/strobe-from-logic`: a signal named as a tick, strobe or clock
+  /// enable ([strobeNamesOption]) that logic drives, not a flop.
+  static const NetlistRule strobeFromLogic = NetlistRule._(
+    'strobe-from-logic',
+    NetlistStage.flattened,
+  );
+
+  /// `netlist/enable-from-logic`: a net that is the enable of at least
+  /// [enableFanOutOption] registers and that logic drives, not a flop.
+  static const NetlistRule enableFromLogic = NetlistRule._(
+    'enable-from-logic',
+    NetlistStage.flattened,
+  );
+
   /// Every rule, in the order findings are reported.
   static const List<NetlistRule> all = <NetlistRule>[
     initialValue,
     unresetControl,
+    strobeFromLogic,
+    enableFromLogic,
   ];
+
+  /// The per-engine option that lists the signal-name patterns of
+  /// [strobeFromLogic]; absent means `StrobeNamePatterns.defaults`.
+  static const String strobeNamesOption = 'strobeNames';
+
+  /// The per-engine option that holds the fan-out threshold of
+  /// [enableFromLogic]; absent means `EnableFromLogicRule.defaultThreshold`.
+  static const String enableFanOutOption = 'enableFanOut';
 
   /// The rule called [name] (`initial-value` or `netlist/initial-value`), or
   /// `null` for a name no rule has.

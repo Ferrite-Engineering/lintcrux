@@ -26,6 +26,7 @@ import 'package:path/path.dart' as p;
 import 'unreset_control_expected.dart';
 
 const _fixture = 'test/fixtures/systemverilog/netlist_initial_value';
+const _strobeFixture = 'test/fixtures/systemverilog/netlist_strobe';
 
 String? _suiteYosys() {
   final exe = Platform.isWindows ? 'yosys.exe' : 'yosys';
@@ -179,6 +180,78 @@ void main() {
           expect(v.ruleId, 'netlist/unreset-control');
           expect(v.location.file, source);
         }
+      },
+      tags: 'oss-cad-live',
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+  }
+
+  // lintcrux#72 over the same real Yosys: the issue example in name mode
+  // gives exactly tick_bad, at its compare on line 13; the structural
+  // fixture at the default threshold gives exactly the compare on line 34
+  // that is the enable of four registers (both from the RTL, see
+  // test/fixtures/systemverilog/netlist_strobe/PROVENANCE.md).
+  for (final c in <({String design, String top, String rule, int line})>[
+    (design: 'strobe', top: 'strobe', rule: 'strobe-from-logic', line: 13),
+    (design: 'fanout', top: 'fanout', rule: 'enable-from-logic', line: 34),
+  ]) {
+    test(
+      '${c.design} gives exactly one netlist/${c.rule} finding, on line '
+      '${c.line}',
+      () async {
+        final yosys = _suiteYosys();
+        final hasSlang =
+            yosys != null &&
+            await YosysAvailabilityService(
+              executableNameOverride: yosys,
+            ).probeSlang();
+        if (!hasSlang) {
+          const reason =
+              'no Yosys with yosys-slang; set OSS_CAD_SUITE or put the OSS '
+              'CAD Suite on PATH';
+          if (Platform.environment['NETLIST_LIVE_REQUIRED'] == '1') {
+            fail('NETLIST_LIVE_REQUIRED=1 and $reason');
+          }
+          markTestSkipped(reason);
+          return;
+        }
+        final root = p.join(scratch.path, 'project');
+        Directory(root).createSync(recursive: true);
+        final source = File(
+          p.join(_strobeFixture, '${c.design}.sv'),
+        ).copySync(p.join(root, '${c.design}.sv')).path;
+
+        final violations = await NetlistEngine()
+            .run(
+              LintRunRequest(
+                sourceFiles: <String>[source],
+                sourceLanguages: <String, HdlLanguage>{
+                  source: HdlLanguage.systemVerilog,
+                },
+                binary: EngineBinaryConfig(
+                  source: EngineBinarySource.custom,
+                  path: yosys,
+                ),
+                language: HdlLanguage.systemVerilog,
+                topModule: c.top,
+                projectRoot: root,
+                options: <String, Object?>{
+                  'rules': <String>[c.rule],
+                },
+              ),
+            )
+            .toList();
+
+        final failures = violations.where((v) => v.isAnalysisFailure);
+        expect(
+          failures,
+          isEmpty,
+          reason: failures.map((v) => v.message).join(),
+        );
+        expect(violations, hasLength(1));
+        expect(violations.single.ruleId, 'netlist/${c.rule}');
+        expect(violations.single.location.file, source);
+        expect(violations.single.location.line, c.line);
       },
       tags: 'oss-cad-live',
       timeout: const Timeout(Duration(minutes: 5)),

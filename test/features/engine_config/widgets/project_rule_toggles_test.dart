@@ -18,7 +18,8 @@ import 'package:path/path.dart' as p;
 // Settings > Engines: the switch that turns `netlist/initial-value` on for
 // the open project writes the one line a user could write by hand
 // (`perEngineOptions.netlist.rules`), and turning it off leaves the file as
-// it was.
+// it was. The settings of lintcrux#72's rules (`strobeNames`,
+// `enableFanOut`) are fields that write their own line the same way.
 
 void main() {
   late Directory tmp;
@@ -119,6 +120,14 @@ void main() {
   );
   Finder switchIn(Finder row) =>
       find.descendant(of: row, matching: find.byType(Switch));
+  final namesField = find.descendant(
+    of: find.byKey(const ValueKey('projectOption-strobeNames')),
+    matching: find.byType(TextField),
+  );
+  final fanOutField = find.descendant(
+    of: find.byKey(const ValueKey('projectOption-enableFanOut')),
+    matching: find.byType(TextField),
+  );
 
   testWidgets('the rule starts off, and its switch writes it to the project '
       'file and back', (tester) async {
@@ -188,10 +197,92 @@ void main() {
     await pump(tester, withProject: false);
     final l10n = L10N.of(tester.element(find.byType(ProjectRuleToggles)));
     expect(find.text(l10n.engineConfigProjectRulesNoProject), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(4));
     for (final s in tester.widgetList<Switch>(find.byType(Switch))) {
       expect(s.onChanged, isNull);
     }
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(tester.widget<TextField>(namesField).enabled, isFalse);
+    expect(tester.widget<TextField>(fanOutField).enabled, isFalse);
+  });
+
+  testWidgets('the lintcrux#72 rules have a switch each, and their settings '
+      'a field beside them', (tester) async {
+    await pump(tester);
+    expect(find.text('netlist/strobe-from-logic'), findsOneWidget);
+    expect(find.text('netlist/enable-from-logic'), findsOneWidget);
+    // Empty fields: the hints show the defaults the rules then use.
+    expect(
+      tester.widget<TextField>(namesField).decoration?.hintText,
+      'tick, *_tick, strobe*, *_stb, *_ce, clk_en',
+    );
+    expect(tester.widget<TextField>(fanOutField).decoration?.hintText, '4');
+  });
+
+  testWidgets('the fan-out threshold is saved as a number, and clearing it '
+      'removes the line', (tester) async {
+    final container = await pump(tester);
+    await tester.enterText(fanOutField, '12');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(
+      container.read(currentProjectProvider)!.perEngineOptions['netlist'],
+      <String, Object?>{'enableFanOut': 12},
+    );
+    expect(
+      (onDisk()['perEngineOptions'] as Map<String, dynamic>)['netlist'],
+      <String, Object?>{'enableFanOut': 12},
+    );
+
+    await tester.enterText(fanOutField, '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(onDisk()['perEngineOptions'], <String, Object?>{
+      'verilator': <String, Object?>{'wall': true},
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a threshold that is not a whole number of 1 or more is not '
+      'saved, and the field says why', (tester) async {
+    final container = await pump(tester);
+    final l10n = L10N.of(tester.element(find.byType(ProjectRuleToggles)));
+    for (final bad in <String>['0', '-3', '2.5', 'many']) {
+      await tester.enterText(fanOutField, bad);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await settleWrites(tester, container);
+      expect(
+        find.text(l10n.engineConfigEnableFanOutInvalid),
+        findsOneWidget,
+        reason: bad,
+      );
+      expect(
+        container.read(currentProjectProvider)!.perEngineOptions,
+        isNot(contains('netlist')),
+        reason: bad,
+      );
+    }
+    expect(onDisk()['perEngineOptions'], <String, Object?>{
+      'verilator': <String, Object?>{'wall': true},
+    });
+  });
+
+  testWidgets('the signal names are saved as a list of patterns', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    await tester.enterText(namesField, 'tick, *_stb  pulse');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(
+      (onDisk()['perEngineOptions'] as Map<String, dynamic>)['netlist'],
+      <String, Object?>{
+        'strobeNames': <String>['tick', '*_stb', 'pulse'],
+      },
+    );
   });
 
   group('locale sweep', () {
@@ -210,9 +301,17 @@ void main() {
           l10n.engineConfigProjectRulesHelp,
           l10n.engineConfigRuleInitialValueHelp,
           l10n.engineConfigRuleUnresetControlHelp,
+          l10n.engineConfigRuleStrobeFromLogicHelp,
+          l10n.engineConfigRuleEnableFromLogicHelp,
+          l10n.engineConfigStrobeNamesLabel,
+          l10n.engineConfigStrobeNamesHelp,
+          l10n.engineConfigEnableFanOutLabel,
+          l10n.engineConfigEnableFanOutHelp(4),
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
+          expect(text, isNot(contains('—')), reason: 'no em dashes');
         }
+        expect(l10n.engineConfigEnableFanOutHelp(4), contains('4'));
         expect(l10n.engineConfigRuleInitialValueHelp, contains('EX2478'));
         expect(tester.takeException(), isNull);
       });

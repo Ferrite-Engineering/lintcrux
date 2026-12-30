@@ -1,0 +1,619 @@
+{
+  "creator": "Yosys 0.69+286 (git sha1 37f25dae9, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "modules": {
+    "hier": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "hier.sv:21.8"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 3, 4, 5, 6, 7, 8, 9, 10 ]
+        },
+        "a0": {
+          "direction": "output",
+          "bits": [ 11, 12, 13, 14, 15, 16, 17, 18 ]
+        },
+        "a1": {
+          "direction": "output",
+          "bits": [ 19, 20, 21, 22, 23, 24, 25, 26 ]
+        },
+        "a2": {
+          "direction": "output",
+          "bits": [ 27, 28, 29, 30, 31, 32, 33, 34 ]
+        },
+        "a3": {
+          "direction": "output",
+          "bits": [ 35, 36, 37, 38, 39, 40, 41, 42 ]
+        },
+        "b0": {
+          "direction": "output",
+          "bits": [ 43, 44, 45, 46, 47, 48, 49, 50 ]
+        },
+        "b1": {
+          "direction": "output",
+          "bits": [ 51, 52, 53, 54, 55, 56, 57, 58 ]
+        },
+        "b2": {
+          "direction": "output",
+          "bits": [ 59, 60, 61, 62, 63, 64, 65, 66 ]
+        },
+        "b3": {
+          "direction": "output",
+          "bits": [ 67, 68, 69, 70, 71, 72, 73, 74 ]
+        },
+        "line_stb": {
+          "direction": "output",
+          "bits": [ 75 ]
+        }
+      },
+      "cells": {
+        "$1": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000011",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000011",
+            "Y_WIDTH": "00000000000000000000000000000011"
+          },
+          "attributes": {
+            "src": "hier.sv:11.33-11.43"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 76, 77, 78 ],
+            "B": [ "1", "0", "0" ],
+            "Y": [ 79, 80, 81 ]
+          }
+        },
+        "$17": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000011",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000011",
+            "Y_WIDTH": "00000000000000000000000000000011"
+          },
+          "attributes": {
+            "src": "hier.sv:11.33-11.43"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 82, 83, 84 ],
+            "B": [ "1", "0", "0" ],
+            "Y": [ 85, 86, 87 ]
+          }
+        },
+        "$18": {
+          "hide_name": 1,
+          "type": "$eq",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000011",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000011",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "hier.sv:12.16-12.27"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 82, 83, 84 ],
+            "B": [ "1", "1", "1" ],
+            "Y": [ 88 ]
+          }
+        },
+        "$2": {
+          "hide_name": 1,
+          "type": "$eq",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000011",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000011",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "hier.sv:12.16-12.27"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 76, 77, 78 ],
+            "B": [ "1", "1", "1" ],
+            "Y": [ 75 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$17": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 59, 60, 61, 62, 63, 64, 65, 66 ],
+            "EN": [ 88 ],
+            "Q": [ 67, 68, 69, 70, 71, 72, 73, 74 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$18": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 3, 4, 5, 6, 7, 8, 9, 10 ],
+            "EN": [ 75 ],
+            "Q": [ 11, 12, 13, 14, 15, 16, 17, 18 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$19": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 11, 12, 13, 14, 15, 16, 17, 18 ],
+            "EN": [ 75 ],
+            "Q": [ 19, 20, 21, 22, 23, 24, 25, 26 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$20": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 19, 20, 21, 22, 23, 24, 25, 26 ],
+            "EN": [ 75 ],
+            "Q": [ 27, 28, 29, 30, 31, 32, 33, 34 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$21": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 27, 28, 29, 30, 31, 32, 33, 34 ],
+            "EN": [ 75 ],
+            "Q": [ 35, 36, 37, 38, 39, 40, 41, 42 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$22": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 3, 4, 5, 6, 7, 8, 9, 10 ],
+            "EN": [ 88 ],
+            "Q": [ 43, 44, 45, 46, 47, 48, 49, 50 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$23": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 43, 44, 45, 46, 47, 48, 49, 50 ],
+            "EN": [ 88 ],
+            "Q": [ 51, 52, 53, 54, 55, 56, 57, 58 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$24": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "hier.sv:13.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 51, 52, 53, 54, 55, 56, 57, 58 ],
+            "EN": [ 88 ],
+            "Q": [ 59, 60, 61, 62, 63, 64, 65, 66 ]
+          }
+        },
+        "$driver$u_a.cnt": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000011"
+          },
+          "attributes": {
+            "src": "hier.sv:11.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 79, 80, 81 ],
+            "Q": [ 76, 77, 78 ]
+          }
+        },
+        "$driver$u_b.cnt": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000011"
+          },
+          "attributes": {
+            "src": "hier.sv:11.1"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 85, 86, 87 ],
+            "Q": [ 82, 83, 84 ]
+          }
+        }
+      },
+      "netnames": {
+        "$17y": {
+          "hide_name": 1,
+          "bits": [ 85, 86, 87 ],
+          "attributes": {
+          }
+        },
+        "$1y": {
+          "hide_name": 1,
+          "bits": [ 79, 80, 81 ],
+          "attributes": {
+          }
+        },
+        "a0": {
+          "hide_name": 0,
+          "bits": [ 11, 12, 13, 14, 15, 16, 17, 18 ],
+          "attributes": {
+            "hdlname": "a0",
+            "src": "hier.sv:24.22"
+          }
+        },
+        "a1": {
+          "hide_name": 0,
+          "bits": [ 19, 20, 21, 22, 23, 24, 25, 26 ],
+          "attributes": {
+            "hdlname": "a1",
+            "src": "hier.sv:25.22"
+          }
+        },
+        "a2": {
+          "hide_name": 0,
+          "bits": [ 27, 28, 29, 30, 31, 32, 33, 34 ],
+          "attributes": {
+            "hdlname": "a2",
+            "src": "hier.sv:26.22"
+          }
+        },
+        "a3": {
+          "hide_name": 0,
+          "bits": [ 35, 36, 37, 38, 39, 40, 41, 42 ],
+          "attributes": {
+            "hdlname": "a3",
+            "src": "hier.sv:27.22"
+          }
+        },
+        "b0": {
+          "hide_name": 0,
+          "bits": [ 43, 44, 45, 46, 47, 48, 49, 50 ],
+          "attributes": {
+            "hdlname": "b0",
+            "src": "hier.sv:28.22"
+          }
+        },
+        "b1": {
+          "hide_name": 0,
+          "bits": [ 51, 52, 53, 54, 55, 56, 57, 58 ],
+          "attributes": {
+            "hdlname": "b1",
+            "src": "hier.sv:29.22"
+          }
+        },
+        "b2": {
+          "hide_name": 0,
+          "bits": [ 59, 60, 61, 62, 63, 64, 65, 66 ],
+          "attributes": {
+            "hdlname": "b2",
+            "src": "hier.sv:30.22"
+          }
+        },
+        "b3": {
+          "hide_name": 0,
+          "bits": [ 67, 68, 69, 70, 71, 72, 73, 74 ],
+          "attributes": {
+            "hdlname": "b3",
+            "src": "hier.sv:31.22"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "clk",
+            "src": "hier.sv:22.22"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 3, 4, 5, 6, 7, 8, 9, 10 ],
+          "attributes": {
+            "hdlname": "d",
+            "src": "hier.sv:23.22"
+          }
+        },
+        "line_stb": {
+          "hide_name": 0,
+          "bits": [ 75 ],
+          "attributes": {
+            "hdlname": "line_stb",
+            "src": "hier.sv:32.22"
+          }
+        },
+        "u_a.clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "u_a clk",
+            "src": "hier.sv:2.22"
+          }
+        },
+        "u_a.cnt": {
+          "hide_name": 0,
+          "bits": [ 76, 77, 78 ],
+          "attributes": {
+            "hdlname": "u_a cnt",
+            "src": "hier.sv:10.13"
+          }
+        },
+        "u_a.d": {
+          "hide_name": 0,
+          "bits": [ 3, 4, 5, 6, 7, 8, 9, 10 ],
+          "attributes": {
+            "hdlname": "u_a d",
+            "src": "hier.sv:3.22"
+          }
+        },
+        "u_a.q0": {
+          "hide_name": 0,
+          "bits": [ 11, 12, 13, 14, 15, 16, 17, 18 ],
+          "attributes": {
+            "hdlname": "u_a q0",
+            "src": "hier.sv:5.22"
+          }
+        },
+        "u_a.q1": {
+          "hide_name": 0,
+          "bits": [ 19, 20, 21, 22, 23, 24, 25, 26 ],
+          "attributes": {
+            "hdlname": "u_a q1",
+            "src": "hier.sv:6.22"
+          }
+        },
+        "u_a.q2": {
+          "hide_name": 0,
+          "bits": [ 27, 28, 29, 30, 31, 32, 33, 34 ],
+          "attributes": {
+            "hdlname": "u_a q2",
+            "src": "hier.sv:7.22"
+          }
+        },
+        "u_a.q3": {
+          "hide_name": 0,
+          "bits": [ 35, 36, 37, 38, 39, 40, 41, 42 ],
+          "attributes": {
+            "hdlname": "u_a q3",
+            "src": "hier.sv:8.22"
+          }
+        },
+        "u_a.tick": {
+          "hide_name": 0,
+          "bits": [ 75 ],
+          "attributes": {
+            "hdlname": "u_a tick",
+            "src": "hier.sv:4.22"
+          }
+        },
+        "u_b.clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "u_b clk",
+            "src": "hier.sv:2.22"
+          }
+        },
+        "u_b.cnt": {
+          "hide_name": 0,
+          "bits": [ 82, 83, 84 ],
+          "attributes": {
+            "hdlname": "u_b cnt",
+            "src": "hier.sv:10.13"
+          }
+        },
+        "u_b.d": {
+          "hide_name": 0,
+          "bits": [ 3, 4, 5, 6, 7, 8, 9, 10 ],
+          "attributes": {
+            "hdlname": "u_b d",
+            "src": "hier.sv:3.22"
+          }
+        },
+        "u_b.q0": {
+          "hide_name": 0,
+          "bits": [ 43, 44, 45, 46, 47, 48, 49, 50 ],
+          "attributes": {
+            "hdlname": "u_b q0",
+            "src": "hier.sv:5.22"
+          }
+        },
+        "u_b.q1": {
+          "hide_name": 0,
+          "bits": [ 51, 52, 53, 54, 55, 56, 57, 58 ],
+          "attributes": {
+            "hdlname": "u_b q1",
+            "src": "hier.sv:6.22"
+          }
+        },
+        "u_b.q2": {
+          "hide_name": 0,
+          "bits": [ 59, 60, 61, 62, 63, 64, 65, 66 ],
+          "attributes": {
+            "hdlname": "u_b q2",
+            "src": "hier.sv:7.22"
+          }
+        },
+        "u_b.q3": {
+          "hide_name": 0,
+          "bits": [ 67, 68, 69, 70, 71, 72, 73, 74 ],
+          "attributes": {
+            "hdlname": "u_b q3",
+            "src": "hier.sv:8.22"
+          }
+        },
+        "u_b.tick": {
+          "hide_name": 0,
+          "bits": [ 88 ],
+          "attributes": {
+            "hdlname": "u_b tick",
+            "src": "hier.sv:4.22"
+          }
+        }
+      }
+    }
+  }
+}
