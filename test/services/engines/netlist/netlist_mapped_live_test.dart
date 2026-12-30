@@ -150,6 +150,16 @@ void main() {
     () async {
       final violations = await runOn('fd_prims');
       if (violations == null) return;
+      // yosys-slang refuses an instance of a module no source defines, and
+      // crux_yosys passes it no option that keeps one,
+      // so the Yosys that reads SystemVerilog with slang cannot run this
+      // design. The built-in reader's Yosys does.
+      if (violations.any((v) => v.message.contains("unknown module 'FD"))) {
+        markTestSkipped(
+          'this Yosys reads with yosys-slang, which refuses FDRE',
+        );
+        return;
+      }
       final failures = violations.where((v) => v.isAnalysisFailure);
       expect(failures, isEmpty, reason: failures.map((v) => v.message).join());
       expect(

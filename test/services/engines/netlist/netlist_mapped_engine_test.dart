@@ -146,7 +146,10 @@ void main() {
           'rules': <String>['iob-flop'],
         }),
       );
-      expect(yosys.script, contains('; flatten; opt_dff; opt_clean; '));
+      expect(
+        yosys.script,
+        contains('; flatten; opt_expr; opt_clean; opt_dff; opt_clean; '),
+      );
       expect(yosys.script, isNot(contains('hierarchy -check')));
       expect(yosys.script, isNot(contains('synth_')));
       expect(yosys.runs, 1);
@@ -358,6 +361,8 @@ void main() {
       expect(plan.extraCommands, <String>[
         'write_json /tmp/a.json',
         'flatten',
+        'opt_expr',
+        'opt_clean',
         'opt_dff',
         'opt_clean',
         'write_json /tmp/b.json',

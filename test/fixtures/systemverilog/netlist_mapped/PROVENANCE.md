@@ -6,12 +6,13 @@ Five designs for the `netlist/iob-flop` and `netlist/sync-in-srl` rules
 | File | Role |
 |---|---|
 | `iob_srl.sv` | The `iob_srl` module from lintcrux#63, verbatim (no licence header, so its line numbers stay the issue's) |
-| `srl_mixed.sv` | Written for LintCrux on 2026-12-30: a plain 4-deep shift register and a two-flop synchronizer without `ASYNC_REG` (a crossing from `clk_a` into a three-flop chain in `clk_b`) |
+| `srl_mixed.sv` | Written for LintCrux on 2026-12-30: a plain 4-deep shift register (its input `d` also feeds a flop of its own, so it is not a synchronizer input) and a two-flop synchronizer without `ASYNC_REG` (a crossing from `clk_a` into a three-flop chain in `clk_b`) |
 | `srl_port.sv` | Written for LintCrux on 2026-12-30: an `ASYNC_REG` synchronizer `s1`, `s2` whose third flop is the output port `q` itself |
 | `io_prims.sv` | Written for LintCrux on 2026-12-30: pins on `IBUFDS`, `ODDR` and `STARTUPE2`, instantiated without definitions, beside one input straight into a flop and one output straight from a flop of its own |
 | `fd_prims.sv` | Written for LintCrux on 2026-12-30: Xilinx `FDRE` and `FDCE` instantiated by hand, without definitions, at inputs and outputs |
-| `<design>.flat.json` | Yosys `write_json` after `proc; flatten; opt_dff; opt_clean`, the netlist `netlist/iob-flop` reads and `netlist/sync-in-srl` reads as the design before mapping |
+| `<design>.flat.json` | Yosys `write_json` after `proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean`, the netlist `netlist/iob-flop` reads and `netlist/sync-in-srl` reads as the design before mapping |
 | `<design>.mapped.json` | The same run's `write_json` after `synth_xilinx -flatten -top <design>` (`iob_srl`, `srl_mixed`, `srl_port`) |
+| `iob_srl.slang.mux.json` | `iob_srl` read with yosys-slang and flattened with `opt_dff; opt_clean` only (no `opt_expr`), so the enable stays a `$mux` in front of a plain flop; the engine's passes fold it into the flop |
 | `iob_srl.slang.flat.json` | The flattened netlist of `iob_srl` again, read with yosys-slang |
 
 ## Recorded
@@ -21,7 +22,7 @@ each Yosys run from this directory with relative file names:
 
 - `Yosys 0.70+post (git sha1 0c11ea098)` (Homebrew), built-in reader:
   `read_verilog -sv <design>.sv; hierarchy -check -top <design>; proc;
-  flatten; opt_dff; opt_clean; write_json <design>.flat.json`, then for
+  flatten; opt_expr; opt_clean; opt_dff; opt_clean; write_json <design>.flat.json`, then for
   `iob_srl`, `srl_mixed` and `srl_port` `synth_xilinx -flatten -top
   <design>; select <design>; write_json -selected <design>.mapped.json` in
   the same run. The engine's own `write_json` also writes the Xilinx cell
@@ -33,7 +34,7 @@ each Yosys run from this directory with relative file names:
   the same day with `--design`.
 - `Yosys 0.69+286 (git sha1 37f25dae9)` from the OSS CAD Suite 2026-10-13,
   yosys-slang built in: `read_slang --ignore-assertions iob_srl.sv;
-  hierarchy -check -top iob_srl; proc; flatten; opt_dff; opt_clean;
+  hierarchy -check -top iob_srl; proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean;
   write_json iob_srl.slang.flat.json`.
 
 The mapped netlists name the Homebrew Yosys's techmap library in the `src`
@@ -81,10 +82,10 @@ From lintcrux#63's table and a reading of the RTL:
 ## Not seen in these recordings
 
 The built-in reader's netlist has `d_q` as a `$dffe` (the enable folded in by
-`opt_dff`); the yosys-slang netlist keeps it as a plain `$dff` behind a `$mux`
-whose other input is `d_q` itself. The rule sees through both, and
-`netlist_mapped_mutation_test.dart` checks the second with the slang
-recording. No recording here has an SRL whose `src` keeps an RTL span, so the
+`opt_dff`), and so is the engine's yosys-slang netlist. Without `opt_expr`
+the yosys-slang netlist keeps it as a plain `$dff` behind a `$mux` whose other
+input is `d_q` itself (`iob_srl.slang.mux.json`). The rule sees through both,
+and `netlist_mapped_mutation_test.dart` checks the second. No recording here has an SRL whose `src` keeps an RTL span, so the
 rule's fallback match on `src` is tested on a copy of the `iob_srl` mapped
 netlist edited in the test (the SRL's output net and the input port `a`
 unnamed, an RTL span on the cell). The case where no name ties an SRL back

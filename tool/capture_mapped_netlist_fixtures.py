@@ -8,9 +8,12 @@ beside the design, the netlists the netlist engine reads for the
 `netlist/iob-flop` and `netlist/sync-in-srl` rules, with the commands the
 engine runs (`NetlistEngine.yosysPlan`):
 
-  <design>.flat.json     after `proc; flatten; opt_dff; opt_clean`
+  <design>.flat.json     after `proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean`
   <design>.mapped.json   after `synth_xilinx -flatten` on top of that
                          (iob_srl, srl_mixed and srl_port only)
+  iob_srl.slang.mux.json   the same read with yosys-slang, flattened with
+                         `opt_dff; opt_clean` only, so the enable stays a
+                         `$mux` in front of a plain flop
   iob_srl.slang.flat.json  the flattened netlist again, read with
                          yosys-slang (with --slang-yosys only)
 
@@ -62,6 +65,8 @@ def record(yosys, design, mapped, check):
         f"{hierarchy} -top {design}",
         "proc",
         "flatten",
+        "opt_expr",
+        "opt_clean",
         "opt_dff",
         "opt_clean",
         f"write_json {design}.flat.json",
@@ -85,9 +90,25 @@ def record_slang(yosys):
         "hierarchy -check -top iob_srl",
         "proc",
         "flatten",
+        "opt_expr",
+        "opt_clean",
         "opt_dff",
         "opt_clean",
         "write_json iob_srl.slang.flat.json",
+    ]
+    subprocess.run([yosys, "-q", "-p", "; ".join(commands)], cwd=FIXTURE,
+                   check=True)
+    # The engine's passes fold yosys-slang's enable mux into the flop. This
+    # recording stops before `opt_expr`, so the mux stays: the input the
+    # rule's see-through of enables is proved on.
+    commands = [
+        "read_slang --ignore-assertions iob_srl.sv",
+        "hierarchy -check -top iob_srl",
+        "proc",
+        "flatten",
+        "opt_dff",
+        "opt_clean",
+        "write_json iob_srl.slang.mux.json",
     ]
     subprocess.run([yosys, "-q", "-p", "; ".join(commands)], cwd=FIXTURE,
                    check=True)

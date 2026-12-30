@@ -107,17 +107,20 @@ void main() {
     });
   });
 
-  test('iob_srl read with yosys-slang, whose enable is a mux in front of a '
-      'plain flop, gives the same answer', () {
-    final findings = IobFlopRule.findings(
-      _module('iob_srl.slang.flat.json', 'iob_srl'),
-    );
-    expect(
-      {for (final f in findings) f.port: f.reason},
-      {for (final e in iobSrlExpected.entries) e.key: e.value.$1},
-    );
-    expect(findings.singleWhere((f) => f.port == 'din').flop, 'd_q');
-  });
+  for (final recording in <String>[
+    'iob_srl.slang.flat.json',
+    'iob_srl.slang.mux.json',
+  ]) {
+    test('iob_srl read with yosys-slang ($recording), whose enable may be a '
+        'mux in front of a plain flop, gives the same answer', () {
+      final findings = IobFlopRule.findings(_module(recording, 'iob_srl'));
+      expect(
+        {for (final f in findings) f.port: f.reason},
+        {for (final e in iobSrlExpected.entries) e.key: e.value.$1},
+      );
+      expect(findings.singleWhere((f) => f.port == 'din').flop, 'd_q');
+    });
+  }
 
   group('the exemption table', () {
     final module = _module('io_prims.flat.json', 'io_prims');

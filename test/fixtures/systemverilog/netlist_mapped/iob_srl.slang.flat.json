@@ -89,11 +89,12 @@
             "Y": [ 9 ]
           }
         },
-        "$driver$d_q": {
+        "$auto$ff.cc:337:slice$3": {
           "hide_name": 1,
-          "type": "$dff",
+          "type": "$dffe",
           "parameters": {
             "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
             "WIDTH": "00000000000000000000000000000001"
           },
           "attributes": {
@@ -102,11 +103,13 @@
           "port_directions": {
             "CLK": "input",
             "D": "input",
+            "EN": "input",
             "Q": "output"
           },
           "connections": {
             "CLK": [ 3 ],
-            "D": [ 12 ],
+            "D": [ 7 ],
+            "EN": [ 6 ],
             "Q": [ 11 ]
           }
         },
@@ -149,7 +152,7 @@
           "connections": {
             "CLK": [ 5 ],
             "D": [ 2 ],
-            "Q": [ 13 ]
+            "Q": [ 12 ]
           }
         },
         "$driver$s2": {
@@ -169,8 +172,8 @@
           },
           "connections": {
             "CLK": [ 5 ],
-            "D": [ 13 ],
-            "Q": [ 14 ]
+            "D": [ 12 ],
+            "Q": [ 13 ]
           }
         },
         "$driver$s3": {
@@ -190,41 +193,12 @@
           },
           "connections": {
             "CLK": [ 5 ],
-            "D": [ 14 ],
+            "D": [ 13 ],
             "Q": [ 10 ]
-          }
-        },
-        "$procmux$1": {
-          "hide_name": 1,
-          "type": "$mux",
-          "parameters": {
-            "WIDTH": "00000000000000000000000000000001"
-          },
-          "attributes": {
-            "src": "iob_srl.sv:14.13-14.24|iob_srl.sv:14.5-14.24"
-          },
-          "port_directions": {
-            "A": "input",
-            "B": "input",
-            "S": "input",
-            "Y": "output"
-          },
-          "connections": {
-            "A": [ 11 ],
-            "B": [ 7 ],
-            "S": [ 6 ],
-            "Y": [ 12 ]
           }
         }
       },
       "netnames": {
-        "$d_q$1": {
-          "hide_name": 1,
-          "bits": [ 12 ],
-          "attributes": {
-            "src": "iob_srl.sv:14.5-14.24"
-          }
-        },
         "a": {
           "hide_name": 0,
           "bits": [ 2 ],
@@ -307,7 +281,7 @@
         },
         "s1": {
           "hide_name": 0,
-          "bits": [ 13 ],
+          "bits": [ 12 ],
           "attributes": {
             "ASYNC_REG": "TRUE",
             "hdlname": "s1",
@@ -316,7 +290,7 @@
         },
         "s2": {
           "hide_name": 0,
-          "bits": [ 14 ],
+          "bits": [ 13 ],
           "attributes": {
             "ASYNC_REG": "TRUE",
             "hdlname": "s2",

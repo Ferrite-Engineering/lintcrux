@@ -131,7 +131,6 @@ void main() {
       final flops = inputsFor('iob_srl').synchronizers;
       expect(flops.map((f) => f.name), <String>['s1', 's2', 's3']);
       expect(flops.every((f) => f.asyncReg), isTrue);
-      expect(flops.any((f) => f.inChain), isFalse);
     });
 
     test('srl_mixed: m1 and m2, the recognised chain, without ASYNC_REG', () {

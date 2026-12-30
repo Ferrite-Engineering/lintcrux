@@ -90,7 +90,7 @@ void main() {
       // The yosys-slang netlist keeps the enable as a `$mux` before a plain
       // flop: without seeing through it, `din` reads as logic and `en` as a
       // data input.
-      final module = _module('iob_srl.slang.flat.json', 'iob_srl');
+      final module = _module('iob_srl.slang.mux.json', 'iob_srl');
       expect(iob.iobSrlOracle(IobFlopRule.findings(module)), isTrue);
       expect(
         iob.iobSrlOracle(

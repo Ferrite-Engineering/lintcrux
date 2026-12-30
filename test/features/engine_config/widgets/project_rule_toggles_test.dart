@@ -350,6 +350,8 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(picker);
+    await tester.pumpAndSettle();
     await tester.tap(picker);
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.engineConfigTargetFamilyXilinx).last);
@@ -360,6 +362,8 @@ void main() {
       'netlist': <String, Object?>{'targetFamily': 'xilinx'},
     });
 
+    await tester.ensureVisible(picker);
+    await tester.pumpAndSettle();
     await tester.tap(picker);
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.engineConfigTargetFamilyNone).last);
