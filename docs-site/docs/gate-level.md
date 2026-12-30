@@ -12,9 +12,11 @@ lintcrux top.v --top top --liberty hd_tt.lib \
          --dont-use-list drc_exclude.cells --supply-net VCCIO
 ```
 
-The engine runs whenever the run names Liberty files and has Verilog or SystemVerilog sources, whatever the project's `enabledEngineIds` says; `--engine` replaces the selection for one run. Named by `--engine gatelevel`, by `enabledEngineIds` or by an organization policy in a run that names no Liberty file, it does not run and the run says so. Only instances whose type is a cell of the Liberty files are checked, so a top in RTL with a few hand-placed cells is checked on those cells, and pure RTL is never checked.
+The engine runs whenever the run names Liberty files and has sources, whatever the project's `enabledEngineIds` says; `--engine` replaces the selection for one run. Named by `--engine gatelevel`, by `enabledEngineIds` or by an organization policy in a run that names no Liberty file, it does not run and the run says so. Only instances whose type is a cell of the Liberty files are checked, so a top in RTL with a few hand-placed cells is checked on those cells, and RTL with no such cell gives no gate-level finding.
 
-The netlist is read through Yosys (the binary set under **Settings > Engines > Yosys check**, or `--yosys-path`): each Liberty file is read for the cells' pins, then the netlist, and the design is flattened so an instance deep in the hierarchy is checked with the constants its parents pass down. A gate-level netlist of millions of cells is read as a stream, never held in memory whole.
+The netlist is read through Yosys (the binary set under **Settings > Engines > Yosys check**, or `--yosys-path`): each Liberty file is read for the cells' pins, then the sources the way the Yosys check reads them (SystemVerilog with the yosys-slang frontend when your Yosys has it, as the OSS CAD Suite's does; VHDL converted with GHDL), and the design is flattened so an instance deep in the hierarchy is checked with the constants its parents pass down. A gate-level netlist of millions of cells is read as a stream, never held in memory whole.
+
+Because the engine runs on every run with Liberty files, an RTL project that names Liberty files is read by it too. If Yosys cannot read that RTL (a SystemVerilog package design on a Yosys without yosys-slang, say, or a mixed VHDL and Verilog design whose top is Verilog), the run gives one [`gatelevel/elaboration-failed`](#elaboration-failed) and exits `3`. Use a Yosys with yosys-slang, or leave the engine out of that run with `--engine` naming the engines you want.
 
 Give the netlist **without power connections**. Yosys reads only a cell's signal pins from Liberty, so a netlist that connects `VPWR` or `VDD` pins cannot be read and gives `gatelevel/powered-netlist` instead of a result. Flows such as LibreLane write both forms.
 
@@ -41,7 +43,7 @@ A cell list is a file, so over the Model Context Protocol a project that names o
 | [`gatelevel/powered-netlist`](#powered-netlist) | Error | The first source file |
 | [`gatelevel/elaboration-failed`](#elaboration-failed) | Error | The first source file, or the file that could not be read |
 
-Multiply driven nets and a cell input on a declared wire that nothing drives are reported by the Yosys check (`yosys/multiple-drivers`, `yosys/undriven-wire`), which reads the same Liberty files, so each case is reported once.
+Multiply driven nets and a cell input on a declared wire that nothing drives are reported by the Yosys check (`yosys/multiple-drivers`, `yosys/undriven-wire`), which reads the same Liberty files, so each case is reported once. These two cases need the `yosys` engine in the run: it is in the default selection, and an `--engine` list must name both `gatelevel` and `yosys`.
 
 ### gatelevel/dont-use-instance {#dont-use-instance}
 
@@ -65,7 +67,7 @@ The netlist connects power and ground pins, which Yosys does not read from Liber
 
 ### gatelevel/elaboration-failed {#elaboration-failed}
 
-Nothing was checked: Yosys could not read the netlist over the Liberty cells (an instance of a cell no Liberty file declares, a syntax error), a Liberty file or cell list could not be read, or a source in a language the engine does not read was left out. The finding carries the analysis-failed marker, and the message gives the reason.
+Nothing was checked: Yosys could not read the design over the Liberty cells (an instance of a cell no Liberty file declares, a syntax error, RTL Yosys cannot elaborate), a Liberty file or cell list could not be read, or a source in a language the engine does not read was left out. The finding carries the analysis-failed marker, and the message gives the reason; when SystemVerilog was read without yosys-slang, it says so.
 
 ## What it does not check {#not-checked}
 
