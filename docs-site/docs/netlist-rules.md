@@ -1,6 +1,6 @@
 # Netlist rules
 
-From LintCrux 2.1, the `netlist` engine runs LintCrux's own rules over the netlist Yosys elaborates from your design. Every netlist rule is off until a project turns it on: a project that turns none on runs the engine not at all, so it adds no run, no row in the run status and no Yosys requirement. The findings are ordinary violations: they land in the same table as your Verilator and Verible findings, sit on the declaration of the signal they are about, and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
+From LintCrux 2.1, the `netlist` engine runs LintCrux's own rules over the netlist Yosys elaborates from your design. Every netlist rule is off until a project turns it on: a project that turns none on runs the engine not at all, so it adds no run, no row in the run status and no Yosys requirement. The findings are ordinary violations: they land in the same table as your Verilator and Verible findings, sit on the line of the signal or register they are about, and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
 
 ## Turning a rule on {#turning-on}
 
@@ -23,6 +23,7 @@ The engine needs `yosys`, found the same way the [CDC engine](cdc.md#running) fi
 | Rule | Severity | Reported at |
 |---|---|---|
 | [`netlist/initial-value`](#initial-value) | Warning | The declaration of each signal that starts from an initial value |
+| [`netlist/unreset-control`](#unreset-control) | Warning | The block that writes each register with no reset whose value reaches a control input |
 
 ### netlist/initial-value {#initial-value}
 
@@ -48,6 +49,36 @@ Not findings:
 - a value that is all `x`.
 
 Verilator's `PROCASSINIT` reports an initializer on a variable that a process also assigns. When it fires on the same signal as `netlist/initial-value`, a run with both engines shows one finding, from the netlist engine, with Verilator named under **Reported by**. `PROCASSINIT` does not see a value set in an `initial` block, which only `netlist/initial-value` reports.
+
+### netlist/unreset-control {#unreset-control}
+
+A flip-flop with no reset whose value reaches a control input through combinational logic:
+
+```systemverilog
+assign stall = vld & we & ~rdy;
+always_ff @(posedge clk) if (!stall) vld <= nxt;   // no reset: X forever
+```
+
+Out of reset `vld` holds X, so `stall`, its own enable, is X as well, and `vld` may never load a value. A 4-state simulator (Icarus, XSIM) can lock up on it; a 2-state one (Verilator) starts it at 0 and hides it.
+
+The control inputs are a flip-flop's enable, synchronous reset, asynchronous reset, set and clear (its own included), the select of a multiplexer (an `if` or a `case` that picks a value), and a memory port's enable. A flip-flop that only feeds data (a pipeline register, the data input of another register) is not reported.
+
+**What counts as a reset.** An asynchronous reset or set always does. A synchronous clear (`if (x) q <= '0;`) does only when a net whose name says reset drives it: a word `rst` or `reset`, alone or with a short prefix or suffix (`rst`, `rst_n`, `arst`, `srst`, `nreset`, `presetn`, `rst_ni`, `sys_rst`). A clear driven by anything else (`clr`, `flush`, or `rst | clr`) is logic: the register is X until the first clear, and is reported. An initializer (`logic q = 1'b0;`) is not a reset; [`netlist/initial-value`](#initial-value) reports it.
+
+**The qualified case.** A control input that a flip-flop with a reset decides out of reset is not reported. In this module `data` has no reset and its bit 0 feeds `load`, but `vld` resets to 0, so `~vld` makes `load` equal `d_vld` from reset on, whatever `data` holds:
+
+```systemverilog
+wire load = d_vld & (~vld | (rdy & ~data[0]));
+always_ff @(posedge clk or posedge rst)
+  if (rst) vld <= 1'b0; else if (load) vld <= 1'b1; else if (rdy) vld <= 1'b0;
+always_ff @(posedge clk) if (load) data <= d;
+```
+
+Without the `~vld` term, `load` depends on `data[0]` whatever `vld` holds, and `data` is reported. LintCrux decides this by constant propagation: it sets every flip-flop that has a reset to its reset value, takes the register being checked as unknown, and works out whether the control input still depends on it. It evaluates gates, reductions, equality and multiplexers; other logic (an adder, a shift) counts as depending on the register whenever one of its inputs does. The walk back from a control input stops after 32 cells, and a value past that, or on a combinational loop, counts as depending on it too, so the limit can only keep a finding, never hide one. The check is about the state straight out of reset: it does not follow the design through later cycles.
+
+One finding per register, at the block that writes it, naming the first control input it reaches and that input's file and line, and how many others there are. The finding's `path` lists the cells between, for a tool reading the SARIF or `--json` output. LintCrux reads the netlist after `flatten; opt_expr; opt_clean; opt_dff`, so a register that holds its value unless enabled has a real enable for the rule to find.
+
+checkrtl's `xctrl` rule, when it is configured and turned on, reports the same kind of register. A run with both shows one finding per register of the top module, from the netlist engine, with checkrtl named under **Reported by**. checkrtl does not recognise the qualified case, so a register it reports that this rule does not stays a checkrtl finding.
 
 ### Runs that did not happen {#did-not-run}
 
