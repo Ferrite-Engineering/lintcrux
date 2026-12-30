@@ -16,7 +16,7 @@ shows the engine's own message; it just has no tags or link.
 | `verilator.json` | 123 | Verilator warning codes, checked against 5.050 |
 | `verible.json` | 61 | `verible-verilog-lint --generate_markdown` |
 | `slang.json` | 246 | slang 11.0 `-W` warning names |
-| `svlint.json` | 159 | `svlint --example` on 0.9.5 |
+| `svlint.json` | 160 | `svlint --example` on 0.9.5, and from 2.1 `parse-limitation`, LintCrux's own note for a file svlint could not parse and another engine did. See [Svlint parse limitations](../projects-and-engines.md#svlint-parse-limitation) |
 | `ghdl.json` | 38 | `ghdl help-warnings` on 6.0.0 and 5.1.1 |
 | `yosys.json` | 17 | LintCrux's own ids: Yosys does not name its checks. From 1.2 this includes `frontend-failed` and `check-not-run`, which report a run that stopped before the check pass, and `unknown-port`, `unknown-parameter`, `module-not-found`, `bad-parameter-value` and `module-redefinition` for the design errors that stop it |
 | `cdc.json` | 10 | First-party CDC rules: every id the CDC engine emits |

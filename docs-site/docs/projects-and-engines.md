@@ -123,6 +123,25 @@ Verible can be pointed at a named, curated rule selection instead of its own def
 
 A `.rules.verible_lint` in the project root turns on Verible's config search by itself, and a `.svlint.toml` in the project root is passed to Svlint with `--config`: even for sources that live outside the root. LintCrux names every source on Svlint's command line, so it honors the file's `exclude_paths` itself: a source whose path relative to the project root matches one of those regular expressions (for example `exclude_paths = ["external_lib/"]` under `[option]`) is left out of the Svlint run, and the other engines still lint it. A list that excludes every source makes the Svlint run fail rather than report a clean result. With no `.svlint.toml` Svlint would switch on every rule it has, including rules that contradict each other (`keyword_forbidden_logic` against `keyword_forbidden_always_ff`, `prefix_module` against `uppercamelcase_module`, naming patterns that reject almost every name), so a clean design came back with hundreds of warnings that no code could satisfy. When nothing supplies a configuration, LintCrux instead runs Svlint with its own `simsynth` rule set, the functional one: blocking assignments in `always_ff` and `always_latch`, non-blocking assignments in `always_comb`, a `case` without `default`, an `always` with no edge, `unique` and `priority`, `===` and `!==`, procedural continuous assignments, an `enum` without a type, and a `function` without `automatic`. It holds no naming, layout or header rule. A configuration of your own replaces it entirely: a `.svlint.toml` in the project root, one in a directory above it (Svlint searches upward), the `configPath` option, a `--config` among the engine's extra arguments, or the `SVLINT_CONFIG` environment variable. To lint against more rules, start your `.svlint.toml` from one of the rule sets that ship with Svlint (`designintent`, `style`, `verifintent`) or from `svlint --config-example`. Set `"rulesConfigSearch": true` under `perEngineOptions.verible` to have Verible look for per-directory `.rules.verible_lint` files when the root has none. With the Pro lint cache on, editing either file invalidates that engine's cached result.
 
+### Svlint parse limitations {#svlint-parse-limitation}
+
+Svlint's parser follows the IEEE 1800 grammar to the letter and has gaps of its own, so it rejects some files that the other engines accept: `inside` in a generate-if condition, for one, or a module header with two or more parameters after `` `resetall ``. LintCrux runs the Svlint you give it and does not patch it.
+
+From LintCrux 2.1, when Svlint reports a parse error on a file that another engine in the same run parsed, LintCrux reports it as a note about Svlint, not as an error in the design. The finding has the rule `svlint/parse-limitation`, severity note, at the position Svlint reported, and its message names the engines that parsed the file:
+
+```text
+svlint could not parse this file, so svlint did not lint it; slang and verilator parsed it without a syntax error
+```
+
+An engine counts as having parsed the file when it is Verilator, Slang or Verible, it finished (it did not fail, time out or get canceled), the file was among its sources, and it reported no syntax error for the file. Verilator and Slang read the whole design and stop reporting after a number of errors, so either one that reports a syntax error anywhere in the run is not counted for any file of that run; Verible reads each file on its own. A file that no engine could parse keeps Svlint's `svlint/parse_error` at error severity, and so does any parse error when Svlint is the only engine that ran.
+
+The note is still a finding. `--exit-code` and the organization threshold count it like any other finding, and a severity override or waiver on `svlint/parse-limitation` applies to it. In the `--json` document, `raw.parsed_by` lists the engines that parsed the file and `raw["svlint.original"]` keeps Svlint's own rule, message, line and column. Svlint's entry in `engine_runs` stays `completed`.
+
+!!! warning "Baselines and waivers set before 2.1"
+    A baseline entry or a managed waiver recorded against `svlint/parse_error` on a file that another engine parses no longer matches, because the finding now has another rule. With `--fail-on-new-violations` the note counts as new until you set the baseline again; a waiver has to name `svlint/parse-limitation`.
+
+To keep such a file out of Svlint's run altogether, list it in `exclude_paths` (see above).
+
 ### Engine binaries {#binaries}
 
 **LintCrux does not ship the engines**: install them and put them on `PATH` (see [Installation & first run](getting-started.md#engines)). Each engine's binary is resolved in this order:
@@ -148,7 +167,7 @@ From LintCrux 1.2 those three engines are allowed time in proportion to the size
 `Settings → Engines → Yosys time limit` changes it for the next run: **Automatic** (the default), **Extended** (four times the automatic time) or **No limit** (the three engines run until they finish or you choose **Cancel Run**). In the headless binary, `--engine-timeout` names one limit for every engine and replaces the automatic one; see [Invocation](cli/invocation.md).
 
 !!! note "Every engine ships rule metadata"
-    All seven engines have entries in the bundled rule database: 646 rules with default severity, tags and documentation links, browsable from the **Rules** tab in the left dock. Where that metadata came from differs per engine: the Verilator, Verible, Slang and GHDL ids are checked against real releases; Svlint's 159 rules are enumerated from the binary itself; CDC's are LintCrux's own; and Yosys' come from LintCrux's message-pattern table, because Yosys does not name its checks. See the [rule database reference](reference/rule-database.md). From 1.2 an eighth engine, `constraints`, adds ten first-party rules and the other engines gain a few, 664 in all (see below).
+    All seven engines have entries in the bundled rule database: 646 rules with default severity, tags and documentation links, browsable from the **Rules** tab in the left dock. Where that metadata came from differs per engine: the Verilator, Verible, Slang and GHDL ids are checked against real releases; Svlint's 159 rules are enumerated from the binary itself; CDC's are LintCrux's own; and Yosys' come from LintCrux's message-pattern table, because Yosys does not name its checks. See the [rule database reference](reference/rule-database.md). From 1.2 an eighth engine, `constraints`, adds ten first-party rules and the other engines gain a few, 664 in all (see below). From 2.1 Svlint's list also holds `parse-limitation`, the note described under [Svlint parse limitations](#svlint-parse-limitation).
 
 ### Version drift
 
