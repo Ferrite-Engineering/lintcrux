@@ -1432,7 +1432,10 @@ replaced the old Material `showAboutDialog` stub.
   Architecture / Flutter / Dart, resolved from `package_info_plus` via
   `aboutBuildInfoProvider`.
 - **Branding banner** — Ferrite Engineering square logo + company tagline +
-  copyright, pinned to the bottom.
+  copyright, pinned to the bottom. The logo is the copy `crux_about_dialog`
+  ships, loaded by its package-qualified key, so it shows in every build; an
+  empty box there is a defect (`test/core/app_info/about_logo_asset_test.dart`
+  loads the key from the bundle).
 - **Action buttons** — in order: Visit Website, Documentation, Submit Issue…,
   Check for Updates, Privacy Policy, Terms of Service, **Acknowledgments**
   (opens Flutter's license page over the dialog: every dependency's license,
