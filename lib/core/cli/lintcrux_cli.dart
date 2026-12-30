@@ -43,9 +43,14 @@ import 'package:lintcrux/services/telemetry/headless_telemetry.dart';
 import 'package:path/path.dart' as p;
 
 /// The parts of a lint answer a binary leaves out, as `licence.withheld`
-/// warnings, given the project and whether the CDC engine ran.
+/// warnings, given the project and whether the CDC engine and the checkrtl
+/// engine ran to completion.
 typedef LintWithheldParts =
-    List<McpDiagnostic> Function(LintProject project, {required bool cdcRan});
+    List<McpDiagnostic> Function(
+      LintProject project, {
+      required bool cdcRan,
+      required bool checkrtlRan,
+    });
 
 /// The whole headless command, minus the two things a `lib/` file must
 /// not do: read the real `argv` and call `exit`.
@@ -478,7 +483,8 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
     final ran = result.statuses.isNotEmpty;
     if (!ran || project == null) return _LintRun(result);
     final (baseline, baselineWarnings) = await _baselineView(result, args);
-    final cdc = result.statuses['cdc'];
+    bool completed(String engineId) =>
+        result.statuses[engineId]?.phase == EngineRunPhase.completed;
     return _LintRun(
       result,
       engines: await _engineVersions(result, args),
@@ -487,7 +493,8 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
       extra: <McpDiagnostic>[
         ...?withheld?.call(
           project,
-          cdcRan: cdc != null && cdc.phase == EngineRunPhase.completed,
+          cdcRan: completed('cdc'),
+          checkrtlRan: completed('checkrtl'),
         ),
         ...baselineWarnings,
       ],
@@ -788,7 +795,7 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
       // (the managed waivers) can be.
       extra: withheld == null
           ? null
-          : (project) => withheld!(project, cdcRan: false),
+          : (project) => withheld!(project, cdcRan: false, checkrtlRan: false),
     );
   }
 
