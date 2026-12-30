@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/services/rules/bundled_rule_catalogue.dart';
 import 'package:lintcrux/services/rules/rule_database.dart';
+import 'package:lintcrux/services/violations/parse_limitation.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -58,9 +59,13 @@ void main() {
       }
     }
     expect(kBundledRuleSummaries, expected);
-    // Every `cdc` and `constraints` rule has one; no third-party rule does.
+    // Every `cdc` and `constraints` rule has one, and so does the one note
+    // LintCrux writes in svlint's namespace; no third-party rule does.
     for (final id in kBundledRuleSeverities.keys) {
-      final firstParty = id.startsWith('cdc/') || id.startsWith('constraints/');
+      final firstParty =
+          id.startsWith('cdc/') ||
+          id.startsWith('constraints/') ||
+          id == ParseLimitation.ruleId;
       expect(kBundledRuleSummaries.containsKey(id), firstParty, reason: id);
     }
     for (final summary in kBundledRuleSummaries.values) {

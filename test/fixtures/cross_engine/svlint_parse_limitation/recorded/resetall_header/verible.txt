@@ -1,0 +1,2 @@
+@ROOT@/m.sv:2:22: Explicitly define a storage type for every parameter and localparam, (A). [Style: constants] [explicit-parameter-storage-type]
+@ROOT@/m.sv:2:39: Explicitly define a storage type for every parameter and localparam, (B). [Style: constants] [explicit-parameter-storage-type]

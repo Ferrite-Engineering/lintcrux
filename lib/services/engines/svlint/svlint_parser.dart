@@ -25,7 +25,11 @@ import 'package:lintcrux/services/engines/engine_reported_path.dart';
 /// A tool error that points at a source position uses the same shape with
 /// an `Error:` header (`Error: parse error` followed by `--> file:line:col`)
 /// and is reported as an error-level violation, since a file svlint could
-/// not parse was not linted. An `Error:` with no location (a source file
+/// not parse was not linted. When another engine of the same run parsed that
+/// file, the run reports it as the `svlint/parse-limitation` note instead
+/// (`ParseLimitation`, applied by `ParallelEngineRunner.runAll`); the parser
+/// itself always says `parse_error`, which is what the lint cache keeps. An
+/// `Error:` with no location (a source file
 /// that does not exist) and the `Warning: Config file '.svlint.toml' is
 /// not found` notice carry no finding and are surfaced through
 /// [parse]'s `onUnrecognized` sink instead.

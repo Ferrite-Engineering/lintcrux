@@ -4,7 +4,7 @@
   "verifiedAgainstSvlintVersions": [
     "0.9.5"
   ],
-  "note": "Enumerated from `svlint --example` on the version above -- the binary's own rule manifest -- rather than transcribed. Severity is svlint's uniform 'warning'; it does not classify.",
+  "note": "Enumerated from `svlint --example` on the version above -- the binary's own rule manifest -- rather than transcribed. Severity is svlint's uniform 'warning'; it does not classify. The last entry, parse-limitation, is LintCrux's own: the note it reports in place of svlint's parse error when another engine of the run parsed the file (lib/services/violations/parse_limitation.dart).",
   "helpBaseUrl": "https://github.com/dalance/svlint/blob/master/MANUAL.md",
   "rules": [
     {
@@ -1293,6 +1293,16 @@
       "tags": [
         "syntax",
         "case"
+      ]
+    },
+    {
+      "id": "parse-limitation",
+      "defaultSeverity": "note",
+      "summary": "svlint could not parse a file that another engine in the same run parsed without a syntax error, so svlint did not lint that file.",
+      "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#svlint-parse-limitation",
+      "tags": [
+        "parse",
+        "engine"
       ]
     }
   ]

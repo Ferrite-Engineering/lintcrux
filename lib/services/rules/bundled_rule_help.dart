@@ -22,6 +22,11 @@ Uri? bundledRuleHelpUri(String engineId, String localRuleId) {
       '#cmdoption-ghdl-warn-$id',
     ),
     'slang' => Uri.parse('https://sv-lang.com/warning-ref.html#$id'),
+    // LintCrux's own note in svlint's namespace (`svlint.json` gives it a
+    // `helpUrl`): svlint's manual has no page for it.
+    'svlint' when localRuleId == 'parse-limitation' => Uri.parse(
+      'https://docs.lintcrux.app/projects-and-engines/#svlint-parse-limitation',
+    ),
     'svlint' => Uri.parse(
       'https://github.com/dalance/svlint/blob/master/MANUAL.md#$id',
     ),

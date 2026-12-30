@@ -2217,6 +2217,17 @@ convenience, the code is the contract.
     other engines still lint it. A list that names every source makes the
     svlint run fail (exit `3`) rather than report a clean run. Automated in
     `test/services/engines/svlint/svlint_engine_test.dart`.
+14c. **svlint parse limitation.** A project with svlint, Verilator and
+    slang, and one source holding `if (!(W inside {2, 4}))` in a generate
+    block (svlint 0.9.5 cannot parse it). Expected: the svlint finding on
+    that file is a note, rule `svlint/parse-limitation`, message
+    `svlint could not parse this file, so svlint did not lint it; slang and
+    verilator parsed it without a syntax error`, and `engine_runs` shows
+    svlint `completed`. Add a real syntax error to the file: every engine
+    rejects it and svlint's finding is `svlint/parse_error`, an error.
+    Run with svlint alone: `svlint/parse_error`. Automated, on recorded
+    output of those binaries, in
+    `test/services/headless/svlint_parse_limitation_headless_test.dart`.
 15. **Corrupt baseline.** Truncate `.lintcrux-baseline.json`. Expected:
     exit `3`, not a silent pass. A gate that cannot read its baseline
     must not wave the build through.

@@ -1,0 +1,5 @@
+Error: parse error
+   --> @ROOT@/m.sv:2:10
+  |
+2 | module m #(parameter A = 8, parameter B = 1) ();
+  |          ^

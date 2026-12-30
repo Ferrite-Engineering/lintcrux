@@ -1,0 +1,11 @@
+%Warning-UNUSEDPARAM: @ROOT@/m.sv:2:22: Parameter is not used: 'A'
+                                                                                                     : ... note: In instance 'm'
+    2 | module m #(parameter A = 8, parameter B = 1) ();
+      |                      ^
+                      ... For warning description see https://verilator.org/warn/UNUSEDPARAM?v=5.052
+                      ... Use "/* verilator lint_off UNUSEDPARAM */" and lint_on around source to disable this message.
+%Warning-UNUSEDPARAM: @ROOT@/m.sv:2:39: Parameter is not used: 'B'
+                                                                                                     : ... note: In instance 'm'
+    2 | module m #(parameter A = 8, parameter B = 1) ();
+      |                                       ^
+%Error: Exiting due to 2 warning(s)

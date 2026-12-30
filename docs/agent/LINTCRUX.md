@@ -142,6 +142,12 @@ registers. When several engines report the same thing, the finding appears
 once: `engineId` is the engine whose finding was kept, `raw.also_reported_by`
 lists the others, and their locations are in `relatedLocations`. Counts,
 `total` and paging count it once. Cite every engine that reported it.
+A note with rule `svlint/parse-limitation` means svlint could not parse that
+file, so svlint did not lint it, while the engines in `raw.parsed_by` parsed
+it without a syntax error: a limit of svlint's parser, not a fault in the
+design. `raw["svlint.original"]` keeps svlint's own rule, message, line and
+column. An svlint `parse_error` that stays an error is a file no other engine
+of the run parsed.
 `signature` is the finding's identity across runs (the baseline's
 fingerprint: rule, file and message, never the line). `baseline` is `new` or
 `existing` against the project's baseline, and `null` when there is none. A
@@ -150,9 +156,9 @@ since been reworded; that finding's `signature` is the one its current words
 give.
 
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
-`cdc` or `constraints` rule its `description` is one sentence saying what the
-rule checks; for any other engine it is empty, so read the engine's page at
-`help_uri`.
+`cdc` or `constraints` rule, and for `svlint/parse-limitation`, its
+`description` is one sentence saying what the rule checks; for any other
+engine it is empty, so read the engine's page at `help_uri`.
 
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,

@@ -1,0 +1,5 @@
+Error: parse error
+   --> @ROOT@/t.sv:2:27
+  |
+2 |     if (!(W inside {2, 4})) begin : g_bad_w
+  |                           ^

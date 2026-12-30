@@ -30,8 +30,10 @@ import 'package:meta/meta.dart' show visibleForTesting;
 /// ```
 ///
 /// A rule of a first-party engine (`cdc`, `constraints`) also carries a
-/// one-sentence English `summary`, which becomes [Rule.fullDescription].
-/// Third-party engines carry none and keep their help link.
+/// one-sentence English `summary`, which becomes [Rule.fullDescription], and
+/// so does `svlint/parse-limitation`, the note LintCrux itself writes in
+/// svlint's namespace (with a per-rule `helpUrl` into LintCrux's own
+/// documentation). Third-party rules carry none and keep their help link.
 ///
 /// The `helpBaseUrl` is templated with `#<RULE_ID>` to produce a stable
 /// `Rule.helpUri` per rule when the engine docs follow that anchoring

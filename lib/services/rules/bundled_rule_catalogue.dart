@@ -473,6 +473,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'svlint/uppercamelcase_interface': 'warning',
   'svlint/uppercamelcase_module': 'warning',
   'svlint/uppercamelcase_package': 'warning',
+  'svlint/parse-limitation': 'note',
   'verible/always-comb': 'warning',
   'verible/always-comb-blocking': 'warning',
   'verible/always-ff-non-blocking': 'warning',
@@ -678,8 +679,10 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
 };
 
 /// The one-sentence English summary of each first-party rule
-/// (`cdc`, `constraints`), by engine-namespaced id. Rules of
-/// third-party engines have none and are not listed.
+/// (`cdc`, `constraints`, and `svlint/parse-limitation`, the
+/// note LintCrux writes in svlint's namespace), by
+/// engine-namespaced id. Rules of third-party engines have none
+/// and are not listed.
 const Map<String, String> kBundledRuleSummaries = <String, String>{
   'cdc/unsync-single-bit':
       'A single-bit signal crosses between clock domains with no synchronizer, so the destination flop can go metastable.',
@@ -721,4 +724,6 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Yosys could not elaborate the design, or the elaborated design has no module named like the top module, so nothing was checked.',
   'constraints/constraint-file-unreadable':
       'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf or .cst.',
+  'svlint/parse-limitation':
+      'svlint could not parse a file that another engine in the same run parsed without a syntax error, so svlint did not lint that file.',
 };
