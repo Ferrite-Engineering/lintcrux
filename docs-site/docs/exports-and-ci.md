@@ -21,6 +21,10 @@ From LintCrux 1.2, a headless run that fails (exit `3`) writes no export, and re
 
 In both SARIF exports a suppressed violation carries a SARIF `suppressions` entry: kind `inSource` for an inline pragma, `external` for a managed waiver <span class="tier tier-pro">Pro</span>, status `accepted`, and the waiver's reason as the justification. Suppressed findings do not affect the exit code; the marker is what lets a consumer tell a waived finding from an open one. Whether a code-scanning service hides suppressed results is up to that service.
 
+### Source text in SARIF {#sarif-source-text}
+
+From LintCrux 2.1, both SARIF exports include the source around each finding, read from the file at export: the text of the finding's region (`region.snippet`) and up to five whole lines either side (`contextRegion`, with its own snippet). The [web viewer](user-guide/web-mode.md), and the desktop app when the file is not on the machine, show this excerpt in the source preview. A region longer than 20 lines or 2 KiB is written without its text rather than cut short, the context stays under 4 KiB, and one report carries at most 8 MiB of source text; findings past that point are written without it. A finding whose source file cannot be read at export is written without text. The excerpt is part of the file you upload or share, so anyone who can read the report can read it.
+
 ## Headless CI runs {#headless}
 
 The `lintcrux` binary runs without a window. It loads a project, runs the configured engines, applies severity overrides, inline-pragma waivers and the baseline, writes an export if asked, and exits with a code your pipeline can branch on. A typical step is one of:
@@ -99,6 +103,8 @@ The waiver file names each file relative to the project root, so the runner's ch
 ## Import a SARIF report on the desktop {#import-sarif}
 
 A CI job produces a SARIF file; the desktop app can read it back. **Import SARIF report…** (on the `File` menu, on the toolbar, and on the welcome screen) opens a file picker for a `.sarif` or `.json` document and renders its violations in the **Imported SARIF report** viewer. Results that carry an accepted SARIF suppression are treated as waived, as they are in a live run. It is the same virtualized violation table you use for live runs, so a report with thousands of findings scrolls smoothly, but nothing re-runs: you are reviewing exactly what CI recorded, offline, with no engines installed. **Back to workspace** returns to your projects, and **Import another…** swaps in a different report.
+
+From LintCrux 2.1, the source preview finds the files of an imported report the way the report names them. A report from `lintcrux --sarif` writes each path relative to `%SRCROOT%` and records where `%SRCROOT%` was on the machine that wrote it (`originalUriBaseIds`); the preview looks there first, then relative to the folder the report is in, so a report copied together with its sources works on another machine. When the file is in neither place, the preview shows the excerpt the report includes, labelled as such, and **Choose Source Folder…** lets you point it at your checkout; the choice holds for the rest of the report. The paths the report wrote are kept as they are, so waivers and baselines match the findings as before.
 
 ## Lint run caching <span class="tier tier-pro">Pro</span> {#cache}
 

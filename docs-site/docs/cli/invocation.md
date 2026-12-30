@@ -416,7 +416,10 @@ cannot read its baseline must not wave the build through.
   `warning` → `warning`, `note` → `note`, `none` → `none`), with
   `fatal` additionally recorded as `properties.lintcrux.severity`;
 - `ruleId` without the engine prefix (`UNUSEDSIGNAL`, not
-  `verilator/UNUSEDSIGNAL`).
+  `verilator/UNUSEDSIGNAL`);
+- from 2.1, the source around each finding: `region.snippet` and a
+  `contextRegion` of up to five lines either side, within the limits in
+  [Source text in SARIF](../exports-and-ci.md#sarif-source-text).
 
 A violation reported outside the project root (a system header, say) keeps its absolute path rather than becoming a `../..` escape, which
 SARIF consumers reject.

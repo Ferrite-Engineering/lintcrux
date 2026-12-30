@@ -4,7 +4,9 @@ The browser viewer at [app.lintcrux.app](https://app.lintcrux.app)
 renders any SARIF 2.1.0 document with the same filter chips, virtualized
 violation table, inspector, and source-preview layout as the desktop
 dashboard, but without the ability to spawn lint-engine subprocesses,
-watch project files, or persist settings to disk.
+watch project files, or persist settings to disk. A browser cannot read
+your source files, so the source preview shows only the source excerpts
+the report includes.
 
 ## When to use it
 
@@ -63,7 +65,7 @@ are **desktop-only**:
 | Search dialog (`Cmd/Ctrl+F`) | ✓ | ✓: searches the loaded report |
 | Inspector pane (message, location, severity) | ✓ | ✓ |
 | Rule metadata (tags, **Learn more**) and the Rules panel | ✓ | ✓ |
-| Source preview | ✓: reads the file from disk | ✗: the pane shows "Could not read source"; SARIF snippets are not rendered |
+| Source preview | ✓: reads the file from disk | Only the source the report includes: the region text and context lines (`region.snippet`, `contextRegion`) of each finding, labelled as an excerpt from the report. Reports exported by LintCrux 2.1 or later include them; see [Source text in SARIF](../exports-and-ci.md#sarif-source-text) |
 | Render error / warning / note / fatal levels | ✓ | ✓ |
 | CJK localization | ✓ | ✓ |
 
