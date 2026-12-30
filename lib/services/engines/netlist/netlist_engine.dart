@@ -100,6 +100,10 @@ class NetlistEngine implements LintEngine {
   /// pass `--ignore-initial`: initial values are what its first rule reads.
   static const List<String> slangOptions = <String>['--ignore-assertions'];
 
+  /// What an intermediate snapshot's path must not contain to be written
+  /// into a Yosys command: white space, a double quote or a semicolon.
+  static final RegExp unsafeIntermediatePath = RegExp(r'[\s";]');
+
   /// The commands after `proc` for the [stages] the enabled rules read, and
   /// which file each stage is written to.
   ///
@@ -111,6 +115,9 @@ class NetlistEngine implements LintEngine {
   /// `flatten; opt_dff` 0.43 s, within the noise of one process start. A
   /// second Yosys run would read and elaborate the design again, the
   /// dominant cost on a large design, so one run writes both.
+  ///
+  /// Throws [ArgumentError] when an intermediate snapshot is needed and
+  /// [intermediatePath] matches [unsafeIntermediatePath].
   @visibleForTesting
   static ({List<String> extraCommands, NetlistStage? intermediate}) yosysPlan(
     List<NetlistStage> stages, {
@@ -121,13 +128,16 @@ class NetlistEngine implements LintEngine {
     if (!wantsFlat) {
       return (extraCommands: const <String>[], intermediate: null);
     }
-    // An extra command is emitted bare: a path with white space or a quote
-    // cannot be written into it. Refused loudly rather than split.
-    if (wantsProc && RegExp(r'[\s"]').hasMatch(intermediatePath)) {
+    // An extra command reaches Yosys bare: `crux_yosys` refuses a quote, a
+    // semicolon or a newline in one, so the quoted-filename form is not
+    // available, and Yosys would split a path at white space. Refused here
+    // rather than split; [run] checks the same pattern first and reports it
+    // as a finding.
+    if (wantsProc && unsafeIntermediatePath.hasMatch(intermediatePath)) {
       throw ArgumentError.value(
         intermediatePath,
         'intermediatePath',
-        'must not contain white space or quotes',
+        'must not contain white space, quotes or semicolons',
       );
     }
     return (
@@ -162,6 +172,22 @@ class NetlistEngine implements LintEngine {
           raw: const <String, dynamic>{Violation.analysisFailedKey: true},
         );
 
+    final rawRules = request.options[NetlistRules.rulesOption];
+    if (rawRules != null && rawRules is! List) {
+      // The planner runs the engine for any value but an empty list, so a
+      // hand-written `"rules": "initial-value"` is said here, not dropped.
+      final shown = rawRules is String ? '"$rawRules"' : '$rawRules';
+      yield didNotRun(
+        'unknown-rule',
+        'Netlist rules did not run: perEngineOptions.netlist.rules must be '
+            'a list of rule names, such as '
+            '["${NetlistRules.initialValue.name}"], but it is $shown. '
+            'The netlist rules are '
+            '${NetlistRules.all.map((r) => '`${r.name}`').join(', ')}.',
+        fallback,
+      );
+      return;
+    }
     final selection = NetlistRules.selectionFrom(request.options);
     if (selection.unknown.isNotEmpty) {
       yield didNotRun(
@@ -218,6 +244,24 @@ class NetlistEngine implements LintEngine {
         'lintcrux-netlist-${DateTime.now().microsecondsSinceEpoch}.json',
       ),
     );
+    // The path [yosysPlan] would refuse, checked here so the refusal is a
+    // finding, never a stream error. Only a run reading both stages writes
+    // an intermediate snapshot, and only a temp directory with white space
+    // in its path (a Windows user name with a space) is refused.
+    if (selection.stages.contains(NetlistStage.proc) &&
+        selection.stages.contains(NetlistStage.flattened) &&
+        unsafeIntermediatePath.hasMatch(intermediate.path)) {
+      yield didNotRun(
+        'elaboration-failed',
+        'Netlist rules did not run: the enabled rules need a second netlist '
+            'snapshot, written to the temporary directory '
+            '${temp.path}, and that path contains white space, a quote or '
+            'a semicolon, which a Yosys command cannot carry. Point TMPDIR '
+            '(TEMP on Windows) at a directory whose path has none of them.',
+        fallback,
+      );
+      return;
+    }
     final plan = yosysPlan(
       selection.stages,
       intermediatePath: intermediate.path,

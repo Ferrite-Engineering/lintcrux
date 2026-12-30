@@ -62,13 +62,25 @@ void main() {
       }
     });
 
-    test('the two ROMs are read as memories with contents', () {
-      // Read so that the memory filter is a decision, not a blind spot: the
-      // mutation test turns it off and sees them.
+    test('the two ROMs are memories in the netlist, never scanned wires', () {
+      // The recording has both ROMs as memories filled by `$meminit` cells
+      // (the issue's `$readmemh` and array initializer), and the reader
+      // keeps no wire of either name.
+      final doc =
+          jsonDecode(
+                File(p.join(_fixture, 'plant.proc.json')).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final plant =
+          (doc['modules'] as Map<String, dynamic>)['plant']
+              as Map<String, dynamic>;
       expect(
-        _scan('plant.proc.json').memories.map((m) => m.memory).toSet(),
+        (plant['memories'] as Map<String, dynamic>).keys.toSet(),
         <String>{'rom', 'rom2'},
       );
+      final scanned = _scan('plant.proc.json').wires.map((w) => w.name);
+      expect(scanned, isNot(contains('rom')));
+      expect(scanned, isNot(contains('rom2')));
     });
 
     test('each finding carries the key Verilator PROCASSINIT gives', () {

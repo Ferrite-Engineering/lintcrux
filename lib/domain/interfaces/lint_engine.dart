@@ -375,11 +375,13 @@ class EngineCapabilities {
   /// Whether every rule of the engine is off until the project lists it in
   /// `perEngineOptions.<engine>.rules` (the `netlist` engine).
   ///
-  /// `EngineRunPlanner` runs such an engine only when that list is not
-  /// empty, and then whether or not the project's `enabledEngineIds` names
-  /// it, so turning a rule on is one line in the project file. With the list
-  /// empty the engine is left out of the plan entirely: no run, no status
-  /// row, no "unavailable" on a machine without its binary. Named
+  /// `EngineRunPlanner` runs such an engine only when that option holds
+  /// anything but an empty list, and then whether or not the project's
+  /// `enabledEngineIds` names it, so turning a rule on is one line in the
+  /// project file. A value that is not a list runs it too, so the engine
+  /// can say the value is wrong. With the option absent or an empty list the
+  /// engine is left out of the plan entirely: no run, no status row, no
+  /// "unavailable" on a machine without its binary. Named
   /// explicitly (`--engine`, an `enabledEngineIds` entry, a mandate) it
   /// runs anyway and says that no rule is enabled.
   final bool runsOnlyWithEnabledRules;

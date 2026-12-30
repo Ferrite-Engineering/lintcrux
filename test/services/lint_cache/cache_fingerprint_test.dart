@@ -247,8 +247,10 @@ void main() {
         language: HdlLanguage.systemVerilog,
         projectRoot: proj.path,
       );
+      // Verilator's key also carries its parser revision (tested below), so
+      // the rule set is checked for an engine with neither.
       expect(
-        CacheFingerprint.configOf(req, engineId: 'verilator'),
+        CacheFingerprint.configOf(req, engineId: 'slang'),
         CacheFingerprint.configOf(req),
       );
     });
@@ -265,11 +267,39 @@ void main() {
 
     test('an engine with no config file keeps the key it had', () {
       File('${root.path}/.svlint.toml').writeAsStringSync('[option]\n');
-      final verilator = CacheFingerprint.configOf(
-        request(),
-        engineId: 'verilator',
+      final slang = CacheFingerprint.configOf(request(), engineId: 'slang');
+      expect(slang, CacheFingerprint.configOf(request()));
+    });
+  });
+
+  group('parser revision', () {
+    LintRunRequest request() => const LintRunRequest(
+      sourceFiles: ['/work/top.sv'],
+      binary: EngineBinaryConfig.system(),
+      language: HdlLanguage.systemVerilog,
+      projectRoot: '/work',
+    );
+
+    // Before the revision existed, Verilator's key was the engine-neutral
+    // key: it has no config file and no default rule set (the tests above
+    // held it equal to `configOf(request)`). That is the key every entry
+    // stored by an earlier LintCrux carries.
+    test('a Verilator key differs from the key entries stored before '
+        'the parser revision carry', () {
+      expect(CacheFingerprint.parserRevisionOf('verilator'), isNotNull);
+      expect(
+        CacheFingerprint.configOf(request(), engineId: 'verilator'),
+        isNot(CacheFingerprint.configOf(request())),
       );
-      expect(verilator, CacheFingerprint.configOf(request()));
+    });
+
+    test('an engine with no parser revision keeps its key', () {
+      expect(CacheFingerprint.parserRevisionOf('slang'), isNull);
+      expect(CacheFingerprint.parserRevisionOf('netlist'), isNull);
+      expect(
+        CacheFingerprint.configOf(request(), engineId: 'slang'),
+        CacheFingerprint.configOf(request()),
+      );
     });
   });
 }

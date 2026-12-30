@@ -446,6 +446,50 @@ void main() {
       );
     });
 
+    // A hand-written value that is not a list is a mistake the engine
+    // reports (`netlist/unknown-rule`); dropping the engine instead would
+    // turn the rule off with no message.
+    for (final malformed in <String, Object>{
+      'a string': 'initial-value',
+      'a map': const <String, Object?>{},
+    }.entries) {
+      test('rules given as ${malformed.key} still runs it, so it can say '
+          'so', () {
+        expect(
+          planned(
+            svProject.copyWith(
+              perEngineOptions: <String, Map<String, Object?>>{
+                'netlist': <String, Object?>{'rules': malformed.value},
+              },
+            ),
+          ),
+          <String>['verilator', 'netlist'],
+        );
+      });
+    }
+
+    test('selectedEngineIds is the selection plan runs', () {
+      List<String> selected(LintProject project) =>
+          EngineRunPlanner.selectedEngineIds(
+            project: project,
+            registry: withOptIn,
+          );
+      expect(selected(svProject), <String>['verilator']);
+      expect(
+        selected(svProject.copyWith(perEngineOptions: ruleOn)),
+        <String>['verilator', 'netlist'],
+      );
+      expect(
+        selected(
+          svProject.copyWith(
+            enabledEngineIds: const <String>['verilator'],
+            perEngineOptions: ruleOn,
+          ),
+        ),
+        <String>['verilator', 'netlist'],
+      );
+    });
+
     test('it joins a project that lists its engines without it', () {
       expect(
         planned(

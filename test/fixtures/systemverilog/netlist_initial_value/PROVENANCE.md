@@ -48,11 +48,22 @@ no machine.
   `PROCASSINIT` once per declaration, naming one instance: `acc` in
   `top.u_c` and `s` in `top.u_once`, which merge with those two.
 
+## What Yosys 0.69 was not seen to write
+
+The rule drops a wire whose `init` has no defined bit (all `x`) and a wire
+Yosys named itself (a `$` name or `hide_name: 1`, such as a `$func$` local
+the built-in reader lowers). Neither input was seen from the Yosys above:
+`plant`'s automatic locals leave no `init` wire with either frontend, and an
+`= 'x` initializer is dropped before `write_json`. Both filters are defensive.
+`initial_value_mutation_test.dart` exercises them with scans written by hand,
+not with recordings.
+
 ## Tests
 
 - `test/services/engines/netlist/initial_value_rule_test.dart` and
   `initial_value_mutation_test.dart` read the recorded netlists.
-- `test/services/engines/netlist/procassinit_merge_test.dart` reads the
-  recorded Verilator output beside them.
+- `test/services/engines/netlist/procassinit_merge_test.dart` and
+  `procassinit_cache_test.dart` read the recorded Verilator output beside
+  them.
 - `test/services/engines/netlist/netlist_live_test.dart` runs the real engine
   over a real Yosys with yosys-slang (tagged `oss-cad-live`).

@@ -232,6 +232,24 @@ void main() {
       expect(yosys.runs, 0);
     });
 
+    for (final malformed in <String, Object>{
+      'a string': 'initial-value',
+      'a map': const <String, Object?>{},
+    }.entries) {
+      test('rules given as ${malformed.key}, not a list, is one analysis '
+          'failure saying so', () async {
+        final yosys = _FakeYosys(json: recorded);
+        final v = (await run(
+          yosys,
+          request(options: <String, Object?>{'rules': malformed.value}),
+        )).single;
+        expect(v.ruleId, 'netlist/unknown-rule');
+        expect(v.isAnalysisFailure, isTrue);
+        expect(v.message, contains('must be a list of rule names'));
+        expect(yosys.runs, 0);
+      });
+    }
+
     test('a design with VHDL removed is refused', () async {
       final vhd = p.join(root, 'core.vhd');
       final v = (await run(
@@ -313,6 +331,17 @@ void main() {
         () => NetlistEngine.yosysPlan(
           <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
           intermediatePath: '/tmp/with space/a.json',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('so is one with a semicolon, which crux_yosys refuses in a '
+        'command', () {
+      expect(
+        () => NetlistEngine.yosysPlan(
+          <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
+          intermediatePath: '/tmp/a;b/a.json',
         ),
         throwsArgumentError,
       );

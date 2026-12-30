@@ -16,11 +16,15 @@ import 'package:meta/meta.dart';
 // port's `= 1'b0`) and a value set in an `initial` block (`initial flag =
 // 1'b1;`) both end there once `proc` has run. Memory contents are not wires:
 // a ROM's array initializer or `$readmemh` becomes a `$meminit` cell on a
-// memory. Parameters, net declaration assignments (`wire w = a + 1;`) and
-// automatic variables never carry `init`. So the rule is one finding per
-// design wire that keeps an `init` with a defined bit, and three filters say
-// what is not one; each has a mutation test
-// (test/services/engines/netlist/initial_value_mutation_test.dart).
+// memory, which the reader never collects (it keeps netnames with an `init`
+// attribute and nothing else). Parameters, net declaration assignments
+// (`wire w = a + 1;`) and automatic variables never carry `init`. So the rule
+// is one finding per design wire that keeps an `init` with a defined bit. Two
+// filters say which of those is not one, each with a permanent mutation test
+// (test/services/engines/netlist/initial_value_mutation_test.dart); the
+// memory exclusion is the reader's shape, proven against the recorded `plant`
+// netlist and its two `$meminit` cells (the mutation is recorded in the
+// commit that removed the rule's memory branch).
 
 /// A wire with an `init` attribute, as the netlist has it.
 @immutable
@@ -58,43 +62,15 @@ class ScannedInitWire {
   final String? portDirection;
 }
 
-/// A memory whose contents the design sets (a `$meminit` cell names it).
-@immutable
-class ScannedMemoryContents {
-  /// Creates the record.
-  const ScannedMemoryContents({
-    required this.module,
-    required this.memory,
-    this.src,
-  });
-
-  /// The module holding the memory.
-  final String module;
-
-  /// The memory's name.
-  final String memory;
-
-  /// The memory's `src` attribute.
-  final String? src;
-}
-
 /// What [InitialValueReader] keeps of a netlist.
 @immutable
 class InitialValueScan {
   /// Creates the scan.
-  const InitialValueScan({
-    required this.wires,
-    required this.memories,
-    required this.instancePaths,
-  });
+  const InitialValueScan({required this.wires, required this.instancePaths});
 
-  /// Every wire with an `init` attribute, in document order.
+  /// Every wire with an `init` attribute, in document order. Only netnames
+  /// are read: a memory, and the `$meminit` cells that fill it, never are.
   final List<ScannedInitWire> wires;
-
-  /// Every memory with contents, in document order. Read so that the rule's
-  /// memory filter is a decision with a test, not an accident of what was
-  /// read.
-  final List<ScannedMemoryContents> memories;
 
   /// For each module reached from the top, its instance path when the design
   /// instantiates it exactly once (`top` for the top module, `top.u_rx` for
@@ -157,18 +133,18 @@ abstract final class InitialValueRule {
 
   /// The findings for [scan].
   ///
-  /// Memory contents are never findings (the **memory filter**): a ROM's
-  /// contents are the design, not a start value a reset should give.
+  /// Memory contents are never findings: a ROM's contents are the design,
+  /// not a start value a reset should give, and [InitialValueReader] never
+  /// puts a memory in [scan].
   ///
-  /// [definedInit], [designSignal] and [reportMemoryContents] exist for the
-  /// mutation proof only; every caller leaves them at their defaults.
+  /// [definedInit] and [designSignal] exist for the mutation proof only;
+  /// every caller leaves them at their defaults.
   static List<InitialValueFinding> findings(
     InitialValueScan scan, {
     @visibleForTesting
     bool Function(ScannedInitWire) definedInit = hasDefinedInit,
     @visibleForTesting
     bool Function(ScannedInitWire) designSignal = isDesignSignal,
-    @visibleForTesting bool reportMemoryContents = false,
   }) {
     final out = <InitialValueFinding>[];
     for (final wire in scan.wires) {
@@ -183,18 +159,6 @@ abstract final class InitialValueRule {
           mergeKey: mergeKeyFor(scan.instancePaths[wire.module], wire.name),
         ),
       );
-    }
-    if (reportMemoryContents) {
-      for (final memory in scan.memories) {
-        out.add(
-          InitialValueFinding(
-            module: memory.module,
-            signal: memory.memory,
-            init: '',
-            span: CdcSourceSpan.parse(memory.src),
-          ),
-        );
-      }
     }
     return out;
   }
@@ -212,8 +176,8 @@ abstract final class InitialValueRule {
 }
 
 /// Reads what [InitialValueRule] needs from a Yosys `write_json` document,
-/// streaming: the wires with an `init`, the memories a `$meminit` cell
-/// fills, each module's ports and the instances that link the modules.
+/// streaming: the wires with an `init`, each module's ports and the
+/// instances that link the modules.
 /// Nothing else is kept, so a large netlist costs one pass and little
 /// memory.
 ///
@@ -246,8 +210,6 @@ class _ScannedModule {
   final Map<String, String> ports = <String, String>{};
   final List<(String instance, String type)> instances = <(String, String)>[];
   final List<_RawWire> wires = <_RawWire>[];
-  final Map<String, String?> memorySrc = <String, String?>{};
-  final List<String> filledMemories = <String>[];
 }
 
 class _RawWire {
@@ -282,7 +244,6 @@ class _Scanner {
     _json.expectEnd();
 
     final wires = <ScannedInitWire>[];
-    final memories = <ScannedMemoryContents>[];
     for (final module in modules.values) {
       for (final w in module.wires) {
         wires.add(
@@ -296,19 +257,9 @@ class _Scanner {
           ),
         );
       }
-      for (final memory in module.filledMemories) {
-        memories.add(
-          ScannedMemoryContents(
-            module: module.name,
-            memory: memory,
-            src: module.memorySrc[memory],
-          ),
-        );
-      }
     }
     return InitialValueScan(
       wires: List<ScannedInitWire>.unmodifiable(wires),
-      memories: List<ScannedMemoryContents>.unmodifiable(memories),
       instancePaths: Map<String, String>.unmodifiable(
         _instancePaths(modules, topModule),
       ),
@@ -383,21 +334,6 @@ class _Scanner {
           });
         case 'cells':
           _json.readObject((cell) => _readCell(module, cell));
-        case 'memories':
-          _json.readObject((memory) {
-            String? src;
-            _json.readObject((field) {
-              if (field == 'attributes') {
-                _json.readObject((attr) {
-                  final value = _json.readScalarAsString();
-                  if (attr == 'src') src = value;
-                });
-              } else {
-                _json.skipValue();
-              }
-            });
-            module.memorySrc[memory] = src;
-          });
         case 'netnames':
           _json.readObject((net) => _readNet(module, net));
         default:
@@ -407,36 +343,20 @@ class _Scanner {
     return module;
   }
 
+  /// A cell matters only as an instance of another module. A `$` cell
+  /// (`$meminit` included) is Yosys's own and is not read further.
   void _readCell(_ScannedModule module, String cell) {
     String? type;
-    String? memid;
     _json.readObject((field) {
-      switch (field) {
-        case 'type':
-          type = _json.readString();
-        case 'parameters':
-          _json.readObject((param) {
-            final value = _json.readScalarAsString();
-            if (param == 'MEMID') memid = value;
-          });
-        default:
-          _json.skipValue();
+      if (field == 'type') {
+        type = _json.readString();
+      } else {
+        _json.skipValue();
       }
     });
     final t = type;
     if (t == null) throw FormatException('cell "$cell": `type` is missing');
-    if (t.startsWith(r'$meminit')) {
-      // MEMID is the memory's name with Yosys's leading backslash.
-      final id = memid;
-      if (id != null) {
-        final name = id.startsWith(r'\') ? id.substring(1) : id;
-        if (!module.filledMemories.contains(name)) {
-          module.filledMemories.add(name);
-        }
-      }
-    } else if (!t.startsWith(r'$')) {
-      module.instances.add((cell, t));
-    }
+    if (!t.startsWith(r'$')) module.instances.add((cell, t));
   }
 
   void _readNet(_ScannedModule module, String net) {

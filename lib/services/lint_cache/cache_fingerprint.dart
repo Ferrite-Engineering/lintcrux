@@ -7,6 +7,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_default_ruleset.dart';
+import 'package:lintcrux/services/engines/verilator/verilator_parser.dart'
+    show kVerilatorParserRevision;
 
 /// Pure-Dart fingerprint helpers for the lint-run cache.
 ///
@@ -100,9 +102,25 @@ class CacheFingerprint {
         'svlintDefaultRuleset': _sourceHashFromBytes(
           utf8.encode(kSvlintDefaultRuleset),
         ),
+      // The revision of LintCrux's parser of [engineId]'s output, for an
+      // engine whose cached entries hold what that parser built. A cached
+      // entry is replayed as it was stored, so without this a parser change
+      // (a new `raw` member such as a merge key) would never reach a warm
+      // cache. Absent for every other engine, so their keys are unchanged.
+      if (parserRevisionOf(engineId) case final int revision)
+        'parserRevision': revision,
     };
     return _hashJson(canonical);
   }
+
+  /// The revision of the parser that turns [engineId]'s output into the
+  /// violations a cache entry holds, or `null` for an engine with none
+  /// recorded. Bumping one makes every entry stored under the old revision
+  /// a miss.
+  static int? parserRevisionOf(String engineId) => switch (engineId) {
+    'verilator' => kVerilatorParserRevision,
+    _ => null,
+  };
 
   /// The configuration files [engineId] reads for [request] that are not in
   /// `sourceFiles`, in the order the engine consults them.

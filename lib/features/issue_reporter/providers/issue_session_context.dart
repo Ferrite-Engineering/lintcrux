@@ -10,6 +10,7 @@ import 'package:lintcrux/features/violations/providers/violation_view_mode_provi
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:lintcrux/services/filter_presets/active_filter_preset_provider.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
+import 'package:lintcrux/services/run/engine_run_planner.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
 import 'package:lintcrux/services/waivers/waiver_store_provider.dart';
 import 'package:meta/meta.dart';
@@ -64,11 +65,15 @@ CruxIssueSessionContext buildLintcruxIssueSessionContext(Ref ref) {
   final bySeverity = store.bySeverity;
   int severityCount(Severity severity) => bySeverity[severity]?.length ?? 0;
 
+  // The run planner's own selection, so the report names the engines a run
+  // selects: an engine whose rules are all off by default only when the
+  // project turned one on.
   final enabledEngineIds = project == null
       ? const <String>[]
-      : (project.enabledEngineIds.isEmpty
-            ? registry.engineIds
-            : project.enabledEngineIds);
+      : EngineRunPlanner.selectedEngineIds(
+          project: project,
+          registry: registry,
+        );
 
   // Labels and attribute keys below are byte-identical to what this file
   // emitted before it moved onto the shared builder — an issue body is read
