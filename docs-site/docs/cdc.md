@@ -5,7 +5,7 @@ A signal that crosses from one clock domain to another can be sampled while it i
 LintCrux analyzes crossings **structurally**, from the elaborated netlist, and reports them as ordinary violations from the `cdc` engine. They land in the same table as your Verilator and Verible findings, and filter, waive, baseline and export to SARIF the same way.
 
 !!! note "Structural CDC lint, not sign-off CDC"
-    This is worth being blunt about, because the industry term is overloaded. LintCrux finds and classifies crossings from design structure. It is not a sign-off tool: there is no formal proof, no reconvergence analysis and no reset-domain analysis. Reconvergence analysis is not built yet; when it is, it will be part of open core. Use it to find the crossings you did not know you had and to keep new ones from landing, not to sign a tapeout.
+    This is worth being blunt about, because the industry term is overloaded. LintCrux finds and classifies crossings from design structure. It is not a sign-off tool: there is no formal proof and no reset-domain analysis, and its reconvergence check (from LintCrux 2.1, in open core) follows a synchronized signal through logic to the next flop only. Use it to find the crossings you did not know you had and to keep new ones from landing, not to sign a tapeout.
 
 ## The rules {#rules}
 
@@ -15,6 +15,10 @@ LintCrux analyzes crossings **structurally**, from the elaborated netlist, and r
 | `cdc/unsync-multi-bit` | Error | Open core | A bus crosses with no synchronizer. Worse than the single-bit case: the destination can latch a mix of old and new bits: a value that never existed in the source domain. |
 | `cdc/combo-in-sync` | Error | Open core | Combinational logic sits between the two flops of a synchronizer. The chain no longer provides the settling time it exists for, and it still looks like a synchronizer to a reviewer. |
 | `cdc/per-bit-sync-bus` | Error | Open core | From LintCrux 2.0. A bus "synchronized" with a separate two-flop chain per bit. See below: this one deserves its own section. |
+| `cdc/mixed-domain-logic` | Error | Open core | From LintCrux 2.1. Combinational logic in front of a flop takes inputs from clock domains that are asynchronous to each other (the flop's own domain counts). It can glitch, and the flop can capture a value no domain drove, whatever follows it. One finding per flop, naming every source and clock. See [below](#pins). |
+| `cdc/logic-before-sync` | Error, or Warning for a lone inverter | Open core | From LintCrux 2.1. A crossing reaches the first stage of its synchronizer through combinational logic, which can glitch into a pulse the source never sent. A lone inverter cannot glitch and is a warning; in [strict mode](#strict) it is an error too. |
+| `cdc/reconvergence` | Warning | Open core | From LintCrux 2.1. Signals synchronized separately from one clock domain are combined in the other. Each synchronizer settles on its own, so they can arrive in different cycles. See [below](#reconvergence). |
+| `cdc/missing-async-reg` | Warning | Open core | From LintCrux 2.1, [strict mode](#strict) only. A synchronizer stage does not carry the `ASYNC_REG` attribute. |
 | `cdc/reviewed-crossing` | Note | <span class="tier tier-pro">Pro</span> | An unprotected crossing that a `cdc.yaml` `waive:` rule covers. Reported as a note carrying the rule's `reason`, in place of the error or warning, so an accepted crossing stays visible rather than vanishing. See [below](#cdc-yaml). |
 | `cdc/elaboration-failed` | Error | Open core | Yosys could not elaborate the design, so nothing was analyzed. The headless binary exits `3` on it. |
 | `cdc/unsupported-sources` | Error | Open core | The design includes VHDL; CDC refuses to analyze a partial design. The headless binary exits `3` on it. |
@@ -30,6 +34,43 @@ The eight chains resolve independently. Bits that changed together in the source
 LintCrux recognizes this shape in order to *reject* it, in open core and in Pro alike. Use a handshake or an asynchronous FIFO instead.
 
 An asynchronous FIFO's own pointer is the one bus that is synchronized bit by bit on purpose, and correctly: it is gray-coded, so only one bit changes per step and a bit caught mid-change leaves the receiver holding the old pointer or the new one. LintCrux treats a crossing as a gray-coded pointer when its net name contains `gray` as a whole word (`wptr_gray`, `gray_next`), and does not report it. The match is deliberately narrow, because it silences a finding: a bus named `grayscale_pix` that crosses with no synchronizer is still reported as `cdc/unsync-multi-bit`. A gray-coded pointer whose name does not say so is reported as a per-bit synchronized bus; name the net so that it does.
+
+## Each flop pin, and the logic in front of it {#pins}
+
+A flop has more than one way in. LintCrux traces the data input, and the select of the flop's own synchronous reset and enable, each on its own, back through one level of logic to the registers that drive it. A foreign register on any of them is a crossing.
+
+From LintCrux 2.1, two more things are reported about that logic:
+
+- **Logic that mixes clock domains** (`cdc/mixed-domain-logic`). `r <= a_clk_a & c_clk_c;` in a `clk_b` flop, or `r <= a_clk_a ^ b_clk_b;`, is one finding at the flop, naming each source and its clock. A synchronizer after the flop would not help: the glitch happens before it. Synchronize each signal into one domain first, then combine them.
+- **Logic before a synchronizer** (`cdc/logic-before-sync`). `s1 <= a & b; s2 <= s1;` is a synchronizer that captures the output of a gate rather than a flop of the source domain. Register the value in its own domain first. `s1 <= ~a;` is reported as a warning: an inverter cannot glitch, but the synchronizer still no longer samples a flop.
+
+## Strict mode {#strict}
+
+Strict mode asks every synchronizer to say it is one. Turn it on for a run with `--cdc-strict`, or for the project:
+
+```json
+"perEngineOptions": {
+  "cdc": { "strict": true }
+}
+```
+
+In strict mode:
+
+- every synchronizer whose first two stages do not both carry `ASYNC_REG` (`(* ASYNC_REG = "TRUE" *)` on the declaration) is a `cdc/missing-async-reg` warning naming the unmarked stages;
+- an inverter before a synchronizer is an error, like any other logic.
+
+In Pro, a crossing named in a `cdc.yaml` handshake (its `request`, `acknowledge` or `data` net) counts as marked: the declaration already says it is intended. The summary note says when a run was strict.
+
+## Reconvergence {#reconvergence}
+
+Two flags synchronized separately and then combined:
+
+```verilog
+always_ff @(posedge clk_b) begin xm <= x_a; xs <= xm; ym <= y_a; ys <= ym; end
+always_ff @(posedge clk_b) both <= xs & ys;
+```
+
+Each synchronizer is correct on its own. But if `x_a` and `y_a` change on the same `clk_a` edge, one can arrive a `clk_b` cycle before the other, and for that cycle `both` holds a combination `clk_a` never had. LintCrux follows the output of each synchronizer through combinational logic to the next flops of the destination domain, and reports `cdc/reconvergence` at a flop that combines two or more signals synchronized from the same source domain, naming them. The bits of one gray-coded pointer count as one signal. Synchronize the signals together (as one bus through a handshake or a FIFO), or qualify one with the other.
 
 ## What open core does, and what Pro adds {#tiers}
 
@@ -47,6 +88,9 @@ Open core resolves each register's clock to the literal net driving it, and trea
 | Handshake-qualified buses | – | ✓ |
 | Gray-coded pointers recognized by name (from 2.0) | ✓ | ✓ |
 | `cdc/per-bit-sync-bus` (from 2.0) | ✓ | ✓ |
+| Mixed-domain logic, logic before a synchronizer, reconvergence (from 2.1) | ✓ | ✓ |
+| Strict mode: `ASYNC_REG` on every synchronizer (from 2.1) | ✓ | ✓ |
+| Strict mode: a declared handshake counts as marked (from 2.1) | – | ✓ |
 | N-flop chains (three or more stages) | – | ✓ |
 
 ## The `cdc.yaml` constraints file <span class="tier tier-pro">Pro</span> {#cdc-yaml}
@@ -99,7 +143,7 @@ CDC analyzed 3 clock domain(s) (generated clock (clocking.v:24), clk, div2)
 and found 0 crossing(s), 0 unsafe.
 ```
 
-It is a *note*, so it stays out of an error-and-warning filter, and it means a clean run is self-evidently a clean run. When a `cdc.yaml` `waive:` rule accepted a crossing, the count says so (`… 3 crossing(s), 0 unsafe, 1 reviewed.`), so a run that is clean because of a review reads differently from one that is clean by construction. Anything the analysis could not do (a register whose clock it could not resolve, a design that elaborated to a single domain) arrives alongside it as `cdc/analysis-note` rather than being silently dropped.
+It is a *note*, so it stays out of an error-and-warning filter, and it means a clean run is self-evidently a clean run. When a `cdc.yaml` `waive:` rule accepted a crossing, the count says so (`… 3 crossing(s), 0 unsafe, 1 reviewed.`), so a run that is clean because of a review reads differently from one that is clean by construction. From LintCrux 2.1, a run that reports one of the 2.1 rules, or runs in strict mode, adds the findings by rule (`Findings by rule: 4 cdc/unsync-single-bit, 2 cdc/mixed-domain-logic.`); a run with none of them keeps the sentence above word for word, so a baseline set before 2.1 still matches it. Anything the analysis could not do (a register whose clock it could not resolve, a design that elaborated to a single domain) arrives alongside it as `cdc/analysis-note` rather than being silently dropped.
 
 ## Running it {#running}
 
