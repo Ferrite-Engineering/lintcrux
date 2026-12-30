@@ -45,7 +45,7 @@ void main() {
   test('checkrtl links to anchors that exist', () {
     // The plugin's docs/rules.md at 8c22b051 has the headings "Rules",
     // "Output", "Phases" and "What is left out by default"; its rules are rows
-    // of the table under "Rules", with no anchor each. LintCrux's own four
+    // of the table under "Rules", with no anchor each. LintCrux's own six
     // rules are not in that document: they link to the engine's section of
     // the LintCrux documentation (projects-and-engines.md, `{#checkrtl}`).
     const table =
@@ -61,6 +61,8 @@ void main() {
       'elaboration-failed',
       'bad-option',
       'unsupported-sources',
+      'reviewed-crossing',
+      'intent-not-passed',
     ]) {
       expect(bundledRuleHelpUri('checkrtl', rule), Uri.parse(ours));
     }

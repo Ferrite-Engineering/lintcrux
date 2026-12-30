@@ -1,7 +1,7 @@
 {
   "engineId": "checkrtl",
   "displayName": "checkrtl",
-  "note": "The rules of the checkrtl Yosys plugin (chipsalliance/uhdm2rtlil, Apache-2.0), from its src/plugins/checkrtl/docs/rules.md at commit 8c22b051c01ec2b2c998ef508f7d88abe91a363b, with the severities of that file's table. The engine reports each finding with the severity its report gives, except a qualified crossing (a warning) and a finding waived in the design (a note). The last four entries are LintCrux's own: the run did not happen, or its summary. rules.md lists the rules as rows of one table with no anchor per rule, so every plugin rule links to that table's heading (#rules); LintCrux's own four link to the engine's section of the LintCrux documentation.",
+  "note": "The rules of the checkrtl Yosys plugin (chipsalliance/uhdm2rtlil, Apache-2.0), from its src/plugins/checkrtl/docs/rules.md at commit 8c22b051c01ec2b2c998ef508f7d88abe91a363b, with the severities of that file's table. The engine reports each finding with the severity its report gives, except a qualified crossing (a warning) and a waived finding (a note; a waived cdc or cdcbus crossing is reported as reviewed-crossing). The last six entries are LintCrux's own: the run did not happen, its summary, a waived crossing reported as reviewed, or crossing intent from a constraints file that could not be passed to checkrtl. rules.md lists the rules as rows of one table with no anchor per rule, so every plugin rule links to that table's heading (#rules); LintCrux's own six link to the engine's section of the LintCrux documentation.",
   "rules": [
     {"id": "undriven", "defaultSeverity": "error", "tags": ["structure", "connectivity"], "helpUrl": "https://github.com/chipsalliance/uhdm2rtlil/blob/8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/rules.md#rules"},
     {"id": "initonly", "defaultSeverity": "warning", "tags": ["structure", "connectivity"], "helpUrl": "https://github.com/chipsalliance/uhdm2rtlil/blob/8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/rules.md#rules"},
@@ -51,6 +51,8 @@
     {"id": "unsupported-sources", "defaultSeverity": "error", "tags": ["tooling"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"},
     {"id": "bad-option", "defaultSeverity": "error", "tags": ["tooling"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"},
     {"id": "elaboration-failed", "defaultSeverity": "error", "tags": ["tooling"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"},
-    {"id": "summary", "defaultSeverity": "note", "tags": ["info"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"}
+    {"id": "summary", "defaultSeverity": "note", "tags": ["info"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"},
+    {"id": "reviewed-crossing", "defaultSeverity": "note", "tags": ["clocks", "cdc"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"},
+    {"id": "intent-not-passed", "defaultSeverity": "note", "tags": ["info"], "helpUrl": "https://docs.lintcrux.app/projects-and-engines/#checkrtl"}
   ]
 }

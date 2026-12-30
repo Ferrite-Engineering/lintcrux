@@ -223,11 +223,46 @@ abstract final class CheckrtlFindingMapper {
   /// reviewer must confirm the data is held while the enable crosses.
   static const String qualifiedKind = 'qualified';
 
-  /// The rule id of [finding]: `checkrtl/<rule>`. The kind stays in
-  /// `raw['checkrtl.kind']`, so a waiver or a filter by rule covers every
-  /// kind of that rule, as the plugin's own `-rule` does.
-  static String ruleIdOf(CheckrtlFinding finding) =>
-      'checkrtl/${finding.rule.isEmpty ? 'unknown' : finding.rule}';
+  /// The checkrtl rules whose findings are clock-domain crossings: `cdc`
+  /// (one signal) and `cdcbus` (a bus synchronized bit by bit), the findings
+  /// the CDC engine reports as crossings.
+  static const Set<String> crossingRules = <String>{'cdc', 'cdcbus'};
+
+  /// The rule id of a waived crossing: [CheckrtlFindingMapper.engineId] and
+  /// this, as the CDC engine reports a crossing it was told is reviewed as
+  /// `cdc/reviewed-crossing`.
+  static const String reviewedCrossingRule = 'reviewed-crossing';
+
+  /// The `raw` key that carries a waived finding's reason, the key the CDC
+  /// engine's reviewed crossing uses.
+  static const String reviewReasonKey = 'review_reason';
+
+  /// Whether [finding] is a crossing that a waiver accepted: in the design
+  /// (`(* checkrtl_waive *)`, `ASYNC_REG`) or in a `-waivers` file. Such a
+  /// finding is reported as a reviewed crossing, never dropped.
+  ///
+  /// [crossings] exists for the mutation proof; every caller leaves it at
+  /// [crossingRules].
+  static bool isReviewedCrossing(
+    CheckrtlFinding finding, {
+    @visibleForTesting Set<String> crossings = crossingRules,
+  }) => finding.waived && crossings.contains(finding.rule);
+
+  /// The rule id of [finding]: `checkrtl/<rule>`, or
+  /// `checkrtl/reviewed-crossing` for a waived crossing
+  /// ([isReviewedCrossing]). The kind stays in `raw['checkrtl.kind']` and the
+  /// rule in `raw['checkrtl.rule']`, so a waiver or a filter by rule covers
+  /// every kind of that rule, as the plugin's own `-rule` does.
+  ///
+  /// [reviewed] exists for the mutation proof; every caller leaves it at
+  /// [isReviewedCrossing].
+  static String ruleIdOf(
+    CheckrtlFinding finding, {
+    @visibleForTesting
+    bool Function(CheckrtlFinding finding) reviewed = isReviewedCrossing,
+  }) => reviewed(finding)
+      ? '$engineId/$reviewedCrossingRule'
+      : 'checkrtl/${finding.rule.isEmpty ? 'unknown' : finding.rule}';
 
   /// The severity of [finding].
   ///
@@ -288,12 +323,19 @@ abstract final class CheckrtlFindingMapper {
   /// because its name alone does not say which instance it is. Nothing else
   /// is keyed: a finding no other engine reports has nothing to merge with.
   ///
-  /// [unconstrained] exists for the mutation proof; every caller leaves it
-  /// at [unconstrainedClockKind].
+  /// A waived finding of a crossing or a computed reset has no key, as the CDC
+  /// engine's reviewed crossing has none: the other engine may not know about
+  /// the waiver and still report the register as an error, and merged, the
+  /// note would become an error row whose message says the crossing was
+  /// accepted. The two stay two rows.
+  ///
+  /// [unconstrained] and [keyWaived] exist for the mutation proof; every
+  /// caller leaves them at [unconstrainedClockKind] and false.
   static String? mergeKeyOf(
     CheckrtlFinding finding, {
     String? topModule,
     @visibleForTesting String unconstrained = unconstrainedClockKind,
+    @visibleForTesting bool keyWaived = false,
   }) {
     if (finding.rule == 'sdc') {
       if (finding.kind != unconstrained ||
@@ -305,6 +347,7 @@ abstract final class CheckrtlFindingMapper {
       final key = 'unconstrained/clock:${finding.wire}';
       return MergeKey.isValid(key) ? key : null;
     }
+    if (finding.waived && !keyWaived) return null;
     final topic = switch (finding.rule) {
       'cdc' => 'crossing',
       'rstglitch' => 'reset',
@@ -324,11 +367,27 @@ abstract final class CheckrtlFindingMapper {
   /// of a finding with no source position (`sdc/no_object`). [topModule] is
   /// the design's top module, which an unconstrained clock's merge key needs
   /// (see [mergeKeyOf]).
+  ///
+  /// A waived crossing ([isReviewedCrossing]) is the note the CDC engine
+  /// gives a reviewed crossing: rule `checkrtl/reviewed-crossing`, severity
+  /// note, the waiver's reason in the message and in `raw['review_reason']`,
+  /// the same anchor and `raw` keys as the finding it replaces, and no merge
+  /// key. Another waived finding stays under its own rule, as a note naming
+  /// the waiver. Neither is ever dropped.
+  ///
+  /// [reviewed], [severity] and [mergeKey] exist for the mutation proof;
+  /// every caller leaves them at [isReviewedCrossing], [severityOf] and
+  /// [mergeKeyOf] (with [topModule]).
   static Violation toViolation(
     CheckrtlFinding finding, {
     required YosysSpanPathResolver paths,
     required SourceLocation fallback,
     String? topModule,
+    @visibleForTesting
+    bool Function(CheckrtlFinding finding) reviewed = isReviewedCrossing,
+    @visibleForTesting
+    Severity Function(CheckrtlFinding finding) severity = _severityOf,
+    @visibleForTesting String? Function(CheckrtlFinding finding)? mergeKey,
   }) {
     SourceLocation? locate(CdcSourceSpan? span) => span == null
         ? null
@@ -352,19 +411,36 @@ abstract final class CheckrtlFindingMapper {
     final subject = finding.module.isEmpty || signal.isEmpty
         ? ''
         : '${finding.module}.$signal: ';
-    final waived = finding.waived
-        ? 'Waived in the design'
-              '${finding.waiver.isEmpty ? '' : ' (${finding.waiver})'}: '
-        : '';
-    final mergeKey = mergeKeyOf(finding, topModule: topModule);
+    final isReviewed = reviewed(finding);
+    final reason = finding.waiver.isEmpty ? 'no reason given' : finding.waiver;
+    final String message;
+    if (isReviewed) {
+      final text = finding.text.trimRight();
+      final stop = text.isEmpty || text.endsWith('.') ? '' : '.';
+      message =
+          '$subject$text$stop This is a reviewed crossing, accepted with the '
+          'reason: $reason';
+    } else if (finding.waived) {
+      message =
+          'Waived in the design'
+          '${finding.waiver.isEmpty ? '' : ' (${finding.waiver})'}: '
+          '$subject${finding.text}';
+    } else {
+      message = '$subject${finding.text}';
+    }
+    final key = (mergeKey ?? (f) => mergeKeyOf(f, topModule: topModule))(
+      finding,
+    );
     return Violation(
       engineId: engineId,
-      ruleId: ruleIdOf(finding),
-      severity: severityOf(finding),
-      message: '$waived$subject${finding.text}',
+      ruleId: ruleIdOf(finding, reviewed: reviewed),
+      severity: severity(finding),
+      message: message,
       location: location,
       relatedLocations: related,
       raw: <String, dynamic>{
+        // The rule id no longer names the plugin's rule.
+        if (isReviewed) 'checkrtl.rule': finding.rule,
         'checkrtl.kind': finding.kind,
         'checkrtl.severity': ?finding.severity,
         if (finding.module.isNotEmpty) 'module': finding.module,
@@ -374,8 +450,11 @@ abstract final class CheckrtlFindingMapper {
         if (finding.pins.isNotEmpty) 'pins': finding.pins,
         if (finding.waived) 'waived': true,
         if (finding.waiver.isNotEmpty) 'waiver': finding.waiver,
-        MergeKey.rawKey: ?mergeKey,
+        if (isReviewed) reviewReasonKey: reason,
+        MergeKey.rawKey: ?key,
       },
     );
   }
+
+  static Severity _severityOf(CheckrtlFinding finding) => severityOf(finding);
 }

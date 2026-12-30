@@ -48,12 +48,16 @@ Uri? bundledRuleHelpUri(String engineId, String localRuleId) {
 }
 
 /// The rules LintCrux itself reports under the checkrtl engine: the run did
-/// not happen, or its summary. The plugin's documents do not describe them.
+/// not happen, its summary, a waived crossing reported as reviewed, or
+/// crossing intent that could not be passed to checkrtl. The plugin's
+/// documents do not describe them.
 const Set<String> _checkrtlLintCruxRules = <String>{
   'unsupported-sources',
   'bad-option',
   'elaboration-failed',
   'summary',
+  'reviewed-crossing',
+  'intent-not-passed',
 };
 
 /// The plugin's rule table at the commit the database was taken from. Its

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_yosys/crux_yosys.dart' show YosysDiagnostic;
+import 'package:lintcrux/domain/interfaces/checkrtl_run_extension.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
@@ -45,9 +46,15 @@ import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
 /// Pro engine's behaviour depends on the *request*: it reads `cdc.yaml` from
 /// the directory holding the sources — so there is nothing to inject at
 /// construction time.
+///
+/// [checkrtlRunExtension] is what an edition adds to every checkrtl run
+/// (see [CheckrtlRunExtension]): the Pro overlay passes the project's
+/// `cdc.yaml` intent to checkrtl through it. Open core passes nothing. The
+/// desktop app reads it from `checkrtlRunExtensionProvider`.
 EngineRegistry defaultEngineRegistry({
   void Function(List<YosysDiagnostic> diagnostics)? onYosysDiagnostics,
   LintEngine? cdcEngine,
+  CheckrtlRunExtension? checkrtlRunExtension,
 }) {
   return EngineRegistry(<LintEngine>[
     VerilatorEngine(outputMode: VerilatorOutputMode.auto),
@@ -65,8 +72,9 @@ EngineRegistry defaultEngineRegistry({
     ConstraintsEngine(),
     // The checkrtl Yosys plugin: clock, reset and crossing rules. Off until
     // a plugin file is configured (the planner leaves it out). The project's
-    // SDC files reach it as `-sdc`, so its constraint rule checks them.
-    CheckrtlEngine(),
+    // SDC files reach it as `-sdc`, so its constraint rule checks them; an
+    // edition's run extension adds what it keeps beside them.
+    CheckrtlEngine(runExtension: checkrtlRunExtension),
     // LintCrux's own rules over the Yosys netlist. Every rule is off by
     // default; the planner runs the engine only when the project turns one
     // on (`perEngineOptions.netlist.rules`).

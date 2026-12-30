@@ -1,8 +1,9 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-// Mutation proof for the checkrtl engine's two decisions (standing rule 8):
-// the severity a finding gets, and whether a Yosys run is a complete answer.
+// Mutation proof for the checkrtl engine's decisions (standing rule 8): the
+// severity a finding gets, what a waived finding becomes, and whether a Yosys
+// run is a complete answer.
 //
 // Each oracle states the right answer for a fixed set of inputs, derived by
 // hand from the plugin's docs/rules.md (its severity table; "checkrtl
@@ -16,9 +17,16 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/source_location.dart';
+import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_report.dart';
+import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 import 'package:path/path.dart' as p;
 
 String _fixture(String name) =>
@@ -238,6 +246,121 @@ List<String> _mergeKeyOracle(_Key keyOf) {
   return problems;
 }
 
+// ── A waived finding ────────────────────────────────────────────────────────
+
+typedef _ToViolation = Violation Function(CheckrtlFinding finding);
+
+/// `(finding, rule id, severity, keyed, reason in the message)`: a waived
+/// crossing is the CDC engine's reviewed-crossing note (rule
+/// `<engine>/reviewed-crossing`, a note, the reason said, no merge key); a
+/// waived finding of another rule is a note under its own rule, unkeyed; an
+/// unwaived crossing is an error with its key. From the plugin's
+/// docs/inputs.md ("Waivers": a waived finding is marked `"waived": true`
+/// with its reason) and the CDC engine's documented reviewed crossing.
+final List<(CheckrtlFinding, String, Severity, bool, String?)> _waivedCases =
+    <(CheckrtlFinding, String, Severity, bool, String?)>[
+      (
+        const CheckrtlFinding(
+          rule: 'cdc',
+          kind: 'single_flop',
+          text: 'register captures a_q with no synchronizer',
+          severity: 'error',
+          module: 'top',
+          wire: 'q',
+          waived: true,
+          waiver: 'FIFO data: the word is stable',
+        ),
+        'checkrtl/reviewed-crossing',
+        Severity.note,
+        false,
+        'FIFO data: the word is stable',
+      ),
+      (
+        const CheckrtlFinding(
+          rule: 'cdcbus',
+          kind: 'bit_by_bit',
+          text: 'bus synchronized bit by bit',
+          severity: 'error',
+          module: 'top',
+          wire: 'b',
+          waived: true,
+          waiver: 'one-hot',
+        ),
+        'checkrtl/reviewed-crossing',
+        Severity.note,
+        false,
+        'one-hot',
+      ),
+      (
+        const CheckrtlFinding(
+          rule: 'rstglitch',
+          kind: 'computed',
+          text: 'reset computed from two registers',
+          severity: 'error',
+          module: 'top',
+          wire: 'held',
+          waived: true,
+          waiver: '(* checkrtl_waive *) on the signal',
+        ),
+        'checkrtl/rstglitch',
+        Severity.note,
+        false,
+        '(* checkrtl_waive *) on the signal',
+      ),
+      (
+        const CheckrtlFinding(
+          rule: 'cdc',
+          kind: 'single_flop',
+          text: 'register captures a_q with no synchronizer',
+          severity: 'error',
+          module: 'top',
+          wire: 'q',
+        ),
+        'checkrtl/cdc',
+        Severity.error,
+        true,
+        null,
+      ),
+    ];
+
+List<String> _waivedOracle(_ToViolation map) {
+  final problems = <String>[];
+  for (final (f, rule, severity, keyed, reason) in _waivedCases) {
+    final v = map(f);
+    final name = '${f.rule}${f.waived ? ' waived' : ''}';
+    if (v.ruleId != rule) problems.add('$name: rule ${v.ruleId}, not $rule');
+    if (v.severity != severity) {
+      problems.add('$name: ${v.severity}, not $severity');
+    }
+    final hasKey = v.raw.containsKey(MergeKey.rawKey);
+    if (hasKey != keyed) problems.add('$name: keyed $hasKey, not $keyed');
+    if (reason != null && !v.message.contains(reason)) {
+      problems.add('$name: the message lost the reason');
+    }
+  }
+  return problems;
+}
+
+Violation _map(
+  CheckrtlFinding f, {
+  bool Function(CheckrtlFinding)? reviewed,
+  Severity Function(CheckrtlFinding)? severity,
+  String? Function(CheckrtlFinding)? mergeKey,
+}) => CheckrtlFindingMapper.toViolation(
+  f,
+  paths: YosysSpanPathResolver(
+    const LintRunRequest(
+      sourceFiles: <String>[],
+      binary: EngineBinaryConfig.system(),
+      language: HdlLanguage.verilog,
+    ),
+  ),
+  fallback: const SourceLocation(file: '', line: 1, column: 1),
+  reviewed: reviewed ?? CheckrtlFindingMapper.isReviewedCrossing,
+  severity: severity ?? CheckrtlFindingMapper.severityOf,
+  mergeKey: mergeKey,
+);
+
 void main() {
   group('merge key', () {
     test('the real key keeps the oracle', () {
@@ -262,6 +385,41 @@ void main() {
     for (final MapEntry(key: name, value: mutant) in mutants.entries) {
       test('the oracle rejects: $name', () {
         expect(_mergeKeyOracle(mutant), isNotEmpty);
+      });
+    }
+  });
+
+  group('a waived finding', () {
+    test('the real mapping keeps the oracle', () {
+      expect(_waivedOracle(_map), isEmpty);
+    });
+
+    final mutants = <String, _ToViolation>{
+      'a waived crossing keeps its own rule': (f) =>
+          _map(f, reviewed: (_) => false),
+      'every waived finding a reviewed crossing': (f) =>
+          _map(f, reviewed: (f) => f.waived),
+      'cdcbus not a crossing': (f) => _map(
+        f,
+        reviewed: (f) => CheckrtlFindingMapper.isReviewedCrossing(
+          f,
+          crossings: const <String>{'cdc'},
+        ),
+      ),
+      'a waived finding graded as if it were not waived': (f) => _map(
+        f,
+        severity: (f) => f.kind == CheckrtlFindingMapper.qualifiedKind
+            ? Severity.warning
+            : CheckrtlFindingMapper.gradeOf(f.severity),
+      ),
+      'a waived finding keeps its merge key': (f) => _map(
+        f,
+        mergeKey: (f) => CheckrtlFindingMapper.mergeKeyOf(f, keyWaived: true),
+      ),
+    };
+    for (final MapEntry(key: name, value: mutant) in mutants.entries) {
+      test('the oracle rejects: $name', () {
+        expect(_waivedOracle(mutant), isNotEmpty);
       });
     }
   });

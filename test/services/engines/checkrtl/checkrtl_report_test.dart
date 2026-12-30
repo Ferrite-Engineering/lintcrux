@@ -311,19 +311,62 @@ void main() {
       );
     });
 
-    test('a waived finding is kept as a note, with the waiver named', () {
-      final f = finding(waived: true);
-      expect(CheckrtlFindingMapper.severityOf(f), Severity.note);
+    test('a waived crossing is a reviewed-crossing note carrying the reason, '
+        'with no merge key', () {
+      for (final rule in <String>['cdc', 'cdcbus']) {
+        final f = finding(rule: rule, waived: true);
+        expect(CheckrtlFindingMapper.severityOf(f), Severity.note);
+        final v = CheckrtlFindingMapper.toViolation(
+          f,
+          paths: _paths(const <String>[]),
+          fallback: _nowhere,
+        );
+        expect(v.ruleId, 'checkrtl/reviewed-crossing');
+        expect(v.severity, Severity.note);
+        expect(
+          v.message,
+          'm.w: t. This is a reviewed crossing, accepted with the reason: '
+          '(* checkrtl_waive *) on the signal',
+        );
+        expect(v.raw['review_reason'], '(* checkrtl_waive *) on the signal');
+        expect(v.raw['checkrtl.rule'], rule);
+        expect(v.raw['waived'], isTrue);
+        expect(v.raw.containsKey(MergeKey.rawKey), isFalse);
+      }
+    });
+
+    test('another waived finding stays under its rule, as a note naming the '
+        'waiver', () {
+      final f = finding(rule: 'unused', kind: 'unused', waived: true);
       final v = CheckrtlFindingMapper.toViolation(
         f,
         paths: _paths(const <String>[]),
         fallback: _nowhere,
       );
+      expect(v.ruleId, 'checkrtl/unused');
+      expect(v.severity, Severity.note);
       expect(
         v.message,
         startsWith('Waived in the design ((* checkrtl_waive *)'),
       );
       expect(v.raw['waived'], isTrue);
+      expect(v.raw.containsKey('review_reason'), isFalse);
+    });
+
+    test('a waived reset finding loses its merge key; the same finding '
+        'unwaived keeps it', () {
+      expect(
+        CheckrtlFindingMapper.mergeKeyOf(
+          finding(rule: 'rstglitch', kind: 'computed', waived: true),
+        ),
+        isNull,
+      );
+      expect(
+        CheckrtlFindingMapper.mergeKeyOf(
+          finding(rule: 'rstglitch', kind: 'computed'),
+        ),
+        'reset/reg:m.w',
+      );
     });
 
     test('several spans joined by | anchor on the first', () {

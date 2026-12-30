@@ -74,6 +74,8 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'checkrtl/bad-option': 'error',
   'checkrtl/elaboration-failed': 'error',
   'checkrtl/summary': 'note',
+  'checkrtl/reviewed-crossing': 'note',
+  'checkrtl/intent-not-passed': 'note',
   'constraints/unknown-port': 'error',
   'constraints/unconstrained-port': 'warning',
   'constraints/bit-out-of-range': 'error',

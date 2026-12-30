@@ -9,6 +9,7 @@ import 'package:crux_yosys/crux_yosys.dart';
 import 'package:lintcrux/domain/enums/constraint_format.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/interfaces/checkrtl_run_extension.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
@@ -64,6 +65,9 @@ typedef CheckrtlArgumentHook = List<String> Function(LintRunRequest request);
 ///   adds groups (`structure`, `dft`) or single rules (`xctrl`).
 /// - `-all` also reports what checkrtl leaves out by default, the
 ///   `qualified` crossings among them (reported as warnings).
+/// - An edition's [runExtension] adds arguments and files to the hook
+///   arguments, such as `-waivers <file.json>` written into the run's scratch
+///   directory, and notes the run reports first. Open core binds none.
 ///
 /// A run is complete only when Yosys exits 0, its log holds the
 /// end-of-report marker and the JSON report is there and readable. Anything
@@ -76,12 +80,14 @@ class CheckrtlEngine implements LintEngine {
   ///
   /// [processRunner] and [tempDirectory] are the subprocess and scratch-file
   /// seams; [argumentHook] adds `checkrtl` arguments per run (see
-  /// [CheckrtlArgumentHook]), by default [defaultArguments].
+  /// [CheckrtlArgumentHook]), by default [defaultArguments]; [runExtension] is
+  /// what an edition adds to each run (see [CheckrtlRunExtension]).
   CheckrtlEngine({
     this.processRunner = const DefaultProcessRunner(),
     this.tempDirectory,
     this.bundledBinaryResolver = const BundledBinaryResolver(),
     this.argumentHook = defaultArguments,
+    this.runExtension,
   });
 
   /// The default [argumentHook]: the project's SDC files
@@ -159,6 +165,10 @@ class CheckrtlEngine implements LintEngine {
     }
     return out;
   }
+
+  /// What an edition adds to each run: arguments, generated files and notes.
+  /// Open core leaves it unset.
+  final CheckrtlRunExtension? runExtension;
 
   /// The per-engine option (`perEngineOptions.checkrtl.rules`) listing rule
   /// groups or single rules to run beside `clocks`: `structure`, `dft`,
@@ -317,8 +327,15 @@ class CheckrtlEngine implements LintEngine {
       yield _analysisFailure(request, 'checkrtl/bad-option', rules.error!);
       return;
     }
-    final hookArguments = argumentHook?.call(request) ?? const <String>[];
-    for (final argument in hookArguments) {
+    final extension = runExtension?.prepare(request) ?? CheckrtlRunInputs.none;
+    final hookArguments = <String>[
+      ...?argumentHook?.call(request),
+      ...extension.arguments,
+    ];
+    for (final argument in <String>[
+      ...hookArguments,
+      for (final file in extension.files) file.option,
+    ]) {
       if (!_isBareArgument(argument)) {
         throw EngineRunFailedException(
           engineId: id,
@@ -329,6 +346,20 @@ class CheckrtlEngine implements LintEngine {
         );
       }
     }
+    for (final file in extension.files) {
+      if (!_isBareArgument(file.name) || p.basename(file.name) != file.name) {
+        throw EngineRunFailedException(
+          engineId: id,
+          exitCode: YosysRunner.launchFailureExitCode,
+          reason:
+              'checkrtl was not started: the generated file name '
+              '"${file.name}" is not a bare file name',
+        );
+      }
+    }
+    // Said whatever the run then finds: intent that did not reach checkrtl
+    // must not depend on checkrtl finishing to be heard.
+    yield* Stream<Violation>.fromIterable(extension.notes);
 
     final executable =
         yosysExecutableFor(hostBinary, resolver: bundledBinaryResolver) ??
@@ -351,11 +382,27 @@ class CheckrtlEngine implements LintEngine {
       final logFile = File(p.join(work.path, 'yosys.log'));
       final String script;
       try {
+        // The edition's files go into this run's scratch directory and are
+        // named the way the report is (see [scriptPath]).
+        final generated = <String>[];
+        for (final file in extension.files) {
+          final path = p.join(work.path, file.name);
+          File(path).writeAsStringSync(file.contents);
+          generated
+            ..add(file.option)
+            ..add(
+              scriptPath(
+                path,
+                workingDirectory: workingDirectory,
+                what: 'The checkrtl ${file.option} file path',
+              ),
+            );
+        }
         script = buildScript(
           request,
           slangCommandFile: slang ? p.join(work.path, 'sources.f') : null,
           extraRules: rules.rules,
-          hookArguments: hookArguments,
+          hookArguments: <String>[...hookArguments, ...generated],
           reportPath: reportFile.path,
           workingDirectory: workingDirectory,
         );
@@ -758,7 +805,7 @@ class CheckrtlEngine implements LintEngine {
           '(${report.rules.join(', ')}) over ${report.clockCount} clock '
           'domain(s) and ${report.flipFlopBits} flip-flop bit(s), and found '
           '${report.findings.length - waived} finding(s)'
-          '${waived > 0 ? ', $waived waived in the design' : ''}.'
+          '${waived > 0 ? ' and $waived waived finding(s)' : ''}.'
           '${slang ? ' SystemVerilog was read with yosys-slang.' : ''}',
       location: firstSource,
       raw: <String, dynamic>{

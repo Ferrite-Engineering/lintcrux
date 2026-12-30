@@ -12,8 +12,10 @@ import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/interfaces/checkrtl_run_extension.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/default_engine_registry.dart';
@@ -56,6 +58,9 @@ class _StubYosys implements ProcessRunner {
   final List<String?> workingDirectories = <String?>[];
   final List<String> slangCommandFiles = <String>[];
 
+  /// The text of the `-waivers` file of every run, read while Yosys "runs".
+  final List<String> waiverFiles = <String>[];
+
   /// The `-json` argument of every run, as the script names it.
   final List<String> reportArguments = <String>[];
 
@@ -92,6 +97,10 @@ class _StubYosys implements ProcessRunner {
       slangCommandFiles.add(
         File(resolve(slang.group(1)!)).readAsStringSync(),
       );
+    }
+    final waivers = RegExp(r'-waivers (\S+)').firstMatch(script);
+    if (waivers != null) {
+      waiverFiles.add(File(resolve(waivers.group(1)!)).readAsStringSync());
     }
     final log = arguments[arguments.indexOf('-l') + 1];
     File(log).writeAsStringSync(answer.log);
@@ -162,12 +171,31 @@ LintRunRequest _request({
   parameters: parameters,
 );
 
-CheckrtlEngine _engine(ProcessRunner runner, {CheckrtlArgumentHook? hook}) =>
-    CheckrtlEngine(
-      processRunner: runner,
-      tempDirectory: _scratch,
-      argumentHook: hook,
-    );
+CheckrtlEngine _engine(
+  ProcessRunner runner, {
+  CheckrtlArgumentHook? hook,
+  CheckrtlRunExtension? extension,
+}) => CheckrtlEngine(
+  processRunner: runner,
+  tempDirectory: _scratch,
+  argumentHook: hook,
+  runExtension: extension,
+);
+
+/// A [CheckrtlRunExtension] that answers every run with [inputs] and counts
+/// the runs it was asked about.
+class _FixedExtension implements CheckrtlRunExtension {
+  _FixedExtension(this.inputs);
+
+  final CheckrtlRunInputs inputs;
+  int prepared = 0;
+
+  @override
+  CheckrtlRunInputs prepare(LintRunRequest request) {
+    prepared++;
+    return inputs;
+  }
+}
 
 String _scriptOf(List<String> call) => call[call.indexOf('-p') + 1];
 
@@ -364,6 +392,124 @@ void main() {
         expect(yosys.calls, isEmpty);
       },
     );
+
+    group('the run extension', () {
+      const waivers =
+          '{"waivers": [\n'
+          '  {"rule": "cdc", "reason": "r"}\n'
+          ']}\n';
+
+      test('its file is written in the scratch directory and named with its '
+          'option, after the hook arguments and before -json', () async {
+        final yosys = _StubYosys(<_Answer>[_twoFlop]);
+        final extension = _FixedExtension(
+          const CheckrtlRunInputs(
+            arguments: <String>['-cdc-attr', 'ASYNC_REG'],
+            files: <CheckrtlGeneratedFile>[
+              CheckrtlGeneratedFile(
+                option: '-waivers',
+                name: 'cdc-waivers.json',
+                contents: waivers,
+              ),
+            ],
+          ),
+        );
+        await _engine(
+          yosys,
+          hook: (_) => const <String>['-testmode', 'scan_en=1'],
+          extension: extension,
+        ).run(_request()).toList();
+        expect(extension.prepared, 1);
+        final script = _scriptOf(yosys.calls.single);
+        expect(
+          script,
+          matches(
+            RegExp(
+              '-max-violations 0 -testmode scan_en=1 -cdc-attr ASYNC_REG '
+              r'-waivers \S+cdc-waivers\.json -json \S+report\.json$',
+            ),
+          ),
+        );
+        expect(yosys.waiverFiles, <String>[waivers]);
+        expect(
+          _scratch.listSync().whereType<Directory>(),
+          isEmpty,
+          reason: 'the run scratch directory, file included, is removed',
+        );
+      });
+
+      test('its notes are reported, before the findings', () async {
+        final yosys = _StubYosys(<_Answer>[_twoFlop]);
+        const note = Violation(
+          engineId: 'checkrtl',
+          ruleId: 'checkrtl/intent-not-passed',
+          severity: Severity.note,
+          message: 'not passed',
+          location: SourceLocation(file: 'cdc.yaml', line: 1, column: 1),
+        );
+        final out = await _engine(
+          yosys,
+          extension: _FixedExtension(
+            const CheckrtlRunInputs(notes: <Violation>[note]),
+          ),
+        ).run(_request()).toList();
+        expect(out.first, note);
+        expect(out.where((v) => v.ruleId == 'checkrtl/cdc'), hasLength(1));
+        expect(out.last.ruleId, 'checkrtl/summary');
+      });
+
+      test('it is asked again on every run', () async {
+        final yosys = _StubYosys(<_Answer>[_twoFlop]);
+        final extension = _FixedExtension(CheckrtlRunInputs.none);
+        final engine = _engine(yosys, extension: extension);
+        await engine.run(_request()).toList();
+        await engine.run(_request()).toList();
+        expect(extension.prepared, 2);
+      });
+
+      for (final (what, inputs) in <(String, CheckrtlRunInputs)>[
+        (
+          'an argument with white space',
+          const CheckrtlRunInputs(arguments: <String>['-sdc', 'a b.sdc']),
+        ),
+        (
+          'a file name with a directory',
+          const CheckrtlRunInputs(
+            files: <CheckrtlGeneratedFile>[
+              CheckrtlGeneratedFile(
+                option: '-waivers',
+                name: '../w.json',
+                contents: waivers,
+              ),
+            ],
+          ),
+        ),
+        (
+          'an option with a semicolon',
+          const CheckrtlRunInputs(
+            files: <CheckrtlGeneratedFile>[
+              CheckrtlGeneratedFile(
+                option: '-waivers;',
+                name: 'w.json',
+                contents: waivers,
+              ),
+            ],
+          ),
+        ),
+      ]) {
+        test('$what fails the run before Yosys starts', () async {
+          final yosys = _StubYosys(<_Answer>[_twoFlop]);
+          await expectLater(
+            _engine(
+              yosys,
+              extension: _FixedExtension(inputs),
+            ).run(_request()).toList(),
+            throwsA(isA<EngineRunFailedException>()),
+          );
+          expect(yosys.calls, isEmpty);
+        });
+      }
+    });
 
     test('an unknown rule in the option is an analysis failure', () async {
       final yosys = _StubYosys(<_Answer>[_twoFlop]);
