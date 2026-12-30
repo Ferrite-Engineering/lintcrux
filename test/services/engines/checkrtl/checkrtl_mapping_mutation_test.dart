@@ -195,7 +195,77 @@ List<String> _completionOracle(_Classify classify) {
   return problems;
 }
 
+// ── Merge key of an unconstrained clock ────────────────────────────────────
+
+typedef _Key = String? Function(CheckrtlFinding finding, String? top);
+
+/// The recorded run over the i60 clock fixture with its SDC
+/// (i60_clocks_sdc.json): clk_c, mii_clk and nclk are clocks of the design
+/// the SDC does not declare, all in the top module `i60_clocks`; the ghost
+/// clock's missing object and the fabric multiplexer are about no one clock
+/// net the constraints engine keys.
+List<String> _mergeKeyOracle(_Key keyOf) {
+  final problems = <String>[];
+  final report = CheckrtlReport.parse(_fixture('i60_clocks_sdc.json'));
+  final want = <String, String?>{
+    'unconstrained:clk_c': 'unconstrained/clock:clk_c',
+    'unconstrained:mii_clk': 'unconstrained/clock:mii_clk',
+    'unconstrained:nclk': 'unconstrained/clock:nclk',
+    'no_object:': null,
+    'clock_mux:sel': null,
+  };
+  for (final f in report.findings) {
+    final id = '${f.kind}:${f.wire}';
+    if (!want.containsKey(id)) {
+      problems.add('unexpected finding $id');
+      continue;
+    }
+    final got = keyOf(f, 'i60_clocks');
+    if (got != want[id]) problems.add('$id: $got, not ${want[id]}');
+    // Under another top the nets are not top-level nets: no key.
+    final other = keyOf(f, 'wrapper');
+    if (other != null && f.rule == 'sdc') {
+      problems.add('$id under another top: $other, not null');
+    }
+  }
+  // A crossing keeps its own key.
+  final crossing = CheckrtlReport.parse(
+    _fixture('cdc_two_flop.json'),
+  ).findings.singleWhere((f) => f.rule == 'cdc');
+  if (keyOf(crossing, 'cdc_two_flop') != 'crossing/reg:cdc_two_flop.q') {
+    problems.add('the crossing lost its key');
+  }
+  return problems;
+}
+
 void main() {
+  group('merge key', () {
+    test('the real key keeps the oracle', () {
+      expect(
+        _mergeKeyOracle(
+          (f, top) => CheckrtlFindingMapper.mergeKeyOf(f, topModule: top),
+        ),
+        isEmpty,
+      );
+    });
+
+    final mutants = <String, _Key>{
+      'no unconstrained kind keyed': (f, top) =>
+          CheckrtlFindingMapper.mergeKeyOf(
+            f,
+            topModule: top,
+            unconstrained: '<none>',
+          ),
+      'the top module not asked': (f, top) =>
+          CheckrtlFindingMapper.mergeKeyOf(f, topModule: f.module),
+    };
+    for (final MapEntry(key: name, value: mutant) in mutants.entries) {
+      test('the oracle rejects: $name', () {
+        expect(_mergeKeyOracle(mutant), isNotEmpty);
+      });
+    }
+  });
+
   group('severity', () {
     test('the real grading keeps the oracle', () {
       expect(_severityOracle(CheckrtlFindingMapper.severityOf), isEmpty);

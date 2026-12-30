@@ -316,6 +316,61 @@ void main() {
     },
   );
 
+  test('headless: checkrtl receives the project SDC, and an unconstrained '
+      'clock both engines report shows once', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    // The i60 clock fixture of the constraints engine: clk_c, mii_clk and
+    // nclk are clocks of the design that i60_clocks.sdc does not declare
+    // (the RTL's k1, k2 and k3), and clk_ghost names nothing (k5).
+    final clocks = p.absolute('test', 'fixtures', 'constraints_clocks');
+    String copy(String name) =>
+        File(p.join(clocks, name)).copySync(p.join(_work.path, name)).path;
+    final sources = <String>[copy('xilinx_bb.v'), copy('i60_clocks.sv')];
+    final sdc = copy('i60_clocks.sdc');
+    final result = await HeadlessRunner(registry: defaultEngineRegistry()).run(
+      CliArgs(
+        paths: sources,
+        topModule: 'i60_clocks',
+        engineIds: const <String>['constraints', 'checkrtl'],
+        constraintFiles: <String>[sdc],
+        engineBinaryPaths: <String, String>{
+          'yosys': _yosys,
+          'checkrtl': _plugin!,
+        },
+      ),
+    );
+    expect(result.problems, isEmpty);
+    // checkrtl's constraint rule ran: it ran only because -sdc reached it.
+    final summary = result.violations.singleWhere(
+      (v) => v.ruleId == 'checkrtl/summary',
+    );
+    expect(summary.raw['rules'], contains('sdc'));
+    expect(
+      result.violations.where(
+        (v) =>
+            v.ruleId == 'checkrtl/sdc' && v.raw['checkrtl.kind'] == 'no_object',
+      ),
+      hasLength(1),
+      reason: 'clk_ghost is on line 4 of the SDC checkrtl was given',
+    );
+    for (final net in <String>['clk_c', 'mii_clk', 'nclk']) {
+      final merged = result.violations
+          .where((v) => MergeKey.of(v) == 'unconstrained/clock:$net')
+          .toList();
+      expect(merged, hasLength(1), reason: net);
+      expect(merged.single.engineId, 'constraints', reason: net);
+      expect(
+        merged.single.raw[FindingMerge.alsoReportedByKey],
+        <String>['checkrtl'],
+        reason: net,
+      );
+    }
+  });
+
   test('headless: cdc and checkrtl report the crossing into q once', () async {
     final skip = _skip();
     if (skip != null) {

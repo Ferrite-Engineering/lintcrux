@@ -117,6 +117,28 @@ abstract final class ConstraintRuleIds {
 
   /// A combinational loop, named by its nets.
   static const String combinationalLoop = 'combinational-loop';
+
+  /// A sequential cell whose clock pin no declared or generated clock
+  /// reaches.
+  static const String noClock = 'no-clock';
+
+  /// A sequential cell whose clock net nothing drives.
+  static const String undrivenClock = 'undriven-clock';
+
+  /// A multiplexer in logic that selects between clocks.
+  static const String clockMuxInFabric = 'clock-mux-in-fabric';
+
+  /// An input of a clock-buffer multiplexer that no clock reaches.
+  static const String clockMuxUnclockedInput = 'clock-mux-unclocked-input';
+
+  /// A clock-buffer multiplexer between clocks that nothing relates.
+  static const String clockMuxUnconstrained = 'clock-mux-unconstrained';
+
+  /// A clock pin two unrelated clocks reach.
+  static const String multipleClocks = 'multiple-clocks';
+
+  /// The clock checks could not resolve every clock constraint.
+  static const String clockCoverageIncomplete = 'clock-coverage-incomplete';
 }
 
 /// The longest list of bits one `unconstrained-port` message spells out.

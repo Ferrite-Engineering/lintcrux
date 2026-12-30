@@ -2947,6 +2947,29 @@ name, that matches nothing), `constraints/unknown-clock` (a clock no
 delay) and `constraints/combinational-loop` (a loop named by its nets). The
 last two need an SDC or XDC file in the run.
 
+With an SDC or XDC file in the run, the clock coverage checks (2.1) read the
+design flattened, as CDC elaborates it, and report at the RTL line of the
+register, multiplexer or primitive: `constraints/no-clock` (a register no
+declared or generated clock reaches, one finding per set of sources, naming
+the port, register output or black box its clock comes from),
+`constraints/undriven-clock` (a register whose clock net nothing drives, an
+error), `constraints/clock-mux-in-fabric` (a multiplexer in logic between
+two clocks; its select is named as the select, never as a clock),
+`constraints/clock-mux-unclocked-input` (an input of a BUFGMUX or BUFGCTRL no
+clock reaches), `constraints/clock-mux-unconstrained` (a BUFGMUX or BUFGCTRL
+between two clocks with neither one generated clock per input, related, nor
+a clock group or false paths both ways between the input clocks) and
+`constraints/multiple-clocks` (a clock pin two unrelated clocks reach, when
+no multiplexer finding covers it). `constraints/clock-coverage-incomplete` is
+a note: a clock constraint given by a `-filter` or `-of_objects` LintCrux
+cannot resolve, so only the fabric multiplexer and the undriven clock were
+checked. Vendor primitives are black boxes; the clock checks know the clock
+pins of the Xilinx clock buffers, multiplexers, MMCMs and PLLs that
+`kXilinxClockPrimitives` lists, and a clock stops at any other black box.
+When the checkrtl engine runs too, it gets each `.sdc` file of the project as
+`-sdc` (never an `.xdc`), and a clock both engines find undeclared is one
+finding (`merge_key` `unconstrained/clock:<net>`).
+
 ### 24.2 Setup
 
 A project (or the CLI) naming at least one constraint file, a top module,
@@ -2995,6 +3018,25 @@ nextpnr does with the file: error, warning or silence).
 11. An XDC line `set_clock_uncertainty 0.2 [get_clocks sys]` reports
     `constraints/unparsed-line` naming the command; nothing of it is
     checked.
+12. `lintcrux xilinx_bb.v i60_clocks.sv --top i60_clocks --constraints
+    i60_clocks.sdc` on `test/fixtures/constraints_clocks/` reports
+    `constraints/undriven-clock` on line 14 (`nclk`), `constraints/no-clock`
+    on line 17 (port `clk_c`), `constraints/clock-mux-unclocked-input` on
+    line 21 (input I1 of `u_bufgmux`, `mii_clk`),
+    `constraints/clock-mux-in-fabric` on line 27 (between `clk_a` and
+    `clk_b` on `sel`), `constraints/unknown-port` on line 4 of the SDC, the
+    `constraints/missing-io-delay` note, and nothing on lines 31 and 32.
+13. `lintcrux xilinx_bb.v mii_clocks.sv --top mii_clocks --constraints
+    mii_clocks.xdc` reports one `constraints/clock-mux-unclocked-input` per
+    MII TX clock pin (two on line 17, two on line 18), none for the BUFGMUX
+    behind them, `constraints/clock-mux-unconstrained` on line 25 and the
+    `constraints/missing-io-delay` note;
+    adding `set_clock_groups -physically_exclusive -group clk_125 -group
+    clk_25` to the XDC removes the last one.
+14. The same i60 run with `--engine constraints --engine checkrtl` and a
+    checkrtl plugin shows `clk_c`, `mii_clk` and `nclk` once each, kept from
+    `constraints` with checkrtl under **Reported by**; checkrtl's
+    `checkrtl/summary` lists the `sdc` rule.
 
 ### 24.4 Edge cases
 
@@ -3039,6 +3081,18 @@ nextpnr does with the file: error, warning or silence).
   never report `constraints/unconstrained-port`.
 - A loop through a module boundary is not found: the loop check is per
   module. The Yosys check engine's `yosys/logic-loop` names the module only.
+- Clock checks: a clock goes through combinational logic, as a timing tool
+  propagates it through a LUT, and stops at a register: a divided clock is
+  `constraints/no-clock` naming the register until a
+  `create_generated_clock` on `<net>_reg/Q` (or the net) declares it. A
+  clock declared on a point replaces what reaches that point, so one
+  generated clock per BUFGMUX input on its `O` pin, in a
+  `set_clock_groups -physically_exclusive`, is all the multiplexer needs.
+  False paths relate two clocks only in both directions. An MMCM or PLL
+  output carries a clock derived from its input (named `<cell>/<pin>`); a
+  BUFR, BUFGCE_DIV or any other black box stops a clock.
+- A multiplexer behind one with an unclocked input is not reported again,
+  and neither is a register behind it.
 
 ### 24.5 Tier-gate scenarios
 
@@ -3063,6 +3117,12 @@ Open Core, no gating: these are correctness checks. Identical under both
 | Design object names, name matching, filters, the loop finder | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_design_test.dart` |
 | Object matching, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_object_matching_mutation_test.dart` |
 | An XDC over a real netlist: missing net, I/O delay summary, loop | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_tcl_live_test.dart` |
+| Clock coverage over recorded netlists: every case of the clock fixtures, groups, generated clocks, false paths, the unresolved note | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_test.dart` |
+| Clock propagation and clock relation, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_mutation_test.dart` |
+| The flattened second elaboration, at the RTL lines | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_engine_test.dart` |
+| The clock fixtures over a real Yosys | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_clocks_live_test.dart` |
+| checkrtl gets the project SDC as `-sdc`; the unconstrained-clock merge key, mutation proof | `[Coverage: UNIT]` | `test/services/engines/checkrtl/checkrtl_engine_test.dart`, `test/services/engines/checkrtl/checkrtl_mapping_mutation_test.dart` |
+| checkrtl receives the SDC and an unconstrained clock shows once, real plugin | `[Coverage: UNIT]` (gated, `oss-cad-live`) | `test/services/engines/checkrtl/checkrtl_live_test.dart` |
 | Engine id in the telemetry vocabulary | `[Coverage: UNIT]` | `test/static/telemetry_catalog_conformance_test.dart` |
 | nextpnr's behaviour per case (error, warning or silence) | `[Coverage: MANUAL]` | each case's `PROVENANCE.md`; `tool/capture_constraint_fixtures.py` |
 

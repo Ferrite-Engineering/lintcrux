@@ -16,6 +16,7 @@ import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
+import 'package:lintcrux/services/engines/default_engine_registry.dart';
 import 'package:path/path.dart' as p;
 
 final String _fixtures = p.absolute('test', 'fixtures', 'checkrtl');
@@ -271,8 +272,50 @@ void main() {
       expect(
         _scriptOf(yosys.calls.single),
         contains(
-          '-max-violations 0 -testmode scan_en=1 -testmode test_mode=0 '
-          '-json ',
+          '-max-violations 0 -sdc ${sdc.path} -testmode scan_en=1 '
+          '-testmode test_mode=0 -json ',
+        ),
+      );
+    });
+
+    test('the project SDC files reach checkrtl as -sdc, XDC and pin files '
+        'do not', () async {
+      final request = LintRunRequest(
+        sourceFiles: <String>[p.join(_fixtures, 'cdc_two_flop.v')],
+        binary: EngineBinaryConfig(
+          source: EngineBinarySource.custom,
+          path: _plugin,
+        ),
+        hostBinary: const EngineBinaryConfig(
+          source: EngineBinarySource.custom,
+          path: '/opt/yosys/bin/yosys',
+        ),
+        language: HdlLanguage.verilog,
+        topModule: 'cdc_two_flop',
+        projectRoot: _fixtures,
+        constraintFiles: <String>[
+          p.join(_fixtures, 'ghost_clock.sdc'),
+          p.join(_fixtures, 'board.xdc'),
+          p.join(_fixtures, 'pins.pcf'),
+          p.join(_fixtures, 'more.SDC'),
+        ],
+      );
+      expect(CheckrtlEngine.projectSdcArguments(request), <String>[
+        '-sdc',
+        p.join(_fixtures, 'ghost_clock.sdc'),
+        '-sdc',
+        p.join(_fixtures, 'more.SDC'),
+      ]);
+      final yosys = _StubYosys(<_Answer>[_twoFlop]);
+      await _engine(
+        yosys,
+        hook: CheckrtlEngine.projectSdcArguments,
+      ).run(request).toList();
+      expect(
+        _scriptOf(yosys.calls.single),
+        contains(
+          '-max-violations 0 -sdc ${p.join(_fixtures, 'ghost_clock.sdc')} '
+          '-sdc ${p.join(_fixtures, 'more.SDC')} -json ',
         ),
       );
     });
@@ -284,6 +327,27 @@ void main() {
         tempDirectory: _scratch,
       ).run(_request()).toList();
       expect(_scriptOf(yosys.calls.single), isNot(contains('-testmode')));
+    });
+
+    test('the default registry installs the default hook', () {
+      final engine = defaultEngineRegistry().get('checkrtl')! as CheckrtlEngine;
+      expect(engine.argumentHook, same(CheckrtlEngine.defaultArguments));
+    });
+
+    test('an SDC path with a space is named relative to the project', () {
+      final root = p.join(_scratch.path, 'First Last', 'proj');
+      expect(
+        CheckrtlEngine.projectSdcArguments(
+          LintRunRequest(
+            sourceFiles: <String>[p.join(root, 'top.v')],
+            binary: const EngineBinaryConfig.system(),
+            language: HdlLanguage.verilog,
+            projectRoot: root,
+            constraintFiles: <String>[p.join(root, 'timing', 'top.sdc')],
+          ),
+        ),
+        <String>['-sdc', p.join('timing', 'top.sdc')],
+      );
     });
 
     test(

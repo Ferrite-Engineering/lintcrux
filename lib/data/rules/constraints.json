@@ -98,6 +98,77 @@
       ]
     },
     {
+      "id": "no-clock",
+      "defaultSeverity": "warning",
+      "summary": "A register whose clock pin no create_clock or create_generated_clock in the SDC or XDC files reaches, named by where its clock comes from: a port, a register output, a black box.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "undriven-clock",
+      "defaultSeverity": "error",
+      "summary": "A register whose clock net nothing drives, so it never clocks. Reported when the project has an SDC or XDC file.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-mux-in-fabric",
+      "defaultSeverity": "warning",
+      "summary": "A multiplexer built in logic selects between two clocks on their way to a clock pin; it can glitch when its select changes, where a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) switches cleanly.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-mux-unclocked-input",
+      "defaultSeverity": "warning",
+      "summary": "An input of a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) that no create_clock or create_generated_clock reaches.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-mux-unconstrained",
+      "defaultSeverity": "warning",
+      "summary": "A clock-buffer multiplexer between two clocks with neither one create_generated_clock per input in a physically exclusive group, nor a set_clock_groups or set_false_path between the input clocks.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "multiple-clocks",
+      "defaultSeverity": "warning",
+      "summary": "A register's clock pin is reached by two clocks with no set_clock_groups or set_false_path in both directions between them.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-coverage-incomplete",
+      "defaultSeverity": "note",
+      "summary": "A clock, generated clock, clock group or false path is given by a query LintCrux cannot resolve (a -filter or an -of_objects), so only the clock checks that need no constraint were made.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks",
+        "info"
+      ]
+    },
+    {
       "id": "no-top-module",
       "defaultSeverity": "error",
       "summary": "Constraint files are listed but no top module is set, so there are no ports to check them against.",

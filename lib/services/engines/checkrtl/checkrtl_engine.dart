@@ -6,6 +6,7 @@ import 'dart:io'
     show Directory, File, FileSystemException, Platform, ProcessException;
 
 import 'package:crux_yosys/crux_yosys.dart';
+import 'package:lintcrux/domain/enums/constraint_format.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
@@ -75,13 +76,21 @@ class CheckrtlEngine implements LintEngine {
   ///
   /// [processRunner] and [tempDirectory] are the subprocess and scratch-file
   /// seams; [argumentHook] adds `checkrtl` arguments per run (see
-  /// [CheckrtlArgumentHook]), by default [testModeArguments].
+  /// [CheckrtlArgumentHook]), by default [defaultArguments].
   CheckrtlEngine({
     this.processRunner = const DefaultProcessRunner(),
     this.tempDirectory,
     this.bundledBinaryResolver = const BundledBinaryResolver(),
-    this.argumentHook = testModeArguments,
+    this.argumentHook = defaultArguments,
   });
+
+  /// The default [argumentHook]: the project's SDC files
+  /// ([projectSdcArguments]) and then its held test pins
+  /// ([testModeArguments]).
+  static List<String> defaultArguments(LintRunRequest request) => <String>[
+    ...projectSdcArguments(request),
+    ...testModeArguments(request),
+  ];
 
   /// The run's held test pins ([heldTestPinsFor]) as checkrtl arguments,
   /// `-testmode <port>=<0|1>` each, by port name: the default
@@ -114,6 +123,42 @@ class CheckrtlEngine implements LintEngine {
 
   /// Extra `checkrtl` arguments per run.
   final CheckrtlArgumentHook? argumentHook;
+
+  /// The SDC part of the default argument hook: `-sdc <file>`
+  /// for each SDC file among the project's constraint files, in the
+  /// project's order (checkrtl reads every `-sdc` it is given, the clocks of
+  /// all of them together).
+  ///
+  /// XDC files are not passed. An XDC is Tcl that Vivado evaluates, and
+  /// checkrtl's reader is an SDC reader, so no translation of an XDC into
+  /// SDC is exact for every file; the constraints engine checks XDC clocks
+  /// itself. A path with white space is named relative to the directory
+  /// Yosys runs in when that form has none, as the report path is
+  /// ([scriptPath]); when neither form is bare, the path is passed as it is
+  /// and the run fails before Yosys starts, never runs without the file.
+  static List<String> projectSdcArguments(LintRunRequest request) {
+    final workingDirectory = yosysWorkingDirectoryFor(request);
+    final out = <String>[];
+    for (final path in request.constraintFiles) {
+      if (ConstraintFormat.fromPath(path) != ConstraintFormat.sdc) continue;
+      String argument;
+      try {
+        argument = scriptPath(
+          path,
+          workingDirectory: workingDirectory,
+          what: 'The SDC file path',
+        );
+        // The engine refuses the bare path below with its own reason.
+        // ignore: avoid_catching_errors
+      } on ArgumentError {
+        argument = path;
+      }
+      out
+        ..add('-sdc')
+        ..add(argument);
+    }
+    return out;
+  }
 
   /// The per-engine option (`perEngineOptions.checkrtl.rules`) listing rule
   /// groups or single rules to run beside `clocks`: `structure`, `dft`,
@@ -698,6 +743,7 @@ class CheckrtlEngine implements LintEngine {
         finding,
         paths: paths,
         fallback: fallback,
+        topModule: request.topModule,
       );
     }
     final firstSource = request.sourceFiles.isEmpty

@@ -182,6 +182,19 @@ give. It also still matches a Yosys logic loop or latch that 2.0 placed at
 `description` is one sentence saying what the rule checks; for any other
 engine it is empty, so read the engine's page at `help_uri`.
 
+**Clock checks need an SDC or XDC.** With one listed among the project's
+constraint files, the `constraints` engine also reports, at the RTL line of
+the register or multiplexer: `constraints/no-clock` (no declared clock reaches
+a register; the message names where its clock comes from),
+`constraints/undriven-clock`, `constraints/clock-mux-in-fabric`,
+`constraints/clock-mux-unclocked-input`, `constraints/clock-mux-unconstrained`
+and `constraints/multiple-clocks`. A `constraints/clock-coverage-incomplete`
+note means a clock constraint could not be resolved to objects of the design,
+so only the fabric multiplexer and the undriven clock were checked: no
+`no-clock` finding then is not a pass. When the checkrtl engine also runs, it
+reads the project's `.sdc` files (not its `.xdc` files), and a clock both
+engines find undeclared is shown once.
+
 **Netlist rules are off by default.** A `netlist/...` finding appears only in a
 project that turns the rule on (`perEngineOptions.netlist.rules` in its
 `.lintcrux` file); no such finding in another project means the rule did not

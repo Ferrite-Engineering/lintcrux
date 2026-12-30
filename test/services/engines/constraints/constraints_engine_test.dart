@@ -335,6 +335,83 @@ void main() {
       expect(v.raw['constraint_file'], xdc);
     });
 
+    test('an SDC adds a flattened elaboration and the clock checks on it, at '
+        'the RTL lines', () async {
+      // The recorded flattened netlist of the i60 clock fixture, for both
+      // runs: it has only black-box instances, so it is also its own
+      // unflattened form. Expected lines from the fixture's RTL: the undriven
+      // nclk flop at 14, the clk_c flop at 17, the BUFGMUX at 21, the fabric
+      // multiplexer at 27.
+      final netlist = File(
+        p.join(
+          'test',
+          'fixtures',
+          'constraints_clocks',
+          'i60_clocks.flat.json',
+        ),
+      ).readAsStringSync();
+      final sdc = write(
+        'i60_clocks.sdc',
+        File(
+          p.join('test', 'fixtures', 'constraints_clocks', 'i60_clocks.sdc'),
+        ).readAsStringSync(),
+      );
+      final yosys = _ScriptedYosys(netlist);
+      final violations = await ConstraintsEngine(
+        processRunner: yosys,
+        tempDirectory: dir,
+      ).run(request(constraints: [sdc], top: 'i60_clocks')).toList();
+      expect(yosys.scripts, hasLength(2));
+      expect(yosys.scripts.first, isNot(contains('flatten')));
+      expect(yosys.scripts.last, contains('flatten'));
+      final clocks = [
+        for (final v in violations)
+          if (const {
+            'constraints/undriven-clock',
+            'constraints/no-clock',
+            'constraints/clock-mux-unclocked-input',
+            'constraints/clock-mux-in-fabric',
+          }.contains(v.ruleId))
+            '${v.ruleId}|${v.location.file}|${v.location.line}',
+      ]..sort();
+      expect(clocks, [
+        'constraints/clock-mux-in-fabric|i60_clocks.sv|27',
+        'constraints/clock-mux-unclocked-input|i60_clocks.sv|21',
+        'constraints/no-clock|i60_clocks.sv|17',
+        'constraints/undriven-clock|i60_clocks.sv|14',
+      ]);
+      final undriven = violations.singleWhere(
+        (v) => v.ruleId == 'constraints/undriven-clock',
+      );
+      expect(undriven.severity, Severity.error);
+      expect(undriven.raw['merge_key'], 'unconstrained/clock:nclk');
+    });
+
+    test('a flattened elaboration Yosys rejects: did not run', () async {
+      final sdc = write(
+        'timing.sdc',
+        'create_clock -period 10 [get_ports clk]\n',
+      );
+      final yosys = _ScriptedYosys(_topJson(), failFlatten: true);
+      final violations = await ConstraintsEngine(
+        processRunner: yosys,
+        tempDirectory: dir,
+      ).run(request(constraints: [sdc])).toList();
+      final failed = violations.singleWhere((v) => v.isAnalysisFailure);
+      expect(failed.ruleId, 'constraints/elaboration-failed');
+      expect(failed.message, contains('clock checks'));
+    });
+
+    test('a pin file alone needs no flattened elaboration', () async {
+      final pins = write('pins.pcf', 'set_io clk 1\n');
+      final yosys = _ScriptedYosys(_topJson());
+      await ConstraintsEngine(
+        processRunner: yosys,
+        tempDirectory: dir,
+      ).run(request(constraints: [pins])).toList();
+      expect(yosys.scripts, hasLength(1));
+    });
+
     test('an SDC with no delays gets one I/O delay summary', () async {
       final sdc = write(
         'timing.sdc',
@@ -364,6 +441,44 @@ class _ThrowingRunner implements ProcessRunner {
     String? stdoutFilePath,
     void Function(String line)? onStderrLine,
   }) async => throw ProcessException(executable, arguments, 'not found');
+}
+
+/// A fake Yosys that writes [json] for every run and records each script;
+/// with [failFlatten] a run whose script flattens exits 1 instead.
+class _ScriptedYosys implements ProcessRunner {
+  _ScriptedYosys(this.json, {this.failFlatten = false});
+
+  final String json;
+  final bool failFlatten;
+  final List<String> scripts = <String>[];
+
+  @override
+  Future<ProcessRunResult> run(
+    String executable,
+    List<String> arguments, {
+    String? workingDirectory,
+    Map<String, String>? environment,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    String? stdoutFilePath,
+    void Function(String line)? onStderrLine,
+  }) async {
+    if (arguments.length < 3 || arguments[1] != '-p') {
+      return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+    }
+    final script = arguments[2];
+    scripts.add(script);
+    if (failFlatten && script.contains('flatten')) {
+      return const ProcessRunResult(
+        exitCode: 1,
+        stdout: '',
+        stderr: 'ERROR: flatten failed',
+      );
+    }
+    final match = RegExp('write_json "([^"]+)"').firstMatch(script);
+    if (match != null) File(match.group(1)!).writeAsStringSync(json);
+    return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+  }
 }
 
 class _RecordingRunner extends _FakeYosys {

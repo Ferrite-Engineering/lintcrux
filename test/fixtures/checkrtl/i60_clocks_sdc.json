@@ -1,0 +1,44 @@
+{
+  "rules": ["cdc", "cdcbus", "cdcdup", "clkdata", "clkedge", "clkgate", "looppath", "rdc", "reconv", "rstclk", "rstglitch", "rstmix", "rstsync", "sdc"],
+  "summary": {"violations": 5, "waived": 0, "rules": [
+    {"rule": "cdc", "severity": "error", "description": "a signal that crosses to another clock domain without a synchronizer", "violations": 0, "waived": 0},
+    {"rule": "cdcbus", "severity": "error", "description": "bits of a bus synchronized one by one and then looked at together", "violations": 0, "waived": 0},
+    {"rule": "cdcdup", "severity": "warning", "description": "one signal synchronized into one clock in more than one place", "violations": 0, "waived": 0},
+    {"rule": "clkdata", "severity": "warning", "description": "a clock sampled as data, or a clock computed from register outputs", "violations": 0, "waived": 0},
+    {"rule": "clkedge", "severity": "warning", "description": "flip-flops on both edges of one clock in a module", "violations": 0, "waived": 0},
+    {"rule": "clkgate", "severity": "error", "description": "a clock gated by an enable that no latch holds, or that the wrong latch holds", "violations": 0, "waived": 0},
+    {"rule": "looppath", "severity": "error", "description": "a clock or an asynchronous reset that goes through a combinational loop", "violations": 0, "waived": 0},
+    {"rule": "rdc", "severity": "error", "description": "a signal that crosses to another reset domain without a synchronizer", "violations": 0, "waived": 0},
+    {"rule": "reconv", "severity": "error", "description": "signals synchronized separately from one clock domain and then combined", "violations": 0, "waived": 0},
+    {"rule": "rstclk", "severity": "error", "description": "an asynchronous set or reset that is also used as a clock", "violations": 0, "waived": 0},
+    {"rule": "rstglitch", "severity": "error", "description": "an asynchronous reset computed from two or more register outputs", "violations": 0, "waived": 0},
+    {"rule": "rstmix", "severity": "warning", "description": "one reset signal used with both polarities in a module", "violations": 0, "waived": 0},
+    {"rule": "rstsync", "severity": "error", "description": "an asynchronous reset that reaches flip-flops without a reset synchronizer of their clock", "violations": 0, "waived": 0},
+    {"rule": "sdc", "severity": "error", "description": "the design does not match its constraint file (-sdc), which is the reference", "violations": 5, "waived": 0}
+  ]},
+  "flip_flop_bits": 14,
+  "clocks": [
+    {"name": "clk_a", "bits": 5, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "clk_b", "bits": 1, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "clk_c", "bits": 1, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "mii_clk", "bits": 4, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "nclk", "bits": 1, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "{clk_a, mii_clk}", "bits": 1, "gated_bits": 1, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": ["u_bufgmux.on0", "u_bufgmux.on1", "u_bufgmux.s0", "u_bufgmux.s1"]},
+    {"name": "{clk_b, clk_a, sel}", "bits": 1, "gated_bits": 1, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []}
+  ],
+  "unknown_clock_bits": 0,
+  "resets": [
+  ],
+  "no_reset_bits": 14,
+  "modules": [
+    {"name": "BUFGMUX", "wire_bits": 49, "nodes": 32, "unknown_direction_bits": 0},
+    {"name": "i60_clocks", "wire_bits": 27, "nodes": 16, "unknown_direction_bits": 0}
+  ],
+  "findings": [
+    {"rule": "sdc", "severity": "error", "kind": "unconstrained", "module": "i60_clocks", "wire": "clk_c", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "clk_c", "array": "", "elements": 1, "bits": 1, "port": "input", "src": "i60_clocks.sv:6.24-6.29", "source_src": "", "register_src": "", "attrs": ["src"], "pins": ["clock clk_c"], "waived": false, "waiver": "", "text": "clock clk_c of the design (1 flip-flop bit and memory ports) is not a clock of i60_clocks.sdc"},
+    {"rule": "sdc", "severity": "error", "kind": "no_object", "module": "i60_clocks", "wire": "", "object": "clk_ghost", "waived": false, "waiver": "", "text": "clock ghost (i60_clocks.sdc:4) is on `clk_ghost`, which is not in the design: no signal `clk_ghost` in the top module"},
+    {"rule": "sdc", "severity": "error", "kind": "unconstrained", "module": "i60_clocks", "wire": "mii_clk", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "mii_clk", "array": "", "elements": 1, "bits": 1, "port": "input", "src": "i60_clocks.sv:7.24-7.31", "source_src": "", "register_src": "", "attrs": ["src"], "pins": ["clock mii_clk"], "waived": false, "waiver": "", "text": "clock mii_clk of the design (5 flip-flop bits and memory ports) is not a clock of i60_clocks.sdc"},
+    {"rule": "sdc", "severity": "error", "kind": "unconstrained", "module": "i60_clocks", "wire": "nclk", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "nclk", "array": "", "elements": 1, "bits": 1, "port": "", "src": "i60_clocks.sv:13.9-13.13", "source_src": "", "register_src": "", "attrs": ["src"], "pins": ["clock nclk"], "waived": false, "waiver": "", "text": "clock nclk of the design (1 flip-flop bit and memory ports) is not a clock of i60_clocks.sdc"},
+    {"rule": "sdc", "severity": "error", "kind": "clock_mux", "module": "i60_clocks", "wire": "sel", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "sel", "array": "", "elements": 1, "bits": 1, "port": "input", "src": "i60_clocks.sv:8.24-8.27", "source_src": "", "register_src": "", "attrs": ["src"], "pins": ["clock clk_b", "clock clk_a"], "waived": false, "waiver": "", "text": "clocks clk_b and clk_a of the constraints are combined in logic (a clock multiplexer) and clock 1 flip-flop bit (domain {clk_b, clk_a, sel}); the constraints have no create_generated_clock on the output and no set_clock_groups that declares the two exclusive"}
+  ]
+}

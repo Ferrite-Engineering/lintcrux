@@ -1,0 +1,396 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "BUFGMUX": {
+      "attributes": {
+        "blackbox": "00000000000000000000000000000001",
+        "src": "xilinx_bb.v:3.1-4.10"
+      },
+      "ports": {
+        "O": {
+          "direction": "output",
+          "bits": [ 2 ]
+        },
+        "I0": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "I1": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "S": {
+          "direction": "input",
+          "bits": [ 5 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "I0": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "xilinx_bb.v:3.33-3.35"
+          }
+        },
+        "I1": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "xilinx_bb.v:3.43-3.45"
+          }
+        },
+        "O": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "xilinx_bb.v:3.24-3.25"
+          }
+        },
+        "S": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "xilinx_bb.v:3.53-3.54"
+          }
+        }
+      }
+    },
+    "i60_clocks": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "i60_clocks.sv:3.1-33.10"
+      },
+      "ports": {
+        "clk_a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "clk_c": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "mii_clk": {
+          "direction": "input",
+          "bits": [ 5 ]
+        },
+        "sel": {
+          "direction": "input",
+          "bits": [ 6 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 7, 8, 9, 10, 11, 12 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 13, 14, 15, 16, 17, 18 ]
+        }
+      },
+      "cells": {
+        "$procdff$10": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:28.3-28.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 19 ],
+            "D": [ 10 ],
+            "Q": [ 16 ]
+          }
+        },
+        "$procdff$11": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:22.3-22.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 20 ],
+            "D": [ 9 ],
+            "Q": [ 15 ]
+          }
+        },
+        "$procdff$12": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:17.3-17.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 4 ],
+            "D": [ 8 ],
+            "Q": [ 14 ]
+          }
+        },
+        "$procdff$13": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:14.3-14.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 21 ],
+            "D": [ 7 ],
+            "Q": [ 13 ]
+          }
+        },
+        "$procdff$8": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:32.3-32.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 12 ],
+            "Q": [ 18 ]
+          }
+        },
+        "$procdff$9": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:31.3-31.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 11 ],
+            "Q": [ 17 ]
+          }
+        },
+        "$ternary$i60_clocks.sv:27$4": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "i60_clocks.sv:27.17-27.36"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 3 ],
+            "B": [ 2 ],
+            "S": [ 6 ],
+            "Y": [ 19 ]
+          }
+        },
+        "u_bufgmux": {
+          "hide_name": 0,
+          "type": "BUFGMUX",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "i60_clocks.sv:21.11-21.66"
+          },
+          "port_directions": {
+            "I0": "input",
+            "I1": "input",
+            "O": "output",
+            "S": "input"
+          },
+          "connections": {
+            "I0": [ 2 ],
+            "I1": [ 5 ],
+            "O": [ 20 ],
+            "S": [ 6 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\q[0:0]": {
+          "hide_name": 1,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "i60_clocks.sv:14.3-14.42"
+          }
+        },
+        "$0\\q[1:1]": {
+          "hide_name": 1,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "i60_clocks.sv:17.3-17.43"
+          }
+        },
+        "$0\\q[2:2]": {
+          "hide_name": 1,
+          "bits": [ 9 ],
+          "attributes": {
+            "src": "i60_clocks.sv:22.3-22.42"
+          }
+        },
+        "$0\\q[3:3]": {
+          "hide_name": 1,
+          "bits": [ 10 ],
+          "attributes": {
+            "src": "i60_clocks.sv:28.3-28.42"
+          }
+        },
+        "$0\\q[4:4]": {
+          "hide_name": 1,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "i60_clocks.sv:31.3-31.43"
+          }
+        },
+        "$0\\q[5:5]": {
+          "hide_name": 1,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "i60_clocks.sv:32.3-32.43"
+          }
+        },
+        "$ternary$i60_clocks.sv:27$4_Y": {
+          "hide_name": 1,
+          "bits": [ 19 ],
+          "attributes": {
+            "src": "i60_clocks.sv:27.17-27.36"
+          }
+        },
+        "clk_a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "i60_clocks.sv:4.24-4.29"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "i60_clocks.sv:5.24-5.29"
+          }
+        },
+        "clk_c": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "i60_clocks.sv:6.24-6.29"
+          }
+        },
+        "cmux": {
+          "hide_name": 0,
+          "bits": [ 19 ],
+          "attributes": {
+            "src": "i60_clocks.sv:26.9-26.13"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 7, 8, 9, 10, 11, 12 ],
+          "attributes": {
+            "src": "i60_clocks.sv:9.24-9.25"
+          }
+        },
+        "gmux": {
+          "hide_name": 0,
+          "bits": [ 20 ],
+          "attributes": {
+            "src": "i60_clocks.sv:20.9-20.13"
+          }
+        },
+        "mii_clk": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "i60_clocks.sv:7.24-7.31"
+          }
+        },
+        "nclk": {
+          "hide_name": 0,
+          "bits": [ 21 ],
+          "attributes": {
+            "src": "i60_clocks.sv:13.9-13.13"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 13, 14, 15, 16, 17, 18 ],
+          "attributes": {
+            "src": "i60_clocks.sv:10.24-10.25"
+          }
+        },
+        "sel": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "i60_clocks.sv:8.24-8.27"
+          }
+        }
+      }
+    }
+  }
+}

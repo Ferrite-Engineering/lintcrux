@@ -267,6 +267,10 @@ abstract final class CheckrtlFindingMapper {
       CdcSourceSpan.parse(finding.registerSrc) ??
       CdcSourceSpan.parse(finding.src);
 
+  /// The checkrtl kind of a design clock that the `-sdc` file does not
+  /// declare (rule `sdc`).
+  static const String unconstrainedClockKind = 'unconstrained';
+
   /// The `merge_key` (see [MergeKey]) of [finding], or `null`.
   ///
   /// A crossing (`cdc`) is keyed on its module and capturing register,
@@ -276,9 +280,31 @@ abstract final class CheckrtlFindingMapper {
   /// `reset/reg:<module>.<register>`, the key of the CDC engine's
   /// `cdc/async-reset-from-logic`. The register is
   /// [CheckrtlFinding.registerName]: the bits are named when they are part
-  /// of a wider wire (`q[1]`), as the CDC engine names them. Nothing else is
-  /// keyed: a finding no other engine reports has nothing to merge with.
-  static String? mergeKeyOf(CheckrtlFinding finding) {
+  /// of a wider wire (`q[1]`), as the CDC engine names them. A clock of the
+  /// top module [topModule] that the `-sdc` file does not declare (`sdc`,
+  /// kind [unconstrainedClockKind]) is keyed `unconstrained/clock:<net>`, the
+  /// key the constraints engine puts on its finding for a clock that no
+  /// declared clock reaches; a clock net inside another module is not keyed,
+  /// because its name alone does not say which instance it is. Nothing else
+  /// is keyed: a finding no other engine reports has nothing to merge with.
+  ///
+  /// [unconstrained] exists for the mutation proof; every caller leaves it
+  /// at [unconstrainedClockKind].
+  static String? mergeKeyOf(
+    CheckrtlFinding finding, {
+    String? topModule,
+    @visibleForTesting String unconstrained = unconstrainedClockKind,
+  }) {
+    if (finding.rule == 'sdc') {
+      if (finding.kind != unconstrained ||
+          topModule == null ||
+          finding.module != topModule ||
+          finding.wire.isEmpty) {
+        return null;
+      }
+      final key = 'unconstrained/clock:${finding.wire}';
+      return MergeKey.isValid(key) ? key : null;
+    }
     final topic = switch (finding.rule) {
       'cdc' => 'crossing',
       'rstglitch' => 'reset',
@@ -295,11 +321,14 @@ abstract final class CheckrtlFindingMapper {
   ///
   /// [paths] names each file the way the project does (yosys-slang writes
   /// them relative to the directory Yosys ran in). [fallback] is the location
-  /// of a finding with no source position (`sdc/no_object`).
+  /// of a finding with no source position (`sdc/no_object`). [topModule] is
+  /// the design's top module, which an unconstrained clock's merge key needs
+  /// (see [mergeKeyOf]).
   static Violation toViolation(
     CheckrtlFinding finding, {
     required YosysSpanPathResolver paths,
     required SourceLocation fallback,
+    String? topModule,
   }) {
     SourceLocation? locate(CdcSourceSpan? span) => span == null
         ? null
@@ -327,7 +356,7 @@ abstract final class CheckrtlFindingMapper {
         ? 'Waived in the design'
               '${finding.waiver.isEmpty ? '' : ' (${finding.waiver})'}: '
         : '';
-    final mergeKey = mergeKeyOf(finding);
+    final mergeKey = mergeKeyOf(finding, topModule: topModule);
     return Violation(
       engineId: engineId,
       ruleId: ruleIdOf(finding),

@@ -64,7 +64,8 @@ EngineRegistry defaultEngineRegistry({
     // project lists constraint files.
     ConstraintsEngine(),
     // The checkrtl Yosys plugin: clock, reset and crossing rules. Off until
-    // a plugin file is configured (the planner leaves it out).
+    // a plugin file is configured (the planner leaves it out). The project's
+    // SDC files reach it as `-sdc`, so its constraint rule checks them.
     CheckrtlEngine(),
     // LintCrux's own rules over the Yosys netlist. Every rule is off by
     // default; the planner runs the engine only when the project turns one

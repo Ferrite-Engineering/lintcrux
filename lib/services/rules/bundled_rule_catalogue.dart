@@ -84,6 +84,13 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'constraints/unknown-clock': 'note',
   'constraints/missing-io-delay': 'note',
   'constraints/combinational-loop': 'warning',
+  'constraints/no-clock': 'warning',
+  'constraints/undriven-clock': 'error',
+  'constraints/clock-mux-in-fabric': 'warning',
+  'constraints/clock-mux-unclocked-input': 'warning',
+  'constraints/clock-mux-unconstrained': 'warning',
+  'constraints/multiple-clocks': 'warning',
+  'constraints/clock-coverage-incomplete': 'note',
   'constraints/no-top-module': 'error',
   'constraints/unsupported-sources': 'error',
   'constraints/elaboration-failed': 'error',
@@ -798,6 +805,20 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'One summary of the top-level ports that have no set_input_delay or set_output_delay, reported when the project has an SDC or XDC file.',
   'constraints/combinational-loop':
       'A combinational loop, named by the nets on it, reported when the project has an SDC or XDC file.',
+  'constraints/no-clock':
+      'A register whose clock pin no create_clock or create_generated_clock in the SDC or XDC files reaches, named by where its clock comes from: a port, a register output, a black box.',
+  'constraints/undriven-clock':
+      'A register whose clock net nothing drives, so it never clocks. Reported when the project has an SDC or XDC file.',
+  'constraints/clock-mux-in-fabric':
+      'A multiplexer built in logic selects between two clocks on their way to a clock pin; it can glitch when its select changes, where a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) switches cleanly.',
+  'constraints/clock-mux-unclocked-input':
+      'An input of a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) that no create_clock or create_generated_clock reaches.',
+  'constraints/clock-mux-unconstrained':
+      'A clock-buffer multiplexer between two clocks with neither one create_generated_clock per input in a physically exclusive group, nor a set_clock_groups or set_false_path between the input clocks.',
+  'constraints/multiple-clocks':
+      "A register's clock pin is reached by two clocks with no set_clock_groups or set_false_path in both directions between them.",
+  'constraints/clock-coverage-incomplete':
+      'A clock, generated clock, clock group or false path is given by a query LintCrux cannot resolve (a -filter or an -of_objects), so only the clock checks that need no constraint were made.',
   'constraints/no-top-module':
       'Constraint files are listed but no top module is set, so there are no ports to check them against.',
   'constraints/unsupported-sources':

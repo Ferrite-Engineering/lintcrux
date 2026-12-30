@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemEntity, FileSystemEntityType;
 
+import 'package:crux_netlist/crux_netlist.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:lintcrux/domain/enums/constraint_format.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
@@ -13,6 +14,7 @@ import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
+import 'package:lintcrux/services/engines/constraints/clock_coverage.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_checks.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_design.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_parsers.dart';
@@ -237,6 +239,58 @@ class ConstraintsEngine implements LintEngine {
     );
     for (final finding in findings) {
       yield _violationFor(finding, firstConstraint);
+    }
+    if (!timing) return;
+
+    // Clock coverage reads the clock tree across instances, so it needs the
+    // design flattened, as the CDC engine elaborates it (`flatten`, no
+    // `opt`); the object names above are the unflattened design's, so this
+    // is a second elaboration, made only when an SDC or XDC is listed.
+    final flat = await elaborateDesign(
+      request,
+      engineId: id,
+      processRunner: processRunner,
+      tempDirectory: tempDirectory,
+      bundledBinaryResolver: bundledBinaryResolver,
+      extraCommands: const <String>['flatten'],
+    );
+    final Module? flatTop;
+    switch (flat) {
+      case DesignElaborated(rawJson: final json):
+        flatTop = _flatTopModule(json, topModule);
+      case DesignElaborationFailed(:final stderr):
+        yield didNotRun(
+          'elaboration-failed',
+          'Constraint check could not elaborate the flattened design for the '
+              'clock checks: ${stderr.trim()}',
+          fallback,
+        );
+        return;
+    }
+    if (flatTop == null) {
+      yield didNotRun(
+        'elaboration-failed',
+        'Constraint check could not read module `$topModule` of the '
+            'flattened design for the clock checks.',
+        fallback,
+      );
+      return;
+    }
+    final firstTiming = parsed.firstWhere((f) => f.format.isTcl).path;
+    for (final finding in checkClockCoverage(module: flatTop, files: parsed)) {
+      yield _violationFor(finding, firstTiming);
+    }
+  }
+
+  /// Module [topModule] of the flattened `write_json` document [json], or
+  /// `null` when the document cannot be read or has no such module.
+  static Module? _flatTopModule(String json, String topModule) {
+    try {
+      return const YosysJsonParser().parse(json).modules[topModule];
+    } on YosysJsonParseException {
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 
