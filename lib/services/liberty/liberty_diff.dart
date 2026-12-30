@@ -197,10 +197,17 @@ class LibertyDiffResult {
 @immutable
 class LibertyDiffInputException implements Exception {
   /// Creates the exception.
-  const LibertyDiffInputException(this.message, {this.usage = false});
+  const LibertyDiffInputException(
+    this.message, {
+    this.usage = false,
+    this.code = 'liberty_diff.unreadable',
+  });
 
   /// One sentence for a person.
   final String message;
+
+  /// The diagnostic code of the `input_error` document.
+  final String code;
 
   /// Whether the command line is at fault (a file against a directory)
   /// rather than the input.
@@ -243,9 +250,11 @@ class LibertyDiffOptions {
 /// Compares [oldPath] with [newPath]: two Liberty files, or two directories
 /// whose Liberty files are paired by file name.
 ///
-/// Throws [LibertyDiffInputException] for a path that does not exist or a
-/// file against a directory, and [LibertyParseException] for a file that
-/// cannot be read as Liberty.
+/// Only the top level of a directory is searched. Throws
+/// [LibertyDiffInputException] for a path that does not exist, a file
+/// against a directory, or two directories with no Liberty file at their
+/// top level, and [LibertyParseException] for a file that cannot be read as
+/// Liberty.
 LibertyDiffResult diffLibertyPaths(
   String oldPath,
   String newPath, {
@@ -296,6 +305,17 @@ LibertyDiffResult diffLibertyPaths(
 
   final olds = filesOf(oldPath);
   final news = filesOf(newPath);
+  // Only the top level of each directory is searched. Two directories with
+  // no Liberty file there (a PDK release keeps its files in subdirectories)
+  // would otherwise compare nothing and report no change.
+  if (olds.isEmpty && news.isEmpty) {
+    throw LibertyDiffInputException(
+      'There is no Liberty file (.lib, .lib.gz, .liberty, .liberty.gz) '
+      'directly in $oldPath or $newPath; name the directories that hold '
+      'them. Subdirectories are not searched.',
+      code: 'liberty_diff.no_liberty_files',
+    );
+  }
   final pairs = <LibertyDiffPair>[];
   final unpaired = <LibertyUnpaired>[];
   for (final entry in olds.entries) {
@@ -470,12 +490,39 @@ class _Differ {
         ),
       );
     }
+    // Each pin in both cells, followed by the pins declared inside it (a bus
+    // or bundle's members) that are in both, paired by name. A member in one
+    // release only is not listed: its attributes may sit on the bus group in
+    // the other. A member without a direction has its group's, and a
+    // member's function is compared only when both releases declare it.
+    final paired = <_PinPair>[];
     for (final pa in a.pins) {
       final pb = bPins[pa.name];
       if (pb == null) continue;
-      if (pa.direction != pb.direction) {
-        final from = pa.direction?.name ?? '(none)';
-        final to = pb.direction?.name ?? '(none)';
+      paired.add(_PinPair(pa, pb, pa.direction, pb.direction, member: false));
+      final bMembers = <String, LibertyPin>{
+        for (final m in pb.members) m.name: m,
+      };
+      for (final ma in pa.members) {
+        final mb = bMembers[ma.name];
+        if (mb == null) continue;
+        paired.add(
+          _PinPair(
+            ma,
+            mb,
+            ma.direction ?? pa.direction,
+            mb.direction ?? pb.direction,
+            member: true,
+          ),
+        );
+      }
+    }
+    for (final pair in paired) {
+      final pa = pair.old;
+      final pb = pair.now;
+      if (pair.oldDirection != pair.newDirection) {
+        final from = pair.oldDirection?.name ?? '(none)';
+        final to = pair.newDirection?.name ?? '(none)';
         _out.add(
           LibertyChange(
             kind: LibertyChangeKind.pinDirection,
@@ -484,8 +531,8 @@ class _Differ {
                 '$from -> $to',
             cell: name,
             pin: pa.name,
-            oldText: pa.direction?.name,
-            newText: pb.direction?.name,
+            oldText: pair.oldDirection?.name,
+            newText: pair.newDirection?.name,
             oldAt: _oldAt(pa.attributeLines['direction'] ?? pa.line),
             newAt: _newAt(pb.attributeLines['direction'] ?? pb.line),
           ),
@@ -511,12 +558,13 @@ class _Differ {
       }
     }
     _pgPins(a, b);
-    for (final pa in a.pins) {
-      final pb = bPins[pa.name];
-      if (pb == null) continue;
+    for (final pair in paired) {
+      final pa = pair.old;
+      final pb = pair.now;
       final fa = pa.function;
       final fb = pb.function;
       if (fa == null && fb == null) continue;
+      if (pair.member && (fa == null || fb == null)) continue;
       if (fa != null &&
           fb != null &&
           libertyFunctionsEqual(
@@ -744,4 +792,23 @@ class _Differ {
       ),
     );
   }
+}
+
+/// One pin of a cell in both releases: a top-level pin, bus or bundle, or a
+/// pin declared inside one ([member]), with the direction each has (a
+/// member's own, else its group's).
+class _PinPair {
+  _PinPair(
+    this.old,
+    this.now,
+    this.oldDirection,
+    this.newDirection, {
+    required this.member,
+  });
+
+  final LibertyPin old;
+  final LibertyPin now;
+  final LibertyPinDirection? oldDirection;
+  final LibertyPinDirection? newDirection;
+  final bool member;
 }

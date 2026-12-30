@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/services/engines/liberty/liberty_checks.dart';
@@ -146,6 +147,91 @@ void main() {
       expect(findings.map((f) => f.ruleId), <String>[
         LibertyRules.singleCorner,
       ]);
+    });
+  });
+
+  group('storage banks and bus members (README, banks/)', () {
+    final banksTt = fixture('banks/banks_tt.lib');
+    final banksSs = fixture('banks/banks_ss.lib');
+
+    test('the one finding of the README table, and no other', () {
+      final findings = run(<String, List<String>>{
+        'default': <String>[banksTt, banksSs],
+      });
+      expect(asExpected(findings), <Expected>[
+        at(LibertyRules.pinMismatch, banksSs, 'ss-BUS2-Y1-function'),
+      ]);
+      expect(findings.single.related, <LibertyPlace>[
+        LibertyPlace(banksTt, lineOf(banksTt, 'tt-BUS2-Y1-function')),
+      ]);
+      expect(findings.single.pin, 'Y[1]');
+    });
+
+    // In Liberty a pin declared inside a bus or bundle takes every attribute
+    // it does not give from its group (the bus's `direction`, `clock` and
+    // its bit of the bus `function`), so a member that spells out what its
+    // group already says is the same pin as one that does not.
+    test('a member inherits direction, clock and function from its bus', () {
+      String lib(String name, String member) =>
+          '''
+library ($name) {
+  type (bus2) { base_type : array ; data_type : bit ; bit_width : 2 ;
+    bit_from : 1 ; bit_to : 0 ; downto : true ; }
+  cell (REG2) {
+    bus (C) {
+      bus_type : bus2 ;
+      direction : input ;
+      clock : true ;
+      pin (C[0]) { $member }
+    }
+    bus (Y) {
+      bus_type : bus2 ;
+      direction : output ;
+      function : "C" ;
+      pin (Y[0]) { $member }
+    }
+  }
+}
+''';
+      final libraries = <String, LibertyLibrary>{
+        'a.lib': LibertyParser.parseString(
+          lib('a', 'max_capacitance : 0.1 ;'),
+          path: 'a.lib',
+        ),
+        // The same pins, with the members repeating their bus's direction
+        // and clock, and Y[0] its bit of the bus function.
+        'b.lib': LibertyParser.parseString(
+          lib('b', 'direction : input ; clock : true ;').replaceFirst(
+            'pin (Y[0]) { direction : input ; clock : true ; }',
+            'pin (Y[0]) { direction : output ; function : "C[0]" ; }',
+          ),
+          path: 'b.lib',
+        ),
+      };
+      final findings = checkLibertyGroups(
+        <String, List<String>>{
+          'default': <String>['a.lib', 'b.lib'],
+        },
+        read: (path) => LibertyRead.library(libraries[path]!),
+      );
+      expect(
+        findings.where((f) => f.ruleId == LibertyRules.pinMismatch),
+        isEmpty,
+        reason: findings.map((f) => f.message).join('\n'),
+      );
+    });
+
+    test('each corner on its own: a single-corner note only', () {
+      for (final file in <String>[banksTt, banksSs]) {
+        final findings = run(<String, List<String>>{
+          'default': <String>[file],
+        });
+        expect(
+          findings.map((f) => f.ruleId),
+          <String>[LibertyRules.singleCorner],
+          reason: '$file: ${findings.map((f) => f.message).join('\n')}',
+        );
+      }
     });
   });
 

@@ -59,6 +59,34 @@ Each is also a complete set.
 | `--liberty fx_tt.lib --liberty broken.lib` (`broken.lib`: a cell group never closed) | `parse-failed` in `broken.lib` at the line the parser gives, carrying the analysis-failed mark; fx_tt's five per-file findings; no cross-corner finding: 6 |
 | `--liberty nopg.lib` alone (`nopg.lib`: cells `INV`, `NAND2` without `pg_pin` or related pins) | `single-corner` only: a cell without `pg_pin` needs no related pins |
 
+## Storage banks and bus members (`banks/`)
+
+`banks_tt.lib` (the reference corner) and `banks_ss.lib`, two corners of one
+library. Every cell has `pg_pin (VPWR)` and `pg_pin (VGND)` and every signal
+pin, bus and bus member gives both related pins. Cells, identical in both
+corners unless a row says otherwise:
+
+- `DFF4`, a 4-bit multi-bit flop: `bus (D)` and `bus (Q)` of `[3:0]`, clock
+  `CK`, `ff_bank (IQ, IQN, 4)`, and `Q`'s function `"IQ"`;
+- `DFF2`, two flops in one cell: two `ff` groups, `ff (IQ0, IQN0)` and
+  `ff (IQ1, IQN1)`, outputs `Q0` (`"IQ0"`) and `Q1` (`"IQ1"`);
+- `ICG`, a clock gate described by `statetable ("CK EN", "IQ")`, output
+  `GCK` with function `"CK & IQ"`;
+- `BUS2`, a buffer of a 2-bit bus: `bus (A)` input and `bus (Y)` output of
+  `[1:0]`, with `pin (Y[0])` function `"A[0]"` and `pin (Y[1])` function
+  `"A[1]"` declared inside `bus (Y)`.
+
+Run: `--liberty banks_tt.lib --liberty banks_ss.lib`. 1 finding.
+
+| # | Planted | Expected (cited at) | Related |
+|---|---|---|---|
+| 1 | `DFF4`'s state variables come from `ff_bank`, `DFF2`'s from two `ff` groups, `ICG`'s from `statetable` | nothing: a function may name the state variables of every storage group of its cell | |
+| 2 | `banks_ss` `BUS2` `pin (Y[1])` inside `bus (Y)` has function `"!A[1]"` | `pin-mismatch-across-corners` at `@ss-BUS2-Y1-function` (1) | `@tt-BUS2-Y1-function` |
+
+`lintcrux liberty-diff banks_tt.lib banks_ss.lib`: one change, the function
+of `Y[1]` in `BUS2`, `A[1] -> !A[1]`, old location `@tt-BUS2-Y1-function`,
+new location `@ss-BUS2-Y1-function`.
+
 ## Grouping (`groups/`)
 
 `std_tt.lib` and `std_ss.lib` (clean, cells `INV`, `NAND2`) and `sram.lib`
@@ -104,4 +132,8 @@ unchanged at 0.5).
 Exit status: 0 (`completed`) for every run above, changes or not; with
 `--fail-on-change`, 1 (`failed_gate`) for every run above except one of
 `dir_old/cells.lib` against `dir_new/cells.lib`, which gives 0. An unreadable
-file (`broken.lib` against `old.lib`) is `input_error`, exit 65.
+file (`broken.lib` against `old.lib`) is `input_error`, exit 65, and so are
+two directories with no Liberty file at their top level (the files only in a
+subdirectory, as a PDK release keeps them), with or without
+`--fail-on-change`: only the top level is searched, and comparing nothing
+is never "no changes".

@@ -129,6 +129,71 @@ void main() {
     ]);
   });
 
+  group('selected while the run names no Liberty file', () {
+    // Planned, the engine would return no findings and show as having run
+    // clean although nothing was checked.
+    test('--engine liberty leaves it out and says so', () {
+      final plan = planner.plan(
+        project: design,
+        registry: registry,
+        binaryConfigFor: binaryFor,
+        engineIdsOverride: const <String>['liberty'],
+      );
+      expect(plan.pairs, isEmpty);
+      expect(plan.enginesWithoutLibertyFiles, <String>['liberty']);
+      expect(plan.unknownEngineIds, isEmpty);
+    });
+
+    test('enabledEngineIds [liberty] leaves it out and says so', () {
+      final plan = planner.plan(
+        project: design.copyWith(
+          enabledEngineIds: <String>['verilator', 'liberty'],
+        ),
+        registry: registry,
+        binaryConfigFor: binaryFor,
+      );
+      expect(
+        <String>[for (final p in plan.pairs) p.engine.id],
+        <String>[
+          'verilator',
+        ],
+      );
+      expect(plan.enginesWithoutLibertyFiles, <String>['liberty']);
+    });
+
+    test('a mandate leaves it out and says so', () {
+      final plan = planner.plan(
+        project: design,
+        registry: registry,
+        binaryConfigFor: binaryFor,
+        mandatoryEngineIds: const <String>['liberty'],
+      );
+      expect(
+        <String>[for (final p in plan.pairs) p.engine.id],
+        <String>[
+          'verilator',
+        ],
+      );
+      expect(plan.enginesWithoutLibertyFiles, <String>['liberty']);
+    });
+
+    test('with Liberty files nothing is reported', () {
+      final plan = planner.plan(
+        project: design.copyWith(libertyFiles: <String>['/repo/tt.lib']),
+        registry: registry,
+        binaryConfigFor: binaryFor,
+        engineIdsOverride: const <String>['liberty'],
+      );
+      expect(plan.enginesWithoutLibertyFiles, isEmpty);
+      expect(
+        <String>[for (final p in plan.pairs) p.engine.id],
+        <String>[
+          'liberty',
+        ],
+      );
+    });
+  });
+
   test('a libertyGroups entry named default joins libertyFiles', () {
     final project = design.copyWith(
       libertyFiles: <String>['/repo/tt.lib'],

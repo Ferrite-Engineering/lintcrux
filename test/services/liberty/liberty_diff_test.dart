@@ -77,6 +77,41 @@ void main() {
     expect(result.total, 1);
   });
 
+  test('a bus member function change is listed (README, banks/)', () {
+    final tt = fixture('banks/banks_tt.lib');
+    final ss = fixture('banks/banks_ss.lib');
+    final changes = diffLibertyPaths(tt, ss).pairs.single.changes;
+    expect(changes, hasLength(1));
+    final change = changes.single;
+    expect(change.kind, LibertyChangeKind.function);
+    expect(change.cell, 'BUS2');
+    expect(change.pin, 'Y[1]');
+    expect(change.oldText, 'A[1]');
+    expect(change.newText, '!A[1]');
+    expect(change.oldAt?.file, tt);
+    expect(change.oldAt?.line, lineOf(tt, 'tt-BUS2-Y1-function'));
+    expect(change.newAt?.file, ss);
+    expect(change.newAt?.line, lineOf(ss, 'ss-BUS2-Y1-function'));
+  });
+
+  test('two directories with Liberty files only below the top level are '
+      'refused, never "no change"', () {
+    final tmp = Directory.systemTemp.createTempSync('liberty_diff_nested_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    Directory('${tmp.path}/old/lib').createSync(recursive: true);
+    Directory('${tmp.path}/new/lib').createSync(recursive: true);
+    File(oldLib).copySync('${tmp.path}/old/lib/a.lib');
+    File(newLib).copySync('${tmp.path}/new/lib/a.lib');
+    expect(
+      () => diffLibertyPaths('${tmp.path}/old', '${tmp.path}/new'),
+      throwsA(
+        isA<LibertyDiffInputException>()
+            .having((e) => e.usage, 'usage', false)
+            .having((e) => e.code, 'code', 'liberty_diff.no_liberty_files'),
+      ),
+    );
+  });
+
   test('identical files: no change', () {
     final cells = fixture('diff/dir_old/cells.lib');
     expect(

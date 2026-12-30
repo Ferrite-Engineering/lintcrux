@@ -519,9 +519,23 @@ class _FileChecker {
 }
 
 /// The names an expression of one cell may use: its pins, the bits of its
-/// buses, and the state variables of its `ff` or `latch` group.
+/// buses, and the state variables of its storage groups.
+///
+/// crux_liberty keeps the state variables of a cell's one `ff` or `latch`
+/// group ([LibertyCell.storage]) and the arguments of its `ff_bank`,
+/// `latch_bank` and `statetable` groups ([LibertyCell.groups]). Of a cell
+/// with two or more `ff` or `latch` groups it keeps none of their names: it
+/// marks the cell [LibertyCell.hasOtherStorage] and gives no storage. A cell
+/// so marked that has no bank or state table can only be such a cell, and
+/// its expressions may use state variables the scope cannot see, so in it
+/// ([incomplete]) no name is reported unknown: a missed finding is cheaper
+/// than an error on a valid library.
 class _NameScope {
-  _NameScope(LibertyCell cell) {
+  _NameScope(LibertyCell cell)
+    : incomplete =
+          cell.hasOtherStorage &&
+          cell.storage == null &&
+          !cell.groups.any((g) => _storageGroups.contains(g.name)) {
     for (final pin in cell.pins) {
       _names.add(pin.name);
       for (final member in pin.members) {
@@ -533,7 +547,41 @@ class _NameScope {
       _names.addAll(pin.memberNames);
     }
     _names.addAll(cell.storage?.stateNames ?? const <String>[]);
+    for (final group in cell.groups) {
+      switch (group.name) {
+        case 'ff_bank' || 'latch_bank':
+          // ff_bank (IQ, IQN, 4): two state variables, each as wide as the
+          // bank, so `IQ` and `IQ[0]` to `IQ[3]`.
+          final width = group.args.length > 2
+              ? int.tryParse(group.args[2].trim())
+              : null;
+          for (final name in group.args.take(2)) {
+            final n = name.trim();
+            if (n.isEmpty) continue;
+            _names.add(n);
+            if (width != null && width > 0) _buses[n] = (0, width - 1);
+          }
+        case 'statetable':
+          // statetable ("CK EN", "IQ"): the second argument lists the
+          // internal nodes.
+          if (group.args.length > 1) {
+            _names.addAll(
+              group.args[1].split(RegExp(r'\s+')).where((n) => n.isNotEmpty),
+            );
+          }
+      }
+    }
   }
+
+  /// The groups of [LibertyCell.groups] that store state.
+  static const Set<String> _storageGroups = <String>{
+    'ff_bank',
+    'latch_bank',
+    'statetable',
+  };
+
+  /// Whether the cell may use state variables this scope does not hold.
+  final bool incomplete;
 
   final Set<String> _names = <String>{};
   final Map<String, (int, int)> _buses = <String, (int, int)>{};
@@ -541,7 +589,7 @@ class _NameScope {
   static final RegExp _bit = RegExp(r'^(.+)\[(\d+)\]$');
 
   bool knows(String name) {
-    if (_names.contains(name)) return true;
+    if (incomplete || _names.contains(name)) return true;
     final match = _bit.firstMatch(name);
     if (match == null) return false;
     final range = _buses[match.group(1)];
@@ -733,19 +781,49 @@ class _CornerComparison {
       final op = otherPins[rp.name];
       if (op == null) continue;
       _pin(rc, rp, oc, op);
+      // The pins declared inside a bus or bundle present in both corners,
+      // paired by name. A member declared in one corner only is not a
+      // finding: its attributes may sit on the bus group in the other.
+      final otherMembers = <String, LibertyPin>{
+        for (final m in op.members) m.name: m,
+      };
+      for (final rm in rp.members) {
+        final om = otherMembers[rm.name];
+        if (om != null) _pin(rc, rm, oc, om, refBus: rp, otherBus: op);
+      }
     }
   }
 
-  void _pin(LibertyCell rc, LibertyPin rp, LibertyCell oc, LibertyPin op) {
+  /// Compares pin [rp] of [rc] with pin [op] of [oc]. For a pin declared
+  /// inside a bus or bundle, [refBus] and [otherBus] are that group in each
+  /// corner: a member without a `direction` or `clock` has its group's, and
+  /// a `function` or `three_state` is compared only when both members
+  /// declare it, since a member without one takes its bit of the group's.
+  void _pin(
+    LibertyCell rc,
+    LibertyPin rp,
+    LibertyCell oc,
+    LibertyPin op, {
+    LibertyPin? refBus,
+    LibertyPin? otherBus,
+  }) {
     final at = _otherAt(op.line, oc.line);
     final related = _refAt(rp.line, rc.line);
     String pinOf() => '${rp.group} `${rp.name}` of cell `${rc.name}`';
-    if (rp.direction != op.direction) {
+    final refDirection = rp.direction ?? refBus?.direction;
+    final otherDirection = op.direction ?? otherBus?.direction;
+    bool clockOf(LibertyPin pin, LibertyPin? bus) =>
+        pin.attributes.containsKey('clock')
+        ? pin.isClock
+        : (bus?.isClock ?? false);
+    final refClock = clockOf(rp, refBus);
+    final otherClock = clockOf(op, otherBus);
+    if (refDirection != otherDirection) {
       _add(
         LibertyRules.pinMismatch,
         Severity.error,
-        'The direction of ${pinOf()} is ${op.direction?.name ?? 'not given'} '
-        'in corner $_otherName and ${rp.direction?.name ?? 'not given'} in '
+        'The direction of ${pinOf()} is ${otherDirection?.name ?? 'not given'} '
+        'in corner $_otherName and ${refDirection?.name ?? 'not given'} in '
         'the reference corner $_refName.',
         at,
         related: related,
@@ -767,12 +845,12 @@ class _CornerComparison {
         pin: rp.name,
       );
     }
-    if (rp.isClock != op.isClock) {
+    if (refClock != otherClock) {
       _add(
         LibertyRules.pinMismatch,
         Severity.error,
-        '${_capital(pinOf())} is ${op.isClock ? '' : 'not '}a clock in '
-        'corner $_otherName and ${rp.isClock ? '' : 'not '}a clock in the '
+        '${_capital(pinOf())} is ${otherClock ? '' : 'not '}a clock in '
+        'corner $_otherName and ${refClock ? '' : 'not '}a clock in the '
         'reference corner $_refName.',
         at,
         related: related,
@@ -780,8 +858,9 @@ class _CornerComparison {
         pin: rp.name,
       );
     }
-    _expressionAcross(rc, rp, oc, op, 'function');
-    _expressionAcross(rc, rp, oc, op, 'three_state');
+    final member = refBus != null;
+    _expressionAcross(rc, rp, oc, op, 'function', bothOnly: member);
+    _expressionAcross(rc, rp, oc, op, 'three_state', bothOnly: member);
   }
 
   void _expressionAcross(
@@ -789,11 +868,13 @@ class _CornerComparison {
     LibertyPin rp,
     LibertyCell oc,
     LibertyPin op,
-    String attribute,
-  ) {
+    String attribute, {
+    bool bothOnly = false,
+  }) {
     final rt = rp.attributes[attribute];
     final ot = op.attributes[attribute];
     if (rt == null && ot == null) return;
+    if (bothOnly && (rt == null || ot == null)) return;
     if (attribute == 'function' && options.skipFunctionsWithOwnFinding) {
       final key = _functionKey(rc.name, rp.name);
       if (referenceOwn.contains(key) || otherOwn.contains(key)) return;

@@ -508,6 +508,8 @@ See `VERIFICATION_GUIDE.md` §21. Needs a real `verible-verilog-lint`
 - [ ] An unreadable Liberty file fails the run (exit `3`), never clean — `[Coverage: UNIT]` (`lintcrux_cli_liberty_test.dart`)
 - [ ] The Sources panel lists **Liberty files** and removes one from every group after confirmation — `[Coverage: WIDGET]` (`sources_panel_test.dart`) + `[Coverage: MANUAL]`
 - [ ] `lintcrux liberty-diff` prints `test/fixtures/liberty/diff/expected.txt`, writes the `liberty-diff` document with `--json`, exits `1` on a change with `--fail-on-change` and `65` on an unreadable file — `[Coverage: UNIT]` (`liberty_diff_test.dart`, `liberty_diff_command_test.dart`)
+- [ ] The `banks/` corners give only the bus-member function mismatch: state variables from `ff_bank`, `statetable` and two `ff` groups are no finding, and a member inherits its bus's direction and `clock` — `[Coverage: UNIT]` (`liberty_checks_test.dart`, `liberty_diff_test.dart`)
+- [ ] `--engine liberty` with no Liberty file is left out of the plan with a diagnostic, never a clean run; `liberty-diff` of two directories with no top-level Liberty file exits `65` — `[Coverage: UNIT]` (`engine_run_planner_liberty_test.dart`, `lintcrux_cli_liberty_test.dart`, `liberty_diff_command_test.dart`)
 - [ ] The large-library bound holds on Linux CI (the test prints its time) — `[Coverage: UNIT]` (`liberty_checks_performance_test.dart`)
 - [ ] **Tier:** Open Core, identical under both `kBetaPeriod` values — `[Coverage: MANUAL]`
 

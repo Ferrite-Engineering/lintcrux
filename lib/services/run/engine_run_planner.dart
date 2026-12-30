@@ -173,7 +173,15 @@ class EngineRunPlanner {
     }
 
     final libertyGroups = project.libertyCornerGroups;
+    // An engine that reads Liberty files, selected by `--engine`, by
+    // `enabledEngineIds` or by a mandate when the run names no Liberty file,
+    // has nothing to check. Planned, it would show as having run clean.
+    final withoutLibertyFiles = <String>[
+      if (!project.hasLibertyFiles)
+        for (final engine in libertyEngines) engine.id,
+    ];
     for (final engine in libertyEngines) {
+      if (!project.hasLibertyFiles) continue;
       pairs.add(
         EngineRunPair(
           engine: engine,
@@ -197,6 +205,9 @@ class EngineRunPlanner {
       routing: routing,
       unknownEngineIds: List<String>.unmodifiable(unknown),
       addedByMandate: List<String>.unmodifiable(addedByMandate),
+      enginesWithoutLibertyFiles: List<String>.unmodifiable(
+        withoutLibertyFiles,
+      ),
     );
   }
 
@@ -293,6 +304,7 @@ class EngineRunPlan {
     required this.routing,
     required this.unknownEngineIds,
     this.addedByMandate = const <String>[],
+    this.enginesWithoutLibertyFiles = const <String>[],
   });
 
   /// Engines that have at least one compatible source file, paired with
@@ -315,6 +327,12 @@ class EngineRunPlan {
   /// applied or every mandated engine was already selected. Lets a caller
   /// tell the user why an engine they did not ask for ran.
   final List<String> addedByMandate;
+
+  /// Ids of engines that read Liberty files which were selected (by
+  /// `--engine`, `enabledEngineIds` or a mandate) although the run names no
+  /// Liberty file. They are left out of [pairs], since an engine with
+  /// nothing to check would show as having run clean; a caller says why.
+  final List<String> enginesWithoutLibertyFiles;
 
   /// Ids of engines that were candidates but received zero compatible
   /// source files — e.g. GHDL in a SystemVerilog-only project.

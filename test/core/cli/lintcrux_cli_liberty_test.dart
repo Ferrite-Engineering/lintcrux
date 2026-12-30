@@ -162,6 +162,18 @@ void main() {
     ]);
   });
 
+  test('--engine liberty with no Liberty file is never a clean run', () async {
+    final design = p.join(tmp.path, 'top.sv');
+    File(design).writeAsStringSync('module top; endmodule\n');
+    final code = await run(<String>[design, '--engine', 'liberty', '--json']);
+    expect(code, isNot(CliExitCode.clean));
+    expect(document()['outcome'], isNot('completed'));
+    expect(
+      err.join('\n'),
+      contains('engine "liberty" was selected but the run names no Liberty'),
+    );
+  });
+
   test(
     'a project naming a Liberty file that is missing does not load',
     () async {

@@ -186,8 +186,12 @@ file; a cross-corner finding gives the first file's line in
 `relatedLocations`, and `raw` names the `cell`, the `pin` and the
 `liberty_group`. A `liberty/parse-failed` finding means a file could not be
 read and its group was not compared, so the run is `engine_error`, never
-clean. What changed between two releases of a library is the command line's
-`lintcrux liberty-diff <old> <new> --json`, which no tool serves.
+clean. A project that names the `liberty` engine but lists no Liberty file
+does not run it: no `liberty` row is a check that did not happen, not a pass.
+What changed between two releases of a library is the command line's
+`lintcrux liberty-diff <old> <new> --json`, which no tool serves; given two
+directories it compares the Liberty files at their top level only, and two
+directories with none there are `input_error`.
 
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
 `cdc`, `constraints`, `netlist` or `liberty` rule, and for

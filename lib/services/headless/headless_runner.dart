@@ -156,6 +156,12 @@ class HeadlessRunner {
   /// look at — e.g. a VHDL-only project with only Verilator enabled.
   /// Reported as a run failure: zero engines ran, so "0 violations"
   /// would be a lie of omission.
+  /// Why an engine that reads Liberty files, though selected, did not run.
+  static String _noLibertyFilesMessage(String id) =>
+      'engine "$id" was selected but the run names no Liberty file '
+      "(--liberty, --liberty-group, or the project's libertyFiles and "
+      'libertyGroups), so it was skipped';
+
   static const String _noCompatibleSourcesMessage =
       'No engine had a compatible source file to lint. Check the '
       "project's language declarations and enabledEngineIds.";
@@ -437,6 +443,8 @@ class HeadlessRunner {
       if (project.sourceFiles.isNotEmpty)
         for (final id in plan.enginesWithoutSources)
           'engine "$id" received no compatible source files and was skipped',
+      for (final id in plan.enginesWithoutLibertyFiles)
+        _noLibertyFilesMessage(id),
     ];
 
     if (plan.pairs.isEmpty) {

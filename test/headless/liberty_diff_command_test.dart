@@ -150,6 +150,44 @@ void main() {
     expect(document()['outcome'], 'input_error');
   });
 
+  test(
+    'two directories with Liberty files only in subdirectories: input_error, '
+    'exit 65, never "no changes"',
+    () async {
+      // A PDK release keeps its files in subdirectories; comparing the
+      // release directories must not pass a gate having compared nothing.
+      final tmp = Directory.systemTemp.createTempSync('liberty_diff_nested_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final oldDir = Directory('${tmp.path}/old/lib')
+        ..createSync(recursive: true);
+      final newDir = Directory('${tmp.path}/new/lib')
+        ..createSync(recursive: true);
+      File(oldLib).copySync('${oldDir.path}/a.lib');
+      File(newLib).copySync('${newDir.path}/a.lib');
+      final code = await run(<String>[
+        kLibertyDiffCommand,
+        '${tmp.path}/old',
+        '${tmp.path}/new',
+        '--json',
+        '--fail-on-change',
+      ]);
+      expect(code, 65);
+      final doc = document();
+      expect(doc['outcome'], 'input_error');
+      expect(jsonEncode(doc['diagnostics']), contains('no Liberty file'));
+      // The directories that hold the files compare as usual.
+      out.clear();
+      final nested = await run(<String>[
+        kLibertyDiffCommand,
+        oldDir.path,
+        newDir.path,
+        '--json',
+      ]);
+      expect(nested, 0);
+      expect((document()['body']! as Map<String, Object?>)['total'], 7);
+    },
+  );
+
   test('a usage error is usage_error, exit 64', () async {
     for (final args in <List<String>>[
       <String>[kLibertyDiffCommand, oldLib],

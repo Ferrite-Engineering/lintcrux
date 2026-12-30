@@ -34,9 +34,10 @@ const String kLibertyDiffUsage =
     'Usage: lintcrux liberty-diff <old> <new> [--json] [--fail-on-change]\n\n'
     '<old> and <new> are two Liberty files (.lib, .lib.gz, .liberty, '
     '.liberty.gz), or two directories whose Liberty files are paired by file '
-    'name; a file with no partner is reported. Exits 0 whether or not '
-    'anything changed, 1 with --fail-on-change when something did, 65 when a '
-    'file cannot be read, 64 for a usage error.';
+    'name (subdirectories are not searched); a file with no partner is '
+    'reported. Exits 0 whether or not anything changed, 1 with '
+    '--fail-on-change when something did, 65 when a file cannot be read or '
+    'neither directory holds a Liberty file, 64 for a usage error.';
 
 /// The parser of the command's options.
 ArgParser libertyDiffParser() => ArgParser()
@@ -90,7 +91,7 @@ McpDocument libertyDiffDocument({
         message: e.message,
       );
     }
-    return _inputError(program, e.message);
+    return _inputError(program, e.message, code: e.code);
   } on LibertyParseException catch (e) {
     return _inputError(
       program,
@@ -140,13 +141,15 @@ McpDocument libertyDiffDocument({
   );
 }
 
-McpDocument _inputError(McpProgram program, String message) => McpDocument(
+McpDocument _inputError(
+  McpProgram program,
+  String message, {
+  String code = 'liberty_diff.unreadable',
+}) => McpDocument(
   tool: program,
   command: kLibertyDiffCommand,
   outcome: McpOutcome.inputError,
-  diagnostics: <McpDiagnostic>[
-    McpDiagnostic.error('liberty_diff.unreadable', message),
-  ],
+  diagnostics: <McpDiagnostic>[McpDiagnostic.error(code, message)],
 );
 
 Map<String, Object?> _location(LibertyPlace? place) => <String, Object?>{
