@@ -343,6 +343,42 @@ void main() {
       ]);
     });
 
+    test(r'a variable holding a collection: set c [get_ports clk]; $c', () {
+      // Tcl substitutes $c with the value `set` stored, the collection the
+      // bracket returned, so create_clock's source is that get_ports query
+      // and the clock takes the port's name (UG903, create_clock with no
+      // -name). The query was read once, on line 1.
+      final r = _sdc(
+        'set c [get_ports clk]\n'
+        r'create_clock -period 10 $c'
+        '\n',
+      );
+      expect(r.unparsed, isEmpty);
+      expect(r.clocks.single.effectiveName, 'clk');
+      expect(r.clocks.single.period, '10');
+      expect(_queries(r), ['get_ports:port:{clk}']);
+      expect(r.queries.single.line, 1);
+    });
+
+    test('PACKAGE_PIN on a variable that holds get_ports places the port', () {
+      final r = _xdc(
+        'set p [get_ports {led[1]}]\n'
+        r'set_property PACKAGE_PIN A2 $p'
+        '\n',
+      );
+      expect(r.unparsed, isEmpty);
+      expect(r.entries.single.written, 'led[1]');
+      expect(r.entries.single.pin, 'A2');
+      expect(_queries(r), ['get_ports:port:{led[1]} entries']);
+    });
+
+    test('PACKAGE_PIN on a -nocase get_ports places the name for a '
+        'case-insensitive lookup', () {
+      final r = _xdc('set_property PACKAGE_PIN E3 [get_ports -nocase CLK]\n');
+      expect(r.entries.single.port, 'CLK');
+      expect(r.entries.single.nocase, isTrue);
+    });
+
     test('line continuation joins a command across lines', () {
       final r = _sdc(
         'set_false_path \\\n'

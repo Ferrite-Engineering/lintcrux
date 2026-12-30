@@ -13,10 +13,15 @@ class ConstraintEntry {
     required this.column,
     this.bit,
     this.pin,
+    this.nocase = false,
   });
 
   /// The port name without any bit index.
   final String port;
+
+  /// Whether [port] was written in a `get_ports -nocase` query, so it names
+  /// the port whose name matches it ignoring case.
+  final bool nocase;
 
   /// The bit index written after the name (`led[3]` gives 3), or `null` when
   /// the name carries none.
@@ -248,8 +253,9 @@ class ClockDefinition {
   /// Where the command starts.
   final ConstraintPosition position;
 
-  /// The clock's name: [name], or the first literal source name (the name a
-  /// clock without `-name` takes), or `null` when neither is known.
+  /// The clock's name: [name], or the first source's name when it is written
+  /// as a single name (the name a clock without `-name` takes), or `null`
+  /// when neither is known.
   String? get effectiveName => name ?? _firstLiteral(sources);
 }
 
@@ -304,16 +310,24 @@ class GeneratedClockDefinition {
   /// Where the command starts.
   final ConstraintPosition position;
 
-  /// The clock's name: [name], or the first literal target name.
+  /// The clock's name: [name], or the first target's name when it is written
+  /// as a single name, or `null` when neither is known.
   String? get effectiveName => name ?? _firstLiteral(targets);
 }
 
+/// The name of the first object [list] names, when it is written as a single
+/// name; `null` when the first object is found by a wildcard, a regular
+/// expression, a filter, `-of_objects` or `-nocase` (spelled unlike the
+/// object it finds), so its name cannot be known from the text.
 String? _firstLiteral(ObjectList? list) {
   if (list == null) return null;
   for (final q in list.queries) {
-    for (final pattern in q.patterns) {
-      if (!q.regexp && !hasGlobWildcard(pattern)) return unescapeGlob(pattern);
+    if (q.patterns.isEmpty) return null;
+    if (q.regexp || q.nocase || q.filter != null || q.ofObjects != null) {
+      return null;
     }
+    final pattern = q.patterns.first;
+    return hasGlobWildcard(pattern) ? null : unescapeGlob(pattern);
   }
   return null;
 }

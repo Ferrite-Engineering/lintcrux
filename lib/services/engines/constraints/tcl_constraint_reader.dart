@@ -570,9 +570,22 @@ class TclConstraintReader implements ConstraintLineReader {
     ];
     if (pin.isEmpty || format != ConstraintFormat.xdc) return;
     // PACKAGE_PIN places each literal port it names: those join the pin
-    // checks, and the object check no longer judges them.
-    for (var i = 0; i < stage.queries.length; i++) {
-      final q = stage.queries[i];
+    // checks, and the object check no longer judges them. A query held in a
+    // variable was staged by the `set` that made it, so it is found among
+    // the queries already read.
+    for (final staged in [stage.queries, _queries]) {
+      _placePins(staged, objects, pin.last, stage);
+    }
+  }
+
+  void _placePins(
+    List<ObjectQuery> staged,
+    ObjectList objects,
+    String pin,
+    _Stage stage,
+  ) {
+    for (var i = 0; i < staged.length; i++) {
+      final q = staged[i];
       if (!objects.queries.contains(q)) continue;
       if (q.command != 'get_ports' ||
           q.regexp ||
@@ -587,13 +600,14 @@ class TclConstraintReader implements ConstraintLineReader {
           ConstraintEntry(
             port: port,
             bit: bit,
-            pin: pin.last,
+            pin: pin,
             line: q.line,
             column: q.column,
+            nocase: q.nocase,
           ),
         );
       }
-      stage.queries[i] = q.withCheckedAsEntries();
+      staged[i] = q.withCheckedAsEntries();
     }
   }
 
@@ -672,6 +686,13 @@ class TclConstraintReader implements ConstraintLineReader {
     final parts = word.parts;
     if (parts.length == 1 && parts.single is _CmdPart) {
       return _nested(parts.single as _CmdPart, stage, depth);
+    }
+    // `set c [get_ports clk]; create_clock ... $c`: a variable that holds a
+    // collection is that collection. Its queries were staged where it was
+    // set, so they are judged once.
+    if (parts.length == 1 && parts.single is _VarPart) {
+      final v = _variable((parts.single as _VarPart).name, stage);
+      if (v is _Objs) return v;
     }
     final text = StringBuffer();
     var plain = true;

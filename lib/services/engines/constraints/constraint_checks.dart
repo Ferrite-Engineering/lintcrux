@@ -152,10 +152,10 @@ List<ConstraintFinding> checkConstraints({
     for (final port in ports) port.name: port,
   };
   final findings = <ConstraintFinding>[];
-  final clocks = _declaredClocks(files);
   final portNames =
       (design ?? ConstraintDesign(ports: ports, cells: {}, nets: {}, pins: {}))
           .portNames;
+  final clocks = _declaredClocks(files, portNames, matcher);
 
   // Per format: the first owner of each pin, the first pin of each port bit,
   // and which bits have a pin at all.
@@ -189,7 +189,7 @@ List<ConstraintFinding> checkConstraints({
       final resolved = _resolve(entry, byName);
       switch (resolved) {
         case _Unknown():
-          final bus = byName[entry.port];
+          final bus = _lookupPort(entry, entry.port, byName);
           findings.add(
             at(
               ConstraintRuleIds.unknownPort,
@@ -342,13 +342,64 @@ List<ConstraintFinding> checkConstraints({
 // Object queries (SDC, XDC)
 // ---------------------------------------------------------------------------
 
-/// Every clock name the files declare.
-Set<String> _declaredClocks(List<ParsedConstraintFile> files) => <String>{
-  for (final file in files) ...[
-    for (final c in file.result.clocks) ?c.effectiveName,
-    for (final c in file.result.generatedClocks) ?c.effectiveName,
-  ],
-};
+/// Every clock name the files declare, or `null` when one clock's name cannot
+/// be known, so no clock is reported unknown.
+///
+/// A clock with no `-name` takes its first source object's name. When that
+/// object is found by a wildcard, a regular expression, a filter or
+/// `-nocase` (`create_clock -period 10 [get_ports sys*]`), every port the
+/// source query matches is taken as a possible name: a name that might be the
+/// clock's is never reported unknown. A source that is not a port query (a
+/// pin, a net, `-of_objects`) leaves the name unknown.
+Set<String>? _declaredClocks(
+  List<ParsedConstraintFile> files,
+  Map<String, String> portNames,
+  NameMatcher matcher,
+) {
+  final out = <String>{};
+  bool add(String? name, ObjectList? sources) {
+    if (name != null) {
+      out.add(name);
+      return true;
+    }
+    if (sources == null) return true;
+    for (final q in sources.queries) {
+      if (q.kind != ConstraintObjectKind.port || q.ofObjects != null) {
+        return false;
+      }
+      final filter = q.filter == null
+          ? null
+          : ObjectFilter.parse(q.filter!, const {'NAME', 'DIRECTION'});
+      if (q.filter != null && filter == null) return false;
+      for (final port in portNames.entries) {
+        if (filter != null &&
+            !filter.accepts({'NAME': port.key, 'DIRECTION': port.value})) {
+          continue;
+        }
+        if (q.patterns.isEmpty) {
+          out.add(port.key);
+          continue;
+        }
+        for (final pattern in q.patterns) {
+          final match = _safeMatch(matcher, pattern, port.key, q);
+          if (match == null) return false;
+          if (match) out.add(port.key);
+        }
+      }
+    }
+    return true;
+  }
+
+  for (final file in files) {
+    for (final c in file.result.clocks) {
+      if (!add(c.effectiveName, c.sources)) return null;
+    }
+    for (final c in file.result.generatedClocks) {
+      if (!add(c.effectiveName, c.targets)) return null;
+    }
+  }
+  return out;
+}
 
 String _noun(ConstraintObjectKind? kind) => switch (kind) {
   ConstraintObjectKind.port => 'port',
@@ -360,9 +411,10 @@ String _noun(ConstraintObjectKind? kind) => switch (kind) {
   null => 'port, pin, net, cell or clock',
 };
 
-/// Whether [pattern] is a single name rather than a pattern.
+/// Whether [pattern] is a single name rather than a pattern. A `-nocase`
+/// name matches every spelling of it, so it goes through the matcher.
 bool _literal(ObjectQuery q, String pattern) =>
-    !q.regexp && !hasGlobWildcard(pattern);
+    !q.regexp && !q.nocase && !hasGlobWildcard(pattern);
 
 List<ConstraintFinding> _checkQuery(
   ObjectQuery query, {
@@ -370,7 +422,7 @@ List<ConstraintFinding> _checkQuery(
   required String topModule,
   required Map<String, ElaboratedPort> byName,
   required Map<String, String> portNames,
-  required Set<String> clocks,
+  required Set<String>? clocks,
   required ConstraintDesign? design,
   required NameMatcher matcher,
 }) {
@@ -411,7 +463,13 @@ List<ConstraintFinding> _checkQuery(
       final judged = _judgePorts(query, portNames, matcher);
       if (judged == null) return out;
       for (final pattern in judged) {
-        if (query.checkedAsEntries && _literal(query, pattern)) continue;
+        // A name PACKAGE_PIN placed is judged as a pin entry, `-nocase` or
+        // not.
+        if (query.checkedAsEntries &&
+            !query.regexp &&
+            !hasGlobWildcard(pattern)) {
+          continue;
+        }
         if (_literal(query, pattern)) {
           final finding = _literalPort(
             unescapeGlob(pattern),
@@ -434,7 +492,7 @@ List<ConstraintFinding> _checkQuery(
         );
       }
     case ConstraintObjectKind.clock:
-      if (query.filter != null) return out;
+      if (query.filter != null || clocks == null) return out;
       for (final pattern in query.patterns) {
         final found = clocks.any(
           (c) => _safeMatch(matcher, pattern, c, query) ?? true,
@@ -480,7 +538,8 @@ List<ConstraintFinding> _checkQuery(
         )) {
           continue;
         }
-        if (clocks.any((c) => _safeMatch(matcher, pattern, c, query) ?? true)) {
+        if (clocks == null ||
+            clocks.any((c) => _safeMatch(matcher, pattern, c, query) ?? true)) {
           continue;
         }
         if (design == null || !design.complete) continue;
@@ -892,19 +951,37 @@ final class _Resolved extends _Resolution {
   final int? bit;
 }
 
+/// The port named [name] in [entry]; for a `get_ports -nocase` entry, the
+/// port that matches it ignoring case.
+ElaboratedPort? _lookupPort(
+  ConstraintEntry entry,
+  String name,
+  Map<String, ElaboratedPort> ports,
+) {
+  final exact = ports[name];
+  if (exact != null || !entry.nocase) return exact;
+  final lower = name.toLowerCase();
+  for (final port in ports.values) {
+    if (port.name.toLowerCase() == lower) return port;
+  }
+  return null;
+}
+
 /// Which port bit [entry] names.
 ///
 /// nextpnr treats a one-bit wire as a scalar, so `x[0]` names a one-bit `x`;
 /// it names the cells of a bus as `led[3]`, so a bus named with no index
 /// matches no cell.
 _Resolution _resolve(ConstraintEntry entry, Map<String, ElaboratedPort> ports) {
+  ElaboratedPort? lookup(String name) => _lookupPort(entry, name, ports);
+
   // A port whose own name contains brackets (a Verilog escaped identifier)
   // is the name as written.
-  final literal = ports[entry.written];
+  final literal = lookup(entry.written);
   if (literal != null && entry.bit != null) {
     return _Resolved(literal, literal.name, null);
   }
-  final port = ports[entry.port];
+  final port = lookup(entry.port);
   if (port == null) return const _Unknown();
   final bit = entry.bit;
   if (port.isBus) {

@@ -277,6 +277,205 @@ void main() {
       expect(design.pins, isNot(contains('u_sub/q_reg[0]/X')));
     });
 
+    test('a register copied to a port by assign has a cell under each '
+        'name its bits carry', () {
+      // reg r; reg [1:0] state; always @(posedge clk) ...;
+      // assign out = r; assign bus = state;
+      // write_json gives out the bits of r and bus the bits of state (the
+      // shape Yosys 0.70 writes after proc, from a real run). Vivado names
+      // the flip-flops r_reg and state_reg[0..1].
+      final d = ConstraintDesign.fromNetlist(
+        {
+          'modules': {
+            'top': {
+              'attributes': {'top': 1},
+              'ports': {
+                'clk': {
+                  'direction': 'input',
+                  'bits': [2],
+                },
+                'out': {
+                  'direction': 'output',
+                  'bits': [3],
+                },
+                'bus': {
+                  'direction': 'output',
+                  'bits': [4, 5],
+                },
+              },
+              'cells': {
+                r'$procdff$1': {
+                  'hide_name': 1,
+                  'type': r'$dff',
+                  'connections': {
+                    'CLK': [2],
+                    'D': [6],
+                    'Q': [3],
+                  },
+                },
+                r'$procdff$2': {
+                  'hide_name': 1,
+                  'type': r'$dff',
+                  'connections': {
+                    'CLK': [2],
+                    'D': [7, 8],
+                    'Q': [4, 5],
+                  },
+                },
+              },
+              'netnames': {
+                'bus': {
+                  'hide_name': 0,
+                  'bits': [4, 5],
+                },
+                'clk': {
+                  'hide_name': 0,
+                  'bits': [2],
+                },
+                'out': {
+                  'hide_name': 0,
+                  'bits': [3],
+                },
+                'r': {
+                  'hide_name': 0,
+                  'bits': [3],
+                },
+                'state': {
+                  'hide_name': 0,
+                  'bits': [4, 5],
+                },
+              },
+            },
+          },
+        },
+        'top',
+        const [],
+      )!;
+      expect(d.cells, {
+        'r_reg',
+        'out_reg',
+        'state_reg[0]',
+        'state_reg[1]',
+        'bus_reg[0]',
+        'bus_reg[1]',
+      });
+      expect(d.pins, containsAll(<String>['r_reg/C', 'state_reg[1]/D']));
+    });
+
+    test('an inferred memory is the cell <mem>_reg, and its pieces and '
+        'their pins are accepted', () {
+      // reg [7:0] mem [0:15] inside u_ram: after proc Yosys keeps it under
+      // `memories` and as $memrd/$memwr_v2 cells with MEMID "\mem". Vivado
+      // names the RAM mem_reg (block RAM) or mem_reg_0_15_0_5 and so on
+      // (distributed RAM).
+      final d = ConstraintDesign.fromNetlist(
+        {
+          'modules': {
+            'top': {
+              'attributes': {'top': 1},
+              'cells': {
+                'u_ram': {'hide_name': 0, 'type': 'ram'},
+              },
+            },
+            'ram': {
+              'memories': {
+                'mem': {'hide_name': 0, 'width': 8, 'start_offset': 0},
+              },
+              'cells': {
+                r'$memrd$\mem$ram.v:9$3': {
+                  'hide_name': 1,
+                  'type': r'$memrd',
+                  'parameters': {'MEMID': r'\mem'},
+                },
+                r'$memrd$\buf$ram.v:10$4': {
+                  'hide_name': 1,
+                  'type': r'$memrd',
+                  'parameters': {'MEMID': r'\buf'},
+                },
+              },
+            },
+          },
+        },
+        'top',
+        const [],
+      )!;
+      // buf has no `memories` entry here; its MEMID names it.
+      expect(d.cells, {'u_ram', 'u_ram/mem_reg', 'u_ram/buf_reg'});
+      expect(d.memories, {'u_ram/mem_reg', 'u_ram/buf_reg'});
+      List<String> unmatched(ObjectQuery q) =>
+          (judgeDesignQuery(q, d) as Judged).unmatched;
+      expect(
+        unmatched(
+          _query(ConstraintObjectKind.cell, [
+            'u_ram/mem_reg',
+            'u_ram/mem_reg*',
+            'u_ram/mem_reg_0',
+            'u_ram/mem_reg_0_15_0_5',
+            'u_ram/mem_reg_*',
+            'u_ram/memx_reg',
+            'u_ram/mem_reg_a',
+            'u_ram/other_reg_0_15_0_5',
+          ]),
+        ),
+        ['u_ram/memx_reg', 'u_ram/mem_reg_a', 'u_ram/other_reg_0_15_0_5'],
+      );
+      expect(
+        unmatched(
+          _query(ConstraintObjectKind.cell, ['mem_reg_0_15_0_5'], hier: true),
+        ),
+        isEmpty,
+      );
+      expect(
+        unmatched(
+          _query(ConstraintObjectKind.pin, [
+            'u_ram/mem_reg/CLKARDCLK',
+            'u_ram/mem_reg_0_15_0_5/RAMA/CLK',
+            'u_ram/nope_reg/C',
+          ]),
+        ),
+        ['u_ram/nope_reg/C'],
+      );
+    });
+
+    test("an instance's bus pin is named by the port's own indexes", () {
+      // module sub(input [8:1] d, input [0:3] e); sub u(...);
+      // write_json gives d offset 1, and e offset 0 with upto 1.
+      final d = ConstraintDesign.fromNetlist(
+        {
+          'modules': {
+            'top': {
+              'attributes': {'top': 1},
+              'cells': {
+                'u': {'hide_name': 0, 'type': 'sub'},
+              },
+            },
+            'sub': {
+              'ports': {
+                'd': {
+                  'direction': 'input',
+                  'offset': 1,
+                  'bits': [2, 3, 4, 5, 6, 7, 8, 9],
+                },
+                'e': {
+                  'direction': 'input',
+                  'upto': 1,
+                  'bits': [10, 11, 12, 13],
+                },
+              },
+            },
+          },
+        },
+        'top',
+        const [],
+      )!;
+      expect(
+        d.pins,
+        containsAll(<String>['u/d', 'u/d[1]', 'u/d[8]', 'u/e[0]', 'u/e[3]']),
+      );
+      expect(d.pins, isNot(contains('u/d[0]')));
+      expect(d.pins, isNot(contains('u/e[4]')));
+    });
+
     test('ports: each port and each bit, with its Vivado direction', () {
       expect(design.portNames['din[1]'], 'IN');
       expect(design.portNames['dout'], 'OUT');

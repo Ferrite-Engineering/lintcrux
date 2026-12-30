@@ -53,6 +53,7 @@ class ConstraintDesign {
     required this.cells,
     required this.nets,
     required this.pins,
+    this.memories = const <String>{},
     this.complete = true,
   });
 
@@ -79,6 +80,7 @@ class ConstraintDesign {
       cells: walker.cells,
       nets: walker.nets,
       pins: walker.pins,
+      memories: walker.memories,
       complete: complete,
     );
   }
@@ -94,6 +96,13 @@ class ConstraintDesign {
 
   /// Every pin name, `cell/pin`.
   final Set<String> pins;
+
+  /// The cell of each inferred memory, `<mem>_reg` (also in [cells]). A
+  /// synthesis tool maps a memory to one RAM (`mem_reg`) or to several pieces
+  /// named from it (`mem_reg_0`, `mem_reg_0_15_0_5`), whose pins the netlist
+  /// before synthesis does not give: a cell named `<mem>_reg` followed by
+  /// `_<digits>` groups, and any pin of one, is accepted.
+  final Set<String> memories;
 
   /// Whether every name was collected. When false, no query is judged by
   /// net, cell or pin name.
@@ -178,6 +187,7 @@ class _Walker {
   final Set<String> cells = <String>{};
   final Set<String> nets = <String>{};
   final Set<String> pins = <String>{};
+  final Set<String> memories = <String>{};
 
   int get _count => cells.length + nets.length + pins.length;
 
@@ -190,7 +200,10 @@ class _Walker {
     if (depth > 64 || _count > limit) return false;
 
     final netnames = module['netnames'];
-    final bitNames = <Object?, String>{};
+    // Every RTL name a bit carries: `write_json` gives an aliased wire
+    // (`assign out = r;`) the same bits as the register it copies, and the
+    // synthesis tool may name the register's cell after any of them.
+    final bitNames = <Object?, List<String>>{};
     final widths = <String, List<int>>{};
     if (netnames is Map<String, Object?>) {
       for (final MapEntry(key: name, value: spec) in netnames.entries) {
@@ -212,9 +225,8 @@ class _Walker {
         widths[full] = indexes;
         if (bits is List) {
           for (var i = 0; i < bits.length; i++) {
-            bitNames.putIfAbsent(
-              bits[i],
-              () => width > 1 ? '$full[${indexes[i]}]' : full,
+            (bitNames[bits[i]] ??= <String>[]).add(
+              width > 1 ? '$full[${indexes[i]}]' : full,
             );
           }
         }
@@ -222,10 +234,24 @@ class _Walker {
       }
     }
 
+    // A memory (`reg [7:0] mem [0:15]`) is no register cell after `proc`:
+    // it is an entry under `memories` and `$memrd`/`$memwr` cells naming it
+    // by MEMID. Synthesis names the RAM it infers `<mem>_reg`, and its
+    // pieces `<mem>_reg_<n>...` (see [ConstraintDesign.memories]).
+    final memoryNames = <String>{};
+    final memoryMap = module['memories'];
+    if (memoryMap is Map<String, Object?>) {
+      for (final MapEntry(key: name, value: spec) in memoryMap.entries) {
+        if (!_hidden(name, spec)) memoryNames.add(_plain(name));
+      }
+    }
+
     final cellMap = module['cells'];
-    if (cellMap is! Map<String, Object?>) return true;
     final registers = <String>{};
-    for (final MapEntry(key: name, value: spec) in cellMap.entries) {
+    for (final MapEntry(key: name, value: spec)
+        in cellMap is Map<String, Object?>
+            ? cellMap.entries
+            : const <MapEntry<String, Object?>>[]) {
       if (spec is! Map<String, Object?>) continue;
       final type = spec['type'] is String ? spec['type']! as String : '';
       final connections = spec['connections'];
@@ -239,12 +265,18 @@ class _Walker {
           for (final MapEntry(key: port, value: portSpec) in ports.entries) {
             final pin = '$full/${_plain(port)}';
             pins.add(pin);
-            final bits = portSpec is Map<String, Object?>
-                ? portSpec['bits']
-                : null;
+            if (portSpec is! Map<String, Object?>) continue;
+            final bits = portSpec['bits'];
             if (bits is List && bits.length > 1) {
-              for (var i = 0; i < bits.length; i++) {
-                pins.add('$pin[$i]');
+              // A bus pin is named by the port's own indexes: `input [8:1] d`
+              // gives `d[1]` to `d[8]`, as the netnames are.
+              final width = bits.length;
+              final offset = portSpec['offset'] is int
+                  ? portSpec['offset']! as int
+                  : 0;
+              final upto = _truthy(portSpec['upto']);
+              for (var i = 0; i < width; i++) {
+                pins.add('$pin[${offset + (upto ? width - 1 - i : i)}]');
               }
             }
           }
@@ -257,9 +289,17 @@ class _Walker {
           final q = connections['Q'];
           if (q is List) {
             for (final bit in q) {
-              final net = bitNames[bit];
-              if (net != null) registers.add(net);
+              registers.addAll(bitNames[bit] ?? const <String>[]);
             }
+          }
+        }
+        if (type.startsWith(r'$mem')) {
+          final parameters = spec['parameters'];
+          final id = parameters is Map<String, Object?>
+              ? parameters['MEMID']
+              : null;
+          if (id is String && !id.startsWith(r'$')) {
+            memoryNames.add(_plain(id));
           }
         }
         continue;
@@ -294,6 +334,11 @@ class _Walker {
         pins.add('$cell/$pin');
       }
       if (_count > limit) return false;
+    }
+    for (final memory in memoryNames) {
+      final cell = '${_join(prefix, memory)}_reg';
+      cells.add(cell);
+      memories.add(cell);
     }
     return _count <= limit;
   }
@@ -367,6 +412,16 @@ String _globToRegExp(String pattern, bool hierarchical) {
   return out.toString();
 }
 
+/// A memory cell's name with the pieces a synthesis tool splits it into
+/// (`mem_reg_0`, `mem_reg_0_15_0_5`) and the cells inside a piece
+/// (`mem_reg_0_15_0_5/RAMA`): group 1 is the `<mem>_reg` part.
+final RegExp _memoryPieceName = RegExp(r'^(.*_reg)(?:_\d+)*(?:/.+)?$');
+
+/// A pin of a memory cell, a piece of one or a cell inside a piece
+/// (`mem_reg/CLKARDCLK`, `mem_reg_0_15_0_5/RAMA/CLK`): group 1 is the
+/// `<mem>_reg` part.
+final RegExp _memoryPinName = RegExp(r'^(.*_reg)(?:_\d+)*/.+$');
+
 /// The result of judging one query by name.
 sealed class QueryJudgement {
   const QueryJudgement();
@@ -420,8 +475,8 @@ QueryJudgement judgeDesignQuery(
     _ => design.pins,
   };
   final scope = query.scope.isEmpty ? '' : '${query.scope}/';
-  Iterable<String> candidates() sync* {
-    for (final full in names) {
+  Iterable<String> candidates([Iterable<String>? among]) sync* {
+    for (final full in among ?? names) {
       if (scope.isEmpty) {
         if (filter == null || filter.accepts({'NAME': full})) yield full;
       } else if (full.startsWith(scope)) {
@@ -432,6 +487,43 @@ QueryJudgement judgeDesignQuery(
     }
   }
 
+  bool matches(String pattern, String name) => matcher(
+    pattern,
+    name,
+    hierarchical: query.hierarchical,
+    regexp: query.regexp,
+    nocase: query.nocase,
+  );
+
+  // A piece of an inferred memory (`mem_reg_0_15_0_5`, a cell inside one,
+  // `mem_reg_0_15_0_5/RAMA`) or a pin of one (`mem_reg/CLKARDCLK`), judged
+  // by the memory's `<mem>_reg` cell.
+  bool memoryPiece(String pattern) {
+    if (query.regexp ||
+        design.memories.isEmpty ||
+        kind == ConstraintObjectKind.net) {
+      return false;
+    }
+    final isPin = kind == ConstraintObjectKind.pin;
+    final base = (isPin ? _memoryPinName : _memoryPieceName)
+        .firstMatch(pattern)
+        ?.group(1);
+    final slash = pattern.lastIndexOf('/');
+    final cellPart = !isPin
+        ? pattern
+        : slash > 0
+        ? pattern.substring(0, slash)
+        : null;
+    return candidates(design.memories).any(
+      (name) =>
+          (base != null && matches(base, name)) ||
+          (cellPart != null &&
+              (matches(cellPart, name) ||
+                  // A wildcard over the pieces, `mem_reg_*`.
+                  matches(cellPart, '${name}_0'))),
+    );
+  }
+
   try {
     if (query.patterns.isEmpty) {
       return Judged(candidates().isEmpty ? const <String>['*'] : <String>[]);
@@ -439,15 +531,9 @@ QueryJudgement judgeDesignQuery(
     final unmatched = <String>[];
     for (final pattern in query.patterns) {
       if (!query.regexp && kSynthesisGeneratedName.hasMatch(pattern)) continue;
-      final found = candidates().any(
-        (name) => matcher(
-          pattern,
-          name,
-          hierarchical: query.hierarchical,
-          regexp: query.regexp,
-          nocase: query.nocase,
-        ),
-      );
+      final found =
+          candidates().any((name) => matches(pattern, name)) ||
+          memoryPiece(pattern);
       if (!found) unmatched.add(pattern);
     }
     return Judged(unmatched);

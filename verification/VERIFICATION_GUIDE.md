@@ -2990,8 +2990,21 @@ nextpnr does with the file: error, warning or silence).
   re-captured with `tool/capture_constraint_fixtures.py --suite <dir>`.
 - SDC and XDC names are Vivado's: `/` between levels, a register's cell
   `<net>_reg` (`<net>_reg[3]` for a bit), any common flip-flop pin on it.
-  Names a synthesis tool adds (`clk_IBUF`, `_BUFG`, `_inst`, `_rep`,
-  `_i_1`, `__0`) are accepted, not reported.
+  A register copied to another net (`reg r; assign out = r;`) has a cell
+  under each name, `r_reg` and `out_reg`. A memory (`reg [7:0] mem [0:15]`)
+  is the cell `mem_reg`; its pieces (`mem_reg_0`, `mem_reg_0_15_0_5`) and
+  any pin of one are accepted. A bus pin of an instance takes the port's own
+  indexes (`input [8:1] d` gives `u_sub/d[1]` to `u_sub/d[8]`). Names a
+  synthesis tool adds (`clk_IBUF`, `_BUFG`, `_inst`, `_rep`, `_i_1`, `__0`)
+  are accepted, not reported.
+- `-nocase` matches ignoring case: `set_property PACKAGE_PIN E3
+  [get_ports -nocase CLK]` places `clk`.
+- A collection held in a variable (`set c [get_ports clk]`) is read where
+  it is used (`create_clock -period 10 $c` declares the clock `clk`).
+- A clock with no `-name` takes its first source's name. When that source
+  is a port wildcard (`[get_ports sys*]`), every port it matches is taken as
+  a possible clock name; when it is a pin or net wildcard, no clock is
+  reported as `constraints/unknown-clock` for that run.
 - Not judged, so never reported: a query with `-quiet` or `-of_objects`, a
   `-filter` on a property other than `NAME` (and `DIRECTION` for ports), a
   design with more than four million object names, and a `set_input_delay`

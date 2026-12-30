@@ -506,6 +506,21 @@ void main() {
         expect(_rules(f), ['object-not-found@4', 'object-not-found@5']);
         expect(f[0].message, contains('No port'));
       });
+
+      test('a -nocase name matches the port spelled another way', () {
+        // UG835: -nocase makes the match case-insensitive. CLK is clk, BTN
+        // is btn (so btn has its input delay), and SW is no port at all.
+        final f = check([
+          sdc(
+            'create_clock -period 10 [get_ports -nocase CLK]\n'
+            'set_input_delay -clock clk 1 [get_ports -nocase BTN]\n'
+            'set_output_delay -clock clk 1 [get_ports led*]\n'
+            'set_false_path -to [get_ports -nocase SW]\n',
+          ),
+        ]);
+        expect(_rules(f), ['object-not-found@4']);
+        expect(f.single.message, contains('No port'));
+      });
     });
 
     group('XDC PACKAGE_PIN joins the pin checks', () {
@@ -540,6 +555,37 @@ void main() {
           ),
         ]);
         expect(f, isEmpty);
+      });
+
+      test('a -nocase name places the port it matches ignoring case', () {
+        final f = check([
+          xdc(
+            'set_property PACKAGE_PIN E3 [get_ports -nocase CLK]\n'
+            'set_property PACKAGE_PIN E4 [get_ports btn]\n'
+            'set_property PACKAGE_PIN A1 [get_ports -nocase {LED[0]}]\n'
+            'set_property PACKAGE_PIN A2 [get_ports {led[1]}]\n'
+            'set_property PACKAGE_PIN A3 [get_ports {led[2]}]\n'
+            'set_property PACKAGE_PIN A4 [get_ports {led[3]}]\n'
+            '$covered',
+          ),
+        ]);
+        expect(f, isEmpty);
+      });
+
+      test('a -nocase name no port has is still unknown, once', () {
+        final f = check([
+          xdc(
+            'set_property PACKAGE_PIN E3 [get_ports clk]\n'
+            'set_property PACKAGE_PIN E4 [get_ports btn]\n'
+            'set_property PACKAGE_PIN A1 [get_ports {led[0]}]\n'
+            'set_property PACKAGE_PIN A2 [get_ports {led[1]}]\n'
+            'set_property PACKAGE_PIN A3 [get_ports {led[2]}]\n'
+            'set_property PACKAGE_PIN A4 [get_ports {led[3]}]\n'
+            'set_property PACKAGE_PIN F1 [get_ports -nocase RST]\n'
+            '$covered',
+          ),
+        ]);
+        expect(_rules(f), ['unknown-port@7']);
       });
 
       test('a timing-only XDC, and any SDC, are not pin files', () {
@@ -590,6 +636,33 @@ void main() {
           ),
         ]);
         expect(_rules(f), ['unknown-clock@4', 'unknown-clock@6']);
+      });
+
+      test('a clock with no -name on a port wildcard may have the name of '
+          'any port it matches', () {
+        // c* matches only clk among clk, btn, led: the clock is clk
+        // (UG903: a clock with no -name takes its source's name).
+        final f = check([
+          sdc(
+            'create_clock -period 10 [get_ports c*]\n'
+            'set_input_delay -clock clk 1 [get_ports btn]\n'
+            'set_output_delay -clock clk 1 [get_ports led*]\n'
+            'set_false_path -from [get_clocks nope]\n',
+          ),
+        ]);
+        expect(_rules(f), ['unknown-clock@4']);
+      });
+
+      test('a clock with no -name on a pin wildcard leaves every clock '
+          'name unjudged', () {
+        final f = check([
+          sdc(
+            '${covered}create_generated_clock -source [get_ports clk] '
+            '-divide_by 2 [get_pins u_mux/O*]\n'
+            'set_false_path -from [get_clocks nope]\n',
+          ),
+        ]);
+        expect(f, isEmpty);
       });
 
       test('-of_objects and -quiet are not judged', () {
