@@ -1,4 +1,4 @@
-# Tab walk: 33 stops, cycles
+# Tab walk: 34 stops, cycles
 1. [Toolbar grouping] Import another… button
 2. Back to workspace button
 3. Search rules… edit
@@ -12,24 +12,24 @@
 11. cdc button
 12. constraints button
 13. checkrtl button
-13. netlist button
-14. verilator/ALWCOMBORDER always-comb · ordering button
-15. [verilator/ALWCOMBORDER always-comb · ordering button] Documentation button
-16. Filter preset button collapsed None
-17. Fatal button
-18. Error button
-19. Warning button
-20. Note button
-21. Unclassified button
-22. verilator button
-23. Filter by rule or message… edit
-24. Filter by file glob (e.g. **/top.sv)… edit
-25. Severity button
-26. Engine button
-27. Rule button
-28. File button
-29. Line button
-30. Message button
-31. [Up and Down move between violations. Enter opens the violation in the editor, and Space toggles its check box. grouping] Fatal violation, rule verilator/SYNTAX, file src/broken.v line 12: Unexpected token 'endmodule', expected ';' check box not checked
-32. Back to engine status button
-33. [Location grouping] Open in editor button
+14. netlist button
+15. verilator/ALWCOMBORDER always-comb · ordering button
+16. [verilator/ALWCOMBORDER always-comb · ordering button] Documentation button
+17. Filter preset button collapsed None
+18. Fatal button
+19. Error button
+20. Warning button
+21. Note button
+22. Unclassified button
+23. verilator button
+24. Filter by rule or message… edit
+25. Filter by file glob (e.g. **/top.sv)… edit
+26. Severity button
+27. Engine button
+28. Rule button
+29. File button
+30. Line button
+31. Message button
+32. [Up and Down move between violations. Enter opens the violation in the editor, and Space toggles its check box. grouping] Fatal violation, rule verilator/SYNTAX, file src/broken.v line 12: Unexpected token 'endmodule', expected ';' check box not checked
+33. Back to engine status button
+34. [Location grouping] Open in editor button
