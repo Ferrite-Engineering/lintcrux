@@ -196,6 +196,8 @@ The engine runs the clock and reset rules (`-rule clocks`) and reports what chec
 }
 ```
 
+When the project lists SDC files among its [constraint files](pin-constraints.md#inputs), LintCrux passes each one to checkrtl with `-sdc`, and checkrtl's `sdc` rule checks the design against them: a clock of the design no SDC declares, and a clock on an object the design does not have. XDC files are not passed (see [Clock coverage](pin-constraints.md#clocks)). A clock that checkrtl and the `constraints` engine both find undeclared is shown once, naming both.
+
 `structure` (signals and logic) and `dft` (scan and testability) are checkrtl's rule groups; any single rule id, such as `xctrl` (registers without reset that decide what reset registers capture), works too. The rules and their severities are in the [rule database](reference/rule-database.md), with links to checkrtl's own rule table.
 
 From LintCrux 2.1 the project's [held test pins](cdc.md#held-test-pins) (`testModePins`, `--test-mode`, or an SDC `set_case_analysis` on a port) are passed to checkrtl as `-testmode <port>=<value>`. checkrtl's `rstglitch` rule reports an asynchronous reset computed from two registers (`computed`) and, since the engine passes `-all`, one computed from a register and a port (`gated`), the shape of a reset synchronizer with a test bypass. A held pin is a constant to it, as it is to the CDC engine's [`cdc/async-reset-from-logic`](cdc.md#async-reset), so the bypass stops being reported by both. A reset both engines report on the same flop is one row, naming both.

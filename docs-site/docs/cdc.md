@@ -26,6 +26,8 @@ LintCrux analyzes crossings **structurally**, from the elaborated netlist, and r
 | `cdc/needs-slang-frontend` | Error | Open core | From LintCrux 1.2. The design uses SystemVerilog packages, the Yosys in use has no yosys-slang frontend, and its built-in reader refused the design, so nothing was analyzed. Names the package and how to get yosys-slang. The headless binary exits `3` on it. See [below](#systemverilog). |
 | `cdc/summary`, `cdc/analysis-note` | Note | Open core | What was analyzed, and anything the analysis could not do: reported even on a clean design. See [below](#summary-note). |
 
+The CDC engine works out clock domains from the netlist alone and needs no timing constraints. From LintCrux 2.1, checks against the project's SDC or XDC clocks (a register no declared clock reaches, a register whose clock has no driver, a clock multiplexer built in logic, a `BUFGMUX` with an undeclared input or without exclusive clocks, a register two unrelated clocks reach) are the `constraints` engine's: see [Clock coverage](pin-constraints.md#clocks).
+
 ## The fix that looks careful and is not {#per-bit}
 
 Put an 8-bit bus through a two-flop synchronizer on every bit. Each bit is now individually protected against metastability. Every warning goes quiet. It looks like the diligent thing to do, and it is **more dangerous than leaving the bus alone**.

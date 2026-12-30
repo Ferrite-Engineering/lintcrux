@@ -1,6 +1,6 @@
 # Pin and timing constraints
 
-From LintCrux 1.2, the `constraints` engine checks FPGA pin-constraint files against the top module's ports, so a mistyped port name, a missing pin or a pin given to two ports is a finding in LintCrux instead of a place-and-route error, or a board that does nothing. From LintCrux 2.1 it also reads GateMate `.ccf` pin files and the SDC and XDC timing files, and checks that every object a timing constraint names exists in the design, that every port has an input or output delay, and that the design has no combinational loop. The findings are ordinary violations: they land in the same table as your Verilator and Verible findings, sit on the constraint file's own line and column so they open in the source view, and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
+From LintCrux 1.2, the `constraints` engine checks FPGA pin-constraint files against the top module's ports, so a mistyped port name, a missing pin or a pin given to two ports is a finding in LintCrux instead of a place-and-route error, or a board that does nothing. From LintCrux 2.1 it also reads GateMate `.ccf` pin files and the SDC and XDC timing files, and checks that every object a timing constraint names exists in the design, that every port has an input or output delay, that the design has no combinational loop, and that every register is reached by a declared clock, with [clock multiplexers and pins two clocks reach](#clocks) related as they should be. The findings are ordinary violations: they land in the same table as your Verilator and Verible findings, sit on the constraint file's own line and column so they open in the source view, and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
 
 ## The formats {#formats}
 
@@ -31,6 +31,30 @@ Any other command, an option LintCrux does not know, a variable that was never s
 
 Names follow Vivado: hierarchy levels are joined with `/`, a register `q` is the cell `q_reg` (`q_reg[3]` for one bit of a vector), and a pin is `cell/pin`. A register copied to another net by `assign out = q;` may be named after either, so `q_reg` and `out_reg` are both accepted. A memory `mem` is the cell `mem_reg`, and the pieces a synthesis tool splits it into (`mem_reg_0`, `mem_reg_0_15_0_5`) and their pins are accepted. A bus pin of an instance takes the port's own indexes: for `input [8:1] d` the pins are `u_sub/d[1]` to `u_sub/d[8]`. With `-nocase`, `get_ports -nocase CLK` finds `clk`. Without `-hierarchical`, a pattern looks at the top of the design only, as Vivado's does; with it, a name found at any level counts. The design is read before synthesis, so names a synthesis tool adds (`clk_IBUF`, `clk_IBUF_BUFG_inst`, `q_reg_rep`, `x_i_1`) are accepted rather than reported.
 
+## Clock coverage {#clocks}
+
+From LintCrux 2.1, with an SDC or XDC file in the project, the engine also checks the design's clocks against the clocks the files declare, the way Vivado's `check_timing` and `report_methodology` do. It reads the design flattened, as the [CDC engine](cdc.md) does, and finds every register's clock pin. A declared clock (`create_clock` on a port, pin or net, `create_generated_clock` on a pin, net or a register output such as `div_reg/Q`) reaches a clock pin through logic, as a timing tool carries a clock through a LUT, and through the Xilinx clock primitives below; it stops at a register, so a clock divided by a register needs its own `create_generated_clock`. A clock declared on a point replaces whatever clock reaches that point.
+
+Vendor primitives are black boxes: a cell whose module the design does not define. LintCrux knows the clock pins of these Xilinx primitives and nothing else about them:
+
+| Primitives | Clock in | Clock out |
+|---|---|---|
+| `IBUF`, `IBUFG`, `IBUFDS`, `IBUFGDS`, `BUFG`, `BUFGCE`, `BUFGCE_1`, `BUFH`, `BUFHCE` | `I` | `O`, the same clock |
+| `BUFGMUX`, `BUFGMUX_1`, `BUFGMUX_CTRL`, `BUFGCTRL` | `I0`, `I1` | `O`, either input's clock |
+| `MMCME2`, `MMCME3`, `MMCME4`, `PLLE2`, `PLLE3`, `PLLE4` (`_ADV` and `_BASE`) | `CLKIN1`, `CLKIN2` (`CLKIN` on PLLE3 and PLLE4) | Every `CLKOUT` and `CLKFBOUT` pin, a clock derived from the input clock, as Vivado derives one |
+
+A clock that passes through any other black box (a `BUFR` or `BUFGCE_DIV`, which divide; `BUFIO`; a transceiver clock; another vendor's primitive; an IP core) does not reach the far side. Declare it with a `create_clock` or `create_generated_clock` on the black box's output pin.
+
+The findings sit on the RTL line of the register, the multiplexer or the primitive instance:
+
+- [`constraints/no-clock`](#no-clock) and [`constraints/undriven-clock`](#undriven-clock): a register no declared clock reaches;
+- [`constraints/clock-mux-in-fabric`](#clock-mux-in-fabric), [`constraints/clock-mux-unclocked-input`](#clock-mux-unclocked-input) and [`constraints/clock-mux-unconstrained`](#clock-mux-unconstrained): clock multiplexers;
+- [`constraints/multiple-clocks`](#multiple-clocks): a clock pin two clocks reach with nothing relating them.
+
+Two clocks are related when one `set_clock_groups` puts them in different groups (`-asynchronous`, `-logically_exclusive` or `-physically_exclusive`; a lone `-group` is related to every clock outside it), or when a `set_false_path -from [get_clocks a] -to [get_clocks b]` and one from `b` to `a` both exist. A false path in one direction only does not relate them.
+
+When the project also runs the [checkrtl engine](projects-and-engines.md#checkrtl), LintCrux passes it each `.sdc` file of the project with `-sdc`, so checkrtl's own constraint rule checks the design against them. XDC files are not passed: an XDC is Tcl that Vivado evaluates, and no translation of it into the SDC checkrtl reads is exact for every file, so LintCrux checks XDC clocks itself only. A clock that both engines find undeclared is shown once, naming both.
+
 ## Giving a project its constraint files {#inputs}
 
 - **A `.lintcrux` project** lists them under `constraintFiles`, beside `sourceFiles`, with paths relative to the project file. See [Project file format](reference/project-file.md#constraint-files). A project that has none loads and saves exactly as before.
@@ -54,6 +78,13 @@ The engine runs when `enabledEngineIds` is empty or lists `constraints`, and `--
 | [`constraints/unknown-clock`](#unknown-clock) | Note | The SDC or XDC query, or bare name, of a clock nothing declares |
 | [`constraints/missing-io-delay`](#missing-io-delay) | Note | Line 1 of the first SDC or XDC file, one finding per run |
 | [`constraints/combinational-loop`](#combinational-loop) | Warning | The RTL line of the first cell on the loop |
+| [`constraints/no-clock`](#no-clock) | Warning | The RTL line of the first register, one finding per set of clock sources |
+| [`constraints/undriven-clock`](#undriven-clock) | Error | The RTL line of the first register on the undriven clock |
+| [`constraints/clock-mux-in-fabric`](#clock-mux-in-fabric) | Warning | The RTL line of the multiplexer |
+| [`constraints/clock-mux-unclocked-input`](#clock-mux-unclocked-input) | Warning | The BUFGMUX or BUFGCTRL instance, one finding per input |
+| [`constraints/clock-mux-unconstrained`](#clock-mux-unconstrained) | Warning | The BUFGMUX or BUFGCTRL instance |
+| [`constraints/multiple-clocks`](#multiple-clocks) | Warning | The RTL line of the first register, one finding per set of clocks |
+| [`constraints/clock-coverage-incomplete`](#clock-coverage-incomplete) | Note | The first clock constraint LintCrux could not resolve |
 
 ### constraints/unknown-port {#unknown-port}
 
@@ -97,6 +128,34 @@ One note per run naming the input ports with no `set_input_delay` and the output
 
 A path through logic that feeds itself with no register on it, which no timing tool can time. The message names the nets on the loop. It is reported when the project has an SDC or XDC file, and is found per module: a loop that runs through an instance's ports is not. The Yosys check engine's `yosys/logic-loop` reports the same loops by module only.
 
+### constraints/no-clock {#no-clock}
+
+No declared or generated clock reaches the register's clock pin, so a timing tool does not time it (Vivado: `check_timing` no_clock, TIMING-17). The message names where the clock comes from, read back from the pin through logic and the clock primitives: a port no `create_clock` declares, the output of a register (a divided clock), or a pin of a black box. Registers whose clocks come from the same sources are one finding, which counts them. A multiplexer's select is never named as a clock source. Declare the clock where the message points. Reported when the project has an SDC or XDC file.
+
+### constraints/undriven-clock {#undriven-clock}
+
+The register's clock net has no driver: nothing assigns it, no port or cell drives it. The register never clocks, whatever the constraints say, so this is an error, and it is reported even when the constraints cannot all be resolved.
+
+### constraints/clock-mux-in-fabric {#clock-mux-in-fabric}
+
+A multiplexer built in logic (`assign c = sel ? clk_a : clk_b;`) selects between two clock signals on their way to a clock pin. It can glitch when its select changes, and it puts the clock on general routing. The message names the inputs and the select. Use a clock-buffer multiplexer (`BUFGMUX`, `BUFGCTRL`) instead; when the constraints also declare no generated clock per input and no `set_clock_groups` between the input clocks, the message says so. A pin behind it that both clocks reach is not reported again as [`constraints/multiple-clocks`](#multiple-clocks).
+
+### constraints/clock-mux-unclocked-input {#clock-mux-unclocked-input}
+
+An input of a `BUFGMUX` or `BUFGCTRL` on a clock path that no declared clock reaches, such as a clock pin the XDC never declares. The message names the input pin and where its signal comes from. A multiplexer fed by the output of another one with an unclocked input is not reported again, and neither are the registers behind it: declare the clocks on the first level and the rest follow.
+
+### constraints/clock-mux-unconstrained {#clock-mux-unconstrained}
+
+A `BUFGMUX` or `BUFGCTRL` selects between two clocks with nothing that says only one is on at a time, so a timing tool times paths between them. Either declare one `create_generated_clock` per input on the multiplexer's output (`-source` the input pin, `-add` with `-master_clock` for the second) and put them in a `set_clock_groups -physically_exclusive`, as Vivado recommends, or relate the two input clocks with a `set_clock_groups` or false paths in both directions.
+
+### constraints/multiple-clocks {#multiple-clocks}
+
+Two clocks reach one register's clock pin (through logic that combines them, for example) and no `set_clock_groups` or false path in both directions relates them (Vivado: `check_timing` multiple_clock). Registers reached by the same clocks are one finding. A pin behind a clock multiplexer that is already reported is not reported again.
+
+### constraints/clock-coverage-incomplete {#clock-coverage-incomplete}
+
+A note: a clock, generated clock, clock group or clock false path is given by a query LintCrux cannot resolve to objects of the design (a `-filter` or an `-of_objects`), so it cannot tell which clock reaches each register. Only the checks that need no constraint, [`constraints/clock-mux-in-fabric`](#clock-mux-in-fabric) and [`constraints/undriven-clock`](#undriven-clock), are made; no `constraints/no-clock` finding in that run is not a pass. Name the objects directly to get the full check.
+
 ### Runs that did not happen {#did-not-run}
 
 Four more ids report that the check did not run. Each carries the analysis-failed marker, so the headless binary exits `3` on it: a project that cannot be checked is never a clean one.
@@ -111,7 +170,7 @@ The design includes VHDL. The engine reads Verilog and SystemVerilog only, as th
 
 #### constraints/elaboration-failed {#elaboration-failed}
 
-Yosys could not elaborate the design, or the elaborated design has no module with the top module's name. A Yosys that cannot be started, or that times out, is reported as an engine failure instead, also exit `3`.
+Yosys could not elaborate the design, or the elaborated design has no module with the top module's name. From 2.1 this includes the flattened elaboration the [clock checks](#clocks) read, after the other findings of the run. A Yosys that cannot be started, or that times out, is reported as an engine failure instead, also exit `3`.
 
 #### constraints/constraint-file-unreadable {#constraint-file-unreadable}
 
@@ -136,7 +195,9 @@ Three things follow. A typo in a port name is only a warning on iCE40 and is inv
 
 - Pin names are not checked against the package. Whether `35` is a pin of the device needs a per-device pin database; nextpnr checks that when it places the design.
 - Electrical standards, clock frequencies (`FREQUENCY`, `set_frequency`, a clock's period) and clock placement are not checked, and LintCrux does not edit the files.
-- Whether every register is reached by a declared clock, and whether two clocks reaching one register are grouped or separated by a false path, is not checked.
+- The clock checks know only the Xilinx clock primitives in [the table above](#clocks); a clock stops at every other black box. Clock periods, waveforms, uncertainty and latency are not checked, nor whether a generated clock's `-source` and division match the design.
+- A clock reaches a clock pin by structure alone: `set_case_analysis` and `set_disable_timing` do not stop it.
+- The clock checks read the design with the same Yosys elaboration as the rest of the engine, flattened, so a project with an SDC or XDC runs Yosys twice.
 - A design with more than four million net, cell and pin names is not checked by those names.
 - The elaboration limits the [CDC engine documents](cdc.md#running) apply here too: Yosys reads SystemVerilog with `read_verilog -sv`, so a design that stock Yosys cannot elaborate returns `constraints/elaboration-failed`.
 - A differential pair's second pin in a `.cst` `IO_LOC` line is not read.
