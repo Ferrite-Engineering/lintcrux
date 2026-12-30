@@ -9,10 +9,16 @@ import 'package:lintcrux/services/engines/cdc/cdc_netlist_reader.dart';
 import 'package:lintcrux/services/engines/netlist/iob_flop_rule.dart';
 import 'package:path/path.dart' as p;
 
-import 'iob_flop_rule_test.dart' as iob show iobSrlOracle;
+import 'iob_flop_rule_test.dart' as iob show fdPrimsOracle, iobSrlOracle;
 import 'sync_in_srl_rule_test.dart'
     as srl
-    show findingsFor, iobSrlOracle, srlMixedOracle;
+    show
+        findingsFor,
+        iobSrlOracle,
+        srlMixedOracle,
+        srlPortOracle,
+        srlPortUntied,
+        srlPortUntiedOracle;
 
 // Mutation proof for `netlist/iob-flop` and `netlist/sync-in-srl` (standing
 // rule 8): each decision is replaced by a deliberately broken variant
@@ -111,6 +117,21 @@ void main() {
       );
     });
 
+    test('flop table: an empty table, so FDRE and FDCE read as black-box '
+        'logic, is caught', () {
+      final module = _module('fd_prims.flat.json', 'fd_prims');
+      expect(iob.fdPrimsOracle(IobFlopRule.findings(module)), isTrue);
+      expect(
+        iob.fdPrimsOracle(
+          IobFlopRule.findings(
+            module,
+            flopPrimitives: const <String, FlopPrimitivePins>{},
+          ),
+        ),
+        isFalse,
+      );
+    });
+
     test('clock exemption: a clock through logic taken for data is caught', () {
       final module = _clockThroughLogic();
       expect(IobFlopRule.findings(module), isEmpty);
@@ -122,15 +143,44 @@ void main() {
   });
 
   group('netlist/sync-in-srl', () {
-    test('the real rule passes both oracles', () {
+    test('the real rule passes every oracle', () {
       expect(srl.iobSrlOracle(srl.findingsFor('iob_srl')), isTrue);
       expect(srl.srlMixedOracle(srl.findingsFor('srl_mixed')), isTrue);
+      expect(srl.srlPortOracle(srl.findingsFor('srl_port')), isTrue);
+      expect(
+        srl.srlPortUntiedOracle(
+          srl.findingsFor('srl_port', stripped: srl.srlPortUntied),
+        ),
+        isTrue,
+      );
     });
 
-    test('name mapping: relying on src alone is caught (Yosys 0.70 leaves '
-        'no RTL span on the SRL)', () {
+    test('output tie-back: not reading the name Yosys keeps on the SRL '
+        'output is caught', () {
       expect(
         srl.iobSrlOracle(srl.findingsFor('iob_srl', matchByName: false)),
+        isFalse,
+      );
+    });
+
+    test('input tie-back: not following the data input back to a name is '
+        'caught', () {
+      expect(
+        srl.srlPortOracle(srl.findingsFor('srl_port', matchByInput: false)),
+        isFalse,
+      );
+    });
+
+    test('untied report: dropping an SRL nothing ties back is caught (Yosys '
+        '0.70 leaves no RTL span on the SRL)', () {
+      expect(
+        srl.srlPortUntiedOracle(
+          srl.findingsFor(
+            'srl_port',
+            stripped: srl.srlPortUntied,
+            reportUntied: false,
+          ),
+        ),
         isFalse,
       );
     });
@@ -139,6 +189,14 @@ void main() {
         'caught', () {
       expect(
         srl.iobSrlOracle(srl.findingsFor('iob_srl', walkToDepth: false)),
+        isFalse,
+      );
+    });
+
+    test('depth walk forward: naming only the flop the input reaches is '
+        'caught', () {
+      expect(
+        srl.srlPortOracle(srl.findingsFor('srl_port', walkToDepth: false)),
         isFalse,
       );
     });

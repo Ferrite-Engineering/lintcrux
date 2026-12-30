@@ -28,10 +28,13 @@ import 'package:meta/meta.dart';
 //
 // Exempt: a constant or unused bit, a clock (a bit that reaches a flop's or
 // memory's clock pin, directly or through logic), and any bit connected to
-// a cell in [IoPrimitives.xilinx]. Any other black box is not a flop: an
-// input that reaches one reaches something other than a flop's D, and an
-// output with no other driver is taken to be driven by it. An `inout` port
-// is not checked.
+// a cell in [IoPrimitives.xilinx]. A vendor flop instantiated by hand
+// ([FlopPrimitives.xilinx], `FDRE` and its kin) is a flop like Yosys's own:
+// its `D` and `Q` are data, its clock, enable and resets are not, and it has
+// an enable or synchronous reset in front of D unless that pin is tied
+// inactive. Any other black box is not a flop: an input that reaches one
+// reaches something other than a flop's D, and an output with no other
+// driver is taken to be driven by it. An `inout` port is not checked.
 //
 // An enable or synchronous reset is a multiplexer in front of D wherever the
 // netlist shows it: folded into the flop by `opt_dff` (`$dffe`, `$sdff`, ...)
@@ -71,6 +74,52 @@ abstract final class IoPrimitives {
     // Configuration access, pad pulls.
     'STARTUPE2', 'STARTUPE3', 'PULLUP', 'PULLDOWN', 'KEEPER',
   };
+}
+
+/// The pins of one vendor flop primitive, by role. Every one has a data
+/// input `D` and an output `Q`.
+@immutable
+class FlopPrimitivePins {
+  /// Creates the pin table of one primitive.
+  const FlopPrimitivePins({
+    this.clock = 'C',
+    this.enable = 'CE',
+    this.syncReset,
+    this.asyncReset,
+  });
+
+  /// The clock pin.
+  final String clock;
+
+  /// The clock enable.
+  final String enable;
+
+  /// The synchronous set or reset, a multiplexer in front of D.
+  final String? syncReset;
+
+  /// The asynchronous clear or preset, which puts nothing in front of D.
+  final String? asyncReset;
+}
+
+/// Vendor flop primitives a design instantiates by hand, which
+/// `netlist/iob-flop` reads as flops rather than as black boxes.
+abstract final class FlopPrimitives {
+  /// The one table: the AMD Xilinx fabric flops of 7-series, UltraScale and
+  /// UltraScale+ (`FDRE`, `FDSE`, `FDCE`, `FDPE` and their falling-edge
+  /// `_1` forms), what a design instantiates to put a register in the I/O
+  /// tile with `IOB = "TRUE"`. Latches (`LDCE`, `LDPE`) are not flops and
+  /// stay black boxes. Matched on the cell type exactly as instantiated.
+  static const Map<String, FlopPrimitivePins> xilinx =
+      <String, FlopPrimitivePins>{
+        'FDRE': FlopPrimitivePins(syncReset: 'R'),
+        'FDRE_1': FlopPrimitivePins(syncReset: 'R'),
+        'FDSE': FlopPrimitivePins(syncReset: 'S'),
+        'FDSE_1': FlopPrimitivePins(syncReset: 'S'),
+        'FDCE': FlopPrimitivePins(asyncReset: 'CLR'),
+        'FDCE_1': FlopPrimitivePins(asyncReset: 'CLR'),
+        'FDPE': FlopPrimitivePins(asyncReset: 'PRE'),
+        'FDPE_1': FlopPrimitivePins(asyncReset: 'PRE'),
+      };
 }
 
 /// Why a pin is not an I/O flop's.
@@ -185,18 +234,23 @@ abstract final class IobFlopRule {
 
   /// The findings for [module], the flattened top module.
   ///
-  /// [ioPrimitives], [seeThroughEnables], [checkSharedFlop] and
-  /// [exemptClocks] exist for the mutation proof only; every caller leaves
-  /// them at their defaults.
+  /// [ioPrimitives], [flopPrimitives], [seeThroughEnables],
+  /// [checkSharedFlop] and [exemptClocks] exist for the mutation proof only;
+  /// every caller leaves them at their defaults.
   static List<IobFlopFinding> findings(
     Module module, {
     @visibleForTesting Set<String> ioPrimitives = IoPrimitives.xilinx,
+    @visibleForTesting
+    Map<String, FlopPrimitivePins> flopPrimitives = FlopPrimitives.xilinx,
     @visibleForTesting bool seeThroughEnables = true,
     @visibleForTesting bool checkSharedFlop = true,
     @visibleForTesting bool exemptClocks = true,
   }) {
     final m = CdcDomainAnalysis.withoutBuffers(module);
     final names = NetlistBitNames(m);
+    bool isFlop(Cell cell) =>
+        CdcDomainAnalysis.isRegister(cell.type) ||
+        flopPrimitives.containsKey(cell.type);
 
     // Who drives each bit, who reads it, and which bits touch a primitive.
     final driverOf = <int, (String, String, int)>{};
@@ -209,6 +263,7 @@ abstract final class IobFlopRule {
       final internal = cell.type.startsWith(r'$');
       final register = CdcDomainAnalysis.isRegister(cell.type);
       final memory = cell.type.startsWith(r'$mem');
+      final vendorFlop = flopPrimitives[cell.type];
       for (final MapEntry(key: pin, value: refs) in cell.connections.entries) {
         for (var i = 0; i < refs.length; i++) {
           final ref = refs[i];
@@ -217,6 +272,17 @@ abstract final class IobFlopRule {
           if (!internal) {
             if (ioPrimitives.contains(cell.type)) {
               primitiveBits.add(bit);
+            } else if (vendorFlop != null) {
+              if (pin == 'Q') {
+                driverOf[bit] = (name, pin, i);
+              } else {
+                if (pin == vendorFlop.clock) clockPinBits.add(bit);
+                (readersOf[bit] ??= <(String, String, int)>[]).add((
+                  name,
+                  pin,
+                  i,
+                ));
+              }
             } else {
               (boxesOf[bit] ??= <String>{}).add(cell.type);
             }
@@ -238,7 +304,7 @@ abstract final class IobFlopRule {
     // Each flop's enable and reset multiplexers, seen through.
     final flops = <String, Cell>{
       for (final MapEntry(key: name, value: cell) in m.cells.entries)
-        if (CdcDomainAnalysis.isRegister(cell.type)) name: cell,
+        if (isFlop(cell)) name: cell,
     };
     // Flop -> the enable and reset multiplexers in front of its D.
     final holdMuxes = <String, Set<String>>{};
@@ -246,10 +312,13 @@ abstract final class IobFlopRule {
     final dataInputs = <String, List<int?>>{};
     final gated = <String>{};
     for (final MapEntry(key: name, value: cell) in flops.entries) {
-      if (cell.connections.containsKey('EN') ||
-          cell.connections.containsKey('SRST')) {
-        gated.add(name);
-      }
+      final gatedHere = switch (flopPrimitives[cell.type]) {
+        final FlopPrimitivePins pins => _vendorFlopGated(cell, pins),
+        null =>
+          cell.connections.containsKey('EN') ||
+              cell.connections.containsKey('SRST'),
+      };
+      if (gatedHere) gated.add(name);
       final d = cell.connections['D'] ?? const <BitRef>[];
       final q = cell.connections['Q'] ?? const <BitRef>[];
       final inputs = List<int?>.filled(d.length, null);
@@ -304,7 +373,7 @@ abstract final class IobFlopRule {
         final bit = queue.removeLast();
         for (final (cellName, _, _) in readersOf[bit] ?? const []) {
           final cell = m.cells[cellName]!;
-          if (CdcDomainAnalysis.isRegister(cell.type)) continue;
+          if (isFlop(cell)) continue;
           for (final MapEntry(key: pin, value: refs)
               in cell.connections.entries) {
             if (!internalOutputPins.contains(pin)) continue;
@@ -360,7 +429,7 @@ abstract final class IobFlopRule {
           var logic = boxes.isNotEmpty;
           for (final (cellName, pin, _) in readers) {
             final cell = m.cells[cellName]!;
-            if (CdcDomainAnalysis.isRegister(cell.type)) {
+            if (isFlop(cell)) {
               if (pin == 'D') {
                 if (gated.contains(cellName)) {
                   enabledFlop ??= cellName;
@@ -415,7 +484,7 @@ abstract final class IobFlopRule {
             }
             final (cellName, pin, _) = driver;
             final cell = m.cells[cellName]!;
-            if (!CdcDomainAnalysis.isRegister(cell.type) || pin != 'Q') {
+            if (!isFlop(cell) || pin != 'Q') {
               reason = IobFlopReason.outputFromLogic;
             } else {
               final own = holdMuxes[cellName] ?? const <String>{};
@@ -461,6 +530,45 @@ abstract final class IobFlopRule {
       }
     }
     return out;
+  }
+
+  /// Whether a vendor flop has an enable or synchronous reset in front of
+  /// D: its enable is not tied active, or its synchronous reset is not tied
+  /// inactive, honouring the primitive's `IS_<pin>_INVERTED` parameter. An
+  /// unconnected enable or reset is not taken as tied: what a tool does
+  /// with it is the tool's business, so it counts as gated.
+  static bool _vendorFlopGated(Cell cell, FlopPrimitivePins pins) {
+    bool tiedTo(String pin, {required bool active}) {
+      final refs = cell.connections[pin];
+      if (refs == null || refs.isEmpty) return false;
+      final ref = refs.first;
+      if (ref is! ConstantBit) return false;
+      final inverted = _parameterSet(cell.parameters['IS_${pin}_INVERTED']);
+      final level = switch (ref.value) {
+        ConstantBitValue.one => true,
+        ConstantBitValue.zero => false,
+        ConstantBitValue.x || ConstantBitValue.z => null,
+      };
+      if (level == null) return false;
+      return (level != inverted) == active;
+    }
+
+    if (!tiedTo(pins.enable, active: true)) return true;
+    if (pins.syncReset case final String reset
+        when !tiedTo(reset, active: false)) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Whether a parameter Yosys wrote (`1`, a binary string, or an integer)
+  /// is non-zero; `false` when it is absent.
+  static bool _parameterSet(String? value) {
+    if (value == null) return false;
+    final v = value.trim();
+    if (RegExp(r'^[01]+$').hasMatch(v)) return v.contains('1');
+    final n = int.tryParse(v);
+    return n != null && n != 0;
   }
 
   /// A flop's name: the declared net its first `Q` bit drives, else the

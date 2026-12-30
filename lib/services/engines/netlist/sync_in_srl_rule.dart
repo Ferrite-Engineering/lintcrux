@@ -4,6 +4,7 @@
 import 'package:crux_netlist/crux_netlist.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_domain_analysis.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
+import 'package:lintcrux/services/engines/netlist/iob_flop_rule.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_bit_names.dart';
 import 'package:meta/meta.dart';
 
@@ -24,30 +25,73 @@ import 'package:meta/meta.dart';
 // Mapping keeps names on the nets it keeps, not on the flops it removes:
 // the issue's `s1..s3` become one `SRL16E` whose output net is still `s3`,
 // and `s1` and `s2` are gone, with a `src` that names only the techmap
-// library. So each SRL cell is tied back by name first: the declared names
-// of its output bit, looked up in the design before mapping, give the last
-// flop the SRL holds; from there the chain is walked back through flops on
-// the same clock, as many as the SRL's depth (its address pins plus one).
-// Where no name survives, the cell's `src` spans are matched against the
-// flops' own. Either way the finding is on the SRL cell, with the chain's
-// names from the design before mapping.
+// library (Yosys 0.70). So each SRL cell is tied back ([SrlTieBack]), in
+// this order:
+//
+// 1. by its output: the declared names of its output bit, looked up in the
+//    design before mapping, give the last flop the SRL holds; from there the
+//    chain is walked back through flops on the same clock, as many as the
+//    SRL's depth (its address pins plus one);
+// 2. by its input, where the output bit has no name (the last stage is an
+//    output port, whose name `iopadmap` moves to the `OBUF`): the data input,
+//    followed back through buffers (`IBUF`, `BUFG`) to a declared name, is
+//    what the first flop read before mapping; from there the chain is walked
+//    forward through flops on the same clock that are not flops after
+//    mapping, as deep as the SRL;
+// 3. by the cell's `src` spans against the flops' own, for a Yosys that
+//    keeps RTL spans through techmap;
+// 4. not at all: the finding is still made on the SRL cell, naming every
+//    synchronizer flop before mapping that is no flop after it and that no
+//    tied-back SRL holds.
+//
+// The finding is on the SRL cell, with the chain's names from the design
+// before mapping.
+
+/// How a `netlist/sync-in-srl` finding tied its SRL cell back to the flops
+/// before mapping.
+enum SrlTieBack {
+  /// A declared name on the SRL's output bit.
+  output,
+
+  /// The declared name its data input reads, through buffers.
+  input,
+
+  /// The cell's RTL `src` spans.
+  source,
+
+  /// Nothing survived mapping: the finding names the synchronizer flops that
+  /// are no flops after mapping and that no tied-back SRL holds.
+  none,
+}
 
 /// A technology family the rule knows how to synthesize for.
 enum NetlistTargetFamily {
   /// AMD Xilinx, synthesized with `synth_xilinx`.
-  xilinx('xilinx', 'synth_xilinx', <String>{
-    'SRL16',
-    'SRL16_1',
-    'SRL16E',
-    'SRL16E_1',
-    'SRLC16',
-    'SRLC16_1',
-    'SRLC16E',
-    'SRLC16E_1',
-    'SRLC32E',
-  });
+  xilinx(
+    'xilinx',
+    'synth_xilinx',
+    <String>{
+      'SRL16',
+      'SRL16_1',
+      'SRL16E',
+      'SRL16E_1',
+      'SRLC16',
+      'SRLC16_1',
+      'SRLC16E',
+      'SRLC16E_1',
+      'SRLC32E',
+    },
+    FlopPrimitives.xilinx,
+    <String>{'IBUF', 'IBUFG', 'OBUF', 'BUFG', 'BUFH', 'BUF'},
+  );
 
-  const NetlistTargetFamily(this.id, this.synthCommand, this.srlCells);
+  const NetlistTargetFamily(
+    this.id,
+    this.synthCommand,
+    this.srlCells,
+    this.flopCells,
+    this.bufferCells,
+  );
 
   /// How the project setting spells it.
   final String id;
@@ -59,6 +103,14 @@ enum NetlistTargetFamily {
   /// `SRL16E` and `SRLC32E`; the rest are the family's other SRL
   /// primitives, which a design can instantiate.
   final Set<String> srlCells;
+
+  /// The family's flop cells, which synthesis maps a flop it keeps to (the
+  /// same table `netlist/iob-flop` reads hand-instantiated flops by).
+  final Map<String, FlopPrimitivePins> flopCells;
+
+  /// The family's one-input buffers (input `I`, output `O`) that synthesis
+  /// puts between a port or a clock and the logic: a wire for tying back.
+  final Set<String> bufferCells;
 
   /// The family [id] names, or `null`.
   static NetlistTargetFamily? byId(String id) {
@@ -79,6 +131,7 @@ class SyncInSrlFinding {
     required this.cellType,
     required this.stages,
     required this.chain,
+    required this.tieBack,
     this.depth,
     this.span,
   });
@@ -93,8 +146,12 @@ class SyncInSrlFinding {
   /// the design before mapping.
   final List<String> stages;
 
-  /// Every flop the SRL holds, first first, synchronizer stage or not.
+  /// Every flop the SRL holds, first first, synchronizer stage or not; for
+  /// [SrlTieBack.none], the same as [stages].
   final List<String> chain;
+
+  /// How the SRL was tied back to the flops before mapping.
+  final SrlTieBack tieBack;
 
   /// How many flops the SRL implements, from its address pins; `null` for
   /// a variable-length SRL.
@@ -110,20 +167,27 @@ abstract final class SyncInSrlRule {
   /// depth is not constant: a cascade of four `SRLC32E` is 128.
   static const int maxWalk = 128;
 
+  /// The most buffers a tie-back follows from an SRL pin to a declared
+  /// name: an `IBUF` then a `BUFG` is two.
+  static const int maxBufferHops = 4;
+
   /// The findings for [mapped], the top module after [family]'s synthesis,
   /// against [premap], the same design before mapping, whose synchronizer
   /// flops are [synchronizers] (`CdcDomainAnalysis.analyze` over [premap]).
   ///
-  /// [matchByName], [walkToDepth] and [onlySynchronizers] exist for the
-  /// mutation proof only; every caller leaves them at their defaults.
+  /// [matchByName], [matchByInput], [walkToDepth], [onlySynchronizers] and
+  /// [reportUntied] exist for the mutation proof only; every caller leaves
+  /// them at their defaults.
   static List<SyncInSrlFinding> findings({
     required Module premap,
     required Module mapped,
     required List<CdcSynchronizerFlop> synchronizers,
     required NetlistTargetFamily family,
     @visibleForTesting bool matchByName = true,
+    @visibleForTesting bool matchByInput = true,
     @visibleForTesting bool walkToDepth = true,
     @visibleForTesting bool onlySynchronizers = true,
+    @visibleForTesting bool reportUntied = true,
   }) {
     final before = CdcDomainAnalysis.withoutBuffers(premap);
     final beforeNames = NetlistBitNames(before);
@@ -139,10 +203,82 @@ abstract final class SyncInSrlRule {
         if (ref is NetBit) flopOf[ref.netId] = (cell, i);
       }
     }
+    // Before mapping: bit -> the flops whose D reads it, by their Q bit.
+    final dReadersOf = <int, List<int>>{};
+    for (final MapEntry(key: qBit, value: (cell, i)) in flopOf.entries) {
+      final d = cell.connections['D'];
+      if (d == null || i >= d.length) continue;
+      final input = d[i];
+      if (input is NetBit) (dReadersOf[input.netId] ??= <int>[]).add(qBit);
+    }
     final stageOf = <int, CdcSynchronizerFlop>{
       for (final s in synchronizers)
         for (final b in s.bits) b: s,
     };
+
+    // After mapping: each buffer's input by its output, and its outputs by
+    // its input (the netlist reader keeps no port directions; a buffer's
+    // pins are `I` and `O`).
+    final bufferInOf = <int, BitRef>{};
+    final bufferOutOf = <int, List<int>>{};
+    for (final cell in mapped.cells.values) {
+      if (!family.bufferCells.contains(cell.type)) continue;
+      final i = cell.connections['I'];
+      final o = cell.connections['O'];
+      if (i == null || o == null || i.isEmpty || o.isEmpty) continue;
+      final (a, y) = (i.first, o.first);
+      if (y is! NetBit) continue;
+      bufferInOf[y.netId] = a;
+      if (a is NetBit) (bufferOutOf[a.netId] ??= <int>[]).add(y.netId);
+    }
+
+    // The names a flop after mapping is known by: its Q bit's, and those of
+    // the buffers it drives (an output port's name sits on its `OBUF`).
+    final survivingNames = <String>{};
+    for (final cell in mapped.cells.values) {
+      if (!family.flopCells.containsKey(cell.type)) continue;
+      for (final ref in cell.connections['Q'] ?? const <BitRef>[]) {
+        if (ref is! NetBit) continue;
+        final queue = <int>[ref.netId];
+        final seen = <int>{ref.netId};
+        while (queue.isNotEmpty && seen.length <= maxBufferHops + 1) {
+          final bit = queue.removeLast();
+          survivingNames.addAll(afterNames.namesOf(bit));
+          for (final out in bufferOutOf[bit] ?? const <int>[]) {
+            if (seen.add(out)) queue.add(out);
+          }
+        }
+      }
+    }
+    // Whether the flop before mapping that drives [bit] is no flop after it:
+    // none of its names is a mapped flop's.
+    bool absorbed(int bit) =>
+        !beforeNames.namesOf(bit).any(survivingNames.contains);
+
+    // The bit before mapping that a mapped bit is: its own declared name,
+    // else the one its driving buffer's input has, through buffers.
+    int? tiedBack(List<BitRef>? refs) {
+      if (refs == null || refs.isEmpty) return null;
+      var current = refs.first;
+      for (var hop = 0; hop <= maxBufferHops; hop++) {
+        if (current is! NetBit) return null;
+        for (final key in afterNames.namesOf(current.netId)) {
+          final bit = beforeNames.bitNamed(key);
+          if (bit != null) return bit;
+        }
+        final input = bufferInOf[current.netId];
+        if (input == null) return null;
+        current = input;
+      }
+      return null;
+    }
+
+    int? clockOf(int bit) {
+      final clk = flopOf[bit]!.$1.connections['CLK'];
+      if (clk == null || clk.isEmpty) return null;
+      final ref = clk.first;
+      return ref is NetBit ? ref.netId : null;
+    }
 
     // The flop before mapping whose Q bit drives [bit]'s D, on the same
     // clock: the stage before it in a shift chain.
@@ -159,6 +295,9 @@ abstract final class SyncInSrlRule {
     }
 
     final out = <SyncInSrlFinding>[];
+    // SRL cells no link tied back, and the bits the tied ones hold.
+    final untied = <(String, Cell, int?)>[];
+    final claimed = <int>{};
     final cellNames = mapped.cells.keys.toList()..sort();
     for (final name in cellNames) {
       final cell = mapped.cells[name]!;
@@ -167,6 +306,7 @@ abstract final class SyncInSrlRule {
 
       // The flops before mapping the SRL holds, last first.
       final held = <int>[];
+      var tieBack = SrlTieBack.output;
       if (matchByName) {
         for (final (pin, tap) in <(String, int?)>[('Q', depth), ('Q31', 32)]) {
           final q = cell.connections[pin];
@@ -192,8 +332,42 @@ abstract final class SyncInSrlRule {
           if (held.isNotEmpty) break;
         }
       }
+      if (held.isEmpty && matchByInput) {
+        // The output has no name: what the data input reads, through
+        // buffers, is what the first flop read. Each flop reading it on the
+        // SRL's clock that is no flop after mapping starts a chain, walked
+        // forward while exactly one such flop reads the last.
+        final source = tiedBack(cell.connections['D']);
+        if (source != null) {
+          tieBack = SrlTieBack.input;
+          final clock = tiedBack(cell.connections['CLK']);
+          final limit = walkToDepth ? (depth ?? maxWalk) : 1;
+          for (final start in dReadersOf[source] ?? const <int>[]) {
+            if (!absorbed(start)) continue;
+            if (clock != null && clockOf(start) != clock) continue;
+            final walked = <int>[start];
+            var current = start;
+            while (walked.length < limit) {
+              final next = <int>[
+                for (final n in dReadersOf[current] ?? const <int>[])
+                  if (absorbed(n) &&
+                      !walked.contains(n) &&
+                      _sameClock(flopOf[n]!.$1, flopOf[current]!.$1))
+                    n,
+              ];
+              if (next.length != 1) break;
+              walked.add(next.single);
+              current = next.single;
+            }
+            for (final b in walked.reversed) {
+              if (!held.contains(b)) held.add(b);
+            }
+          }
+        }
+      }
       if (held.isEmpty) {
         // No name survived: the cell's own `src` spans against the flops'.
+        tieBack = SrlTieBack.source;
         final spans = _spans(cell.attributes['src']);
         if (spans.isNotEmpty) {
           for (final MapEntry(key: bit, value: (flop, _)) in flopOf.entries) {
@@ -203,7 +377,11 @@ abstract final class SyncInSrlRule {
           }
         }
       }
-      if (held.isEmpty) continue;
+      if (held.isEmpty) {
+        untied.add((name, cell, depth));
+        continue;
+      }
+      claimed.addAll(held);
 
       final firstFirst = held.reversed.toList(growable: false);
       String nameOf(int bit) =>
@@ -227,10 +405,41 @@ abstract final class SyncInSrlRule {
           cellType: cell.type,
           stages: List<String>.unmodifiable(stages),
           chain: List<String>.unmodifiable(firstFirst.map(nameOf)),
+          tieBack: tieBack,
           depth: depth,
           span: declared ?? stageOf[firstStage]?.span,
         ),
       );
+    }
+
+    // An SRL nothing tied back is still a finding when a synchronizer flop
+    // went missing in mapping and no tied-back SRL holds it: silence would
+    // be the wrong answer.
+    if (reportUntied && untied.isNotEmpty) {
+      final missing = <CdcSynchronizerFlop>[
+        for (final s in synchronizers)
+          if (s.bits.any((b) => absorbed(b) && !claimed.contains(b))) s,
+      ];
+      if (missing.isNotEmpty) {
+        final names = List<String>.unmodifiable(missing.map((s) => s.name));
+        final first = missing.first;
+        final span =
+            CdcSourceSpan.parse(beforeNames.sourceOf(first.name)) ?? first.span;
+        for (final (name, cell, depth) in untied) {
+          out.add(
+            SyncInSrlFinding(
+              cell: name,
+              cellType: cell.type,
+              stages: names,
+              chain: names,
+              tieBack: SrlTieBack.none,
+              depth: depth,
+              span: span,
+            ),
+          );
+        }
+        out.sort((a, b) => a.cell.compareTo(b.cell));
+      }
     }
     return out;
   }

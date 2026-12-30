@@ -21,6 +21,13 @@ import 'package:path/path.dart' as p;
 //   drives nothing else: none of them is a finding.
 // - io_prims: every pin is on an I/O primitive, a clock, straight into a
 //   flop, or straight from a flop of its own: no finding.
+// - fd_prims: the flops are Xilinx FDRE and FDCE instances. `din` goes
+//   straight into an FDRE whose CE is tied to 1 and R to 0, `dout` comes from
+//   an FDCE that drives nothing else: neither is a finding. `din_en` reaches
+//   an FDRE whose CE is `en` (line 6, through the enable), `dshared` comes
+//   from an FDRE whose Q also drives `nshared` (line 8), and `nshared` is
+//   driven by logic (line 9). `clk` is a clock, `en` and `rst` drive only
+//   CE and CLR.
 
 const _fixture = 'test/fixtures/systemverilog/netlist_mapped';
 
@@ -40,11 +47,28 @@ const Map<String, (IobFlopReason, int)> iobSrlExpected = {
 };
 
 /// Whether [findings] are exactly [iobSrlExpected].
-bool iobSrlOracle(List<IobFlopFinding> findings) {
+bool iobSrlOracle(List<IobFlopFinding> findings) =>
+    _exactly(findings, iobSrlExpected);
+
+/// What the RTL says about fd_prims: port -> (reason, line).
+const Map<String, (IobFlopReason, int)> fdPrimsExpected = {
+  'din_en': (IobFlopReason.inputThroughEnable, 6),
+  'dshared': (IobFlopReason.outputFlopShared, 8),
+  'nshared': (IobFlopReason.outputFromLogic, 9),
+};
+
+/// Whether [findings] are exactly [fdPrimsExpected].
+bool fdPrimsOracle(List<IobFlopFinding> findings) =>
+    _exactly(findings, fdPrimsExpected);
+
+bool _exactly(
+  List<IobFlopFinding> findings,
+  Map<String, (IobFlopReason, int)> expected,
+) {
   final got = {for (final f in findings) f.port: (f.reason, f.span?.line)};
   if (got.length != findings.length) return false;
-  if (got.length != iobSrlExpected.length) return false;
-  for (final MapEntry(key: port, value: want) in iobSrlExpected.entries) {
+  if (got.length != expected.length) return false;
+  for (final MapEntry(key: port, value: want) in expected.entries) {
     if (got[port] != want) return false;
   }
   return true;
@@ -121,6 +145,66 @@ void main() {
           'd_fall': IobFlopReason.inputThroughLogic,
         },
       );
+    });
+  });
+
+  group('vendor flops instantiated by hand (FDRE, FDCE)', () {
+    final module = _module('fd_prims.flat.json', 'fd_prims');
+    final findings = IobFlopRule.findings(module);
+
+    test('an input straight into an always-enabled FDRE and an output from '
+        'an FDCE of its own are no finding; the rest are', () {
+      expect(
+        {for (final f in findings) f.port: (f.reason, f.span?.line)},
+        fdPrimsExpected,
+      );
+      expect(fdPrimsOracle(findings), isTrue);
+    });
+
+    test('the FDRE behind the enable and the shared FDRE are named', () {
+      expect(findings.singleWhere((f) => f.port == 'din_en').flop, 'en_q');
+      final shared = findings.singleWhere((f) => f.port == 'dshared');
+      expect(shared.flop, 'dshared');
+      expect(shared.alsoDrives, <String>['nshared']);
+    });
+
+    test('the table covers the four fabric flops and their falling-edge '
+        'forms, with their pins by role', () {
+      expect(
+        FlopPrimitives.xilinx.keys,
+        containsAll(<String>['FDRE', 'FDSE', 'FDCE', 'FDPE', 'FDRE_1']),
+      );
+      expect(FlopPrimitives.xilinx['FDRE']!.syncReset, 'R');
+      expect(FlopPrimitives.xilinx['FDSE']!.syncReset, 'S');
+      expect(FlopPrimitives.xilinx['FDCE']!.asyncReset, 'CLR');
+      expect(FlopPrimitives.xilinx['FDPE']!.asyncReset, 'PRE');
+      expect(FlopPrimitives.xilinx['FDRE']!.clock, 'C');
+      expect(FlopPrimitives.xilinx['FDRE']!.enable, 'CE');
+      // The two tables never overlap: a flop is not an I/O primitive.
+      expect(
+        FlopPrimitives.xilinx.keys.where(IoPrimitives.xilinx.contains),
+        isEmpty,
+      );
+    });
+
+    test('an FDRE whose CE is tied to 1 through IS_CE_INVERTED is gated', () {
+      final inverted = module.copyWith(
+        cells: <String, Cell>{
+          for (final e in module.cells.entries)
+            e.key: e.key == 'u_in'
+                ? e.value.copyWith(
+                    parameters: <String, String>{
+                      ...e.value.parameters,
+                      'IS_CE_INVERTED': '1',
+                    },
+                  )
+                : e.value,
+        },
+      );
+      final din = IobFlopRule.findings(
+        inverted,
+      ).where((f) => f.port == 'din').toList();
+      expect(din.single.reason, IobFlopReason.inputThroughEnable);
     });
   });
 

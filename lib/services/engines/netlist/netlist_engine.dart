@@ -234,13 +234,20 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
     'opt_clean',
   ];
 
+  /// Whether this run synthesizes: `sync-in-srl` is on and the project
+  /// names a target family the rule knows. Without one the rule is dropped
+  /// (`netlist/needs-target-family`) and the run only elaborates, so it
+  /// keeps the elaboration budget.
   @override
   bool synthesizes(LintRunRequest request) {
     final raw = request.options[NetlistRules.rulesOption];
     if (raw != null && raw is! List) return false;
-    return NetlistRules.selectionFrom(
+    if (!NetlistRules.selectionFrom(
       request.options,
-    ).enabled.contains(NetlistRules.syncInSrl);
+    ).enabled.contains(NetlistRules.syncInSrl)) {
+      return false;
+    }
+    return NetlistRules.targetFamilyFrom(request.options).$1 != null;
   }
 
   bool _cancelRequested = false;
@@ -822,13 +829,22 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
     final plural = finding.stages.length == 1
         ? 'the synchronizer flop $stages'
         : 'the synchronizer flops $stages';
+    final what = finding.tieBack == SrlTieBack.none
+        ? 'Synthesis (`${family.synthCommand}`) made the shift-register LUT '
+              '`${finding.cell}` (`${finding.cellType}`) and kept no name '
+              'tying it to the flops it holds. After synthesis $plural '
+              '${finding.stages.length == 1 ? 'is' : 'are'} no longer a '
+              'flop, and no other shift-register LUT accounts for '
+              '${finding.stages.length == 1 ? 'it' : 'them'}, so this one '
+              'is taken to hold ${finding.stages.length == 1 ? 'it' : 'them'}'
+        : 'Synthesis (`${family.synthCommand}`) packed $plural into one '
+              'shift-register LUT (`${finding.cellType}`)';
     return Violation(
       engineId: id,
       ruleId: NetlistRules.syncInSrl.id,
       severity: Severity.error,
       message:
-          'Synthesis (`${family.synthCommand}`) packed $plural into one '
-          'shift-register LUT (`${finding.cellType}`). A shift-register LUT '
+          '$what. A shift-register LUT '
           "has none of a flop's metastability settling time, so the "
           'synchronizer no longer protects its crossing, `ASYNC_REG` or '
           'not (YosysHQ/yosys#6567). Keep the stages flops: give them a '
@@ -840,6 +856,7 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
         'cellType': finding.cellType,
         'stages': finding.stages,
         'chain': finding.chain,
+        'tieBack': finding.tieBack.name,
         if (finding.depth case final int depth) 'depth': depth,
         'family': family.id,
       },

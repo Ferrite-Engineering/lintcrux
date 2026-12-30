@@ -10,13 +10,14 @@ engine runs (`NetlistEngine.yosysPlan`):
 
   <design>.flat.json     after `proc; flatten; opt_dff; opt_clean`
   <design>.mapped.json   after `synth_xilinx -flatten` on top of that
-                         (iob_srl and srl_mixed only)
+                         (iob_srl, srl_mixed and srl_port only)
   iob_srl.slang.flat.json  the flattened netlist again, read with
                          yosys-slang (with --slang-yosys only)
 
 The designs are read with the built-in `read_verilog -sv`, the reader the
-engine uses when the Yosys has no yosys-slang. `io_prims` instantiates
-vendor primitives it does not define, so it is elaborated without
+engine uses when the Yosys has no yosys-slang. `io_prims` and `fd_prims`
+instantiate vendor primitives they do not define, so they are elaborated
+without
 `hierarchy -check`, as the engine does while `netlist/iob-flop` is on. The
 yosys-slang recording keeps an enable as a `$mux` in front of a plain flop
 where the built-in reader's netlist has a `$dffe`.
@@ -30,7 +31,8 @@ PROVENANCE.md), never from this tool's output or from LintCrux's.
 
 Usage:
     tool/capture_mapped_netlist_fixtures.py --yosys <yosys executable> \
-        [--slang-yosys <a Yosys with yosys-slang built in>]
+        [--slang-yosys <a Yosys with yosys-slang built in>] \
+        [--design <name> ...]
 """
 
 import argparse
@@ -47,7 +49,9 @@ FIXTURE = os.path.join(
 DESIGNS = {
     "iob_srl": (True, True),
     "srl_mixed": (True, True),
+    "srl_port": (True, True),
     "io_prims": (False, False),
+    "fd_prims": (False, False),
 }
 
 
@@ -102,11 +106,15 @@ def main():
     parser.add_argument("--slang-yosys",
                         help="a Yosys with yosys-slang, for the slang "
                              "recording")
+    parser.add_argument("--design", action="append", choices=sorted(DESIGNS),
+                        help="record only this design (repeatable); every "
+                             "design when left out")
     args = parser.parse_args()
     version = version_of(args.yosys)
-    for design, (mapped, check) in DESIGNS.items():
+    for design in args.design or DESIGNS:
+        mapped, check = DESIGNS[design]
         record(args.yosys, design, mapped, check)
-    print(f"recorded {FIXTURE} with {version}")
+        print(f"recorded {design} in {FIXTURE} with {version}")
     if args.slang_yosys:
         slang_version = version_of(args.slang_yosys)
         record_slang(args.slang_yosys)

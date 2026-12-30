@@ -1,15 +1,17 @@
 # Mapped-netlist fixture
 
-Three designs for the `netlist/iob-flop` and `netlist/sync-in-srl` rules
+Five designs for the `netlist/iob-flop` and `netlist/sync-in-srl` rules
 (lintcrux#63), with the netlists Yosys wrote for each.
 
 | File | Role |
 |---|---|
 | `iob_srl.sv` | The `iob_srl` module from lintcrux#63, verbatim (no licence header, so its line numbers stay the issue's) |
 | `srl_mixed.sv` | Written for LintCrux on 2026-12-30: a plain 4-deep shift register and a two-flop synchronizer without `ASYNC_REG` (a crossing from `clk_a` into a three-flop chain in `clk_b`) |
+| `srl_port.sv` | Written for LintCrux on 2026-12-30: an `ASYNC_REG` synchronizer `s1`, `s2` whose third flop is the output port `q` itself |
 | `io_prims.sv` | Written for LintCrux on 2026-12-30: pins on `IBUFDS`, `ODDR` and `STARTUPE2`, instantiated without definitions, beside one input straight into a flop and one output straight from a flop of its own |
+| `fd_prims.sv` | Written for LintCrux on 2026-12-30: Xilinx `FDRE` and `FDCE` instantiated by hand, without definitions, at inputs and outputs |
 | `<design>.flat.json` | Yosys `write_json` after `proc; flatten; opt_dff; opt_clean`, the netlist `netlist/iob-flop` reads and `netlist/sync-in-srl` reads as the design before mapping |
-| `<design>.mapped.json` | The same run's `write_json` after `synth_xilinx -flatten -top <design>` (`iob_srl`, `srl_mixed`) |
+| `<design>.mapped.json` | The same run's `write_json` after `synth_xilinx -flatten -top <design>` (`iob_srl`, `srl_mixed`, `srl_port`) |
 | `iob_srl.slang.flat.json` | The flattened netlist of `iob_srl` again, read with yosys-slang |
 
 ## Recorded
@@ -20,13 +22,15 @@ each Yosys run from this directory with relative file names:
 - `Yosys 0.70+post (git sha1 0c11ea098)` (Homebrew), built-in reader:
   `read_verilog -sv <design>.sv; hierarchy -check -top <design>; proc;
   flatten; opt_dff; opt_clean; write_json <design>.flat.json`, then for
-  `iob_srl` and `srl_mixed` `synth_xilinx -flatten -top <design>; select
-  <design>; write_json -selected <design>.mapped.json` in the same run. The
-  engine's own `write_json` also writes the Xilinx cell library Yosys loads
-  as black boxes (14 MB here); its netlist reader keeps the top module and
-  skips the rest, so the recording keeps only the top module. `io_prims` runs `hierarchy` without
-  `-check`, so its primitives stay cells of their own type, as the netlist
-  engine runs it while either rule is on.
+  `iob_srl`, `srl_mixed` and `srl_port` `synth_xilinx -flatten -top
+  <design>; select <design>; write_json -selected <design>.mapped.json` in
+  the same run. The engine's own `write_json` also writes the Xilinx cell
+  library Yosys loads as black boxes (14 MB here); its netlist reader keeps
+  the top module and skips the rest, so the recording keeps only the top
+  module. `io_prims` and `fd_prims` run `hierarchy` without `-check`, so
+  their primitives stay cells of their own type, as the netlist engine runs
+  it while either rule is on. `srl_port` and `fd_prims` were recorded later
+  the same day with `--design`.
 - `Yosys 0.69+286 (git sha1 37f25dae9)` from the OSS CAD Suite 2026-10-13,
   yosys-slang built in: `read_slang --ignore-assertions iob_srl.sv;
   hierarchy -check -top iob_srl; proc; flatten; opt_dff; opt_clean;
@@ -57,6 +61,18 @@ From lintcrux#63's table and a reading of the RTL:
   `m3` into one `SRL16E` of depth 3, a finding naming `m1` and `m2`. `sh` is
   packed into an `SRL16E` of depth 4 (address `0011`) and is not a
   synchronizer: no finding.
+- `srl_port`, `netlist/sync-in-srl`: `synth_xilinx` packs `s1`, `s2` and the
+  output flop `q` into one `SRL16E` of depth 3 (address `0010`): one finding
+  naming `s1` and `s2` (declared on line 7). The SRL's output bit carries no
+  declared name (`iopadmap` puts the port `q` on the `OBUF`'s output), its
+  `src` names only the techmap library, and its data input is the `IBUF` of
+  the port `a`: the rule ties it back by that input.
+- `fd_prims`, `netlist/iob-flop`: `din` goes straight into an `FDRE` whose
+  `CE` is tied to 1 and `R` to 0, and `dout` comes from an `FDCE` that drives
+  nothing else: neither is a finding. `din_en` (line 6) reaches an `FDRE`
+  whose `CE` is `en` (through the enable), `dshared` (line 8) comes from an
+  `FDRE` whose Q also drives `nshared`, and `nshared` (line 9) is driven by
+  logic. `clk` is a clock; `en` and `rst` drive only `CE` and `CLR`.
 - `io_prims`: no `netlist/iob-flop` finding. `rx_p` and `rx_n` are on the
   `IBUFDS`, `tx`, `d_rise` and `d_fall` on the `ODDR`, `spi_clk` and `eos` on
   the `STARTUPE2`, `clk` is a clock, `usr_in` goes straight into `in_q`, and
@@ -70,9 +86,10 @@ whose other input is `d_q` itself. The rule sees through both, and
 `netlist_mapped_mutation_test.dart` checks the second with the slang
 recording. No recording here has an SRL whose `src` keeps an RTL span, so the
 rule's fallback match on `src` is tested on a copy of the `iob_srl` mapped
-netlist edited in the test (the SRL's output net unnamed, an RTL span on the
-cell), and the mutation test shows that without the name match the real
-recording gives no finding.
+netlist edited in the test (the SRL's output net and the input port `a`
+unnamed, an RTL span on the cell). The case where no name ties an SRL back
+at all is tested on a copy of the `srl_port` mapped netlist with the port
+`a` unnamed.
 
 ## Tests
 
@@ -83,4 +100,5 @@ recording gives no finding.
 - `test/services/engines/netlist/netlist_mapped_engine_test.dart` runs the
   engine over a stand-in Yosys that hands back these netlists.
 - `test/services/engines/netlist/netlist_mapped_live_test.dart` runs the real
-  engine and a real Yosys over `iob_srl.sv` (tagged `oss-cad-live`).
+  engine and a real Yosys over `iob_srl.sv`, `srl_port.sv` and
+  `fd_prims.sv` (tagged `oss-cad-live`).

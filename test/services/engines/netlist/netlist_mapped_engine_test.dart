@@ -12,7 +12,9 @@ import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
+import 'package:lintcrux/services/engines/parallel_engine_runner.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_budget.dart';
+import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:path/path.dart' as p;
 
 // The netlist engine around `netlist/iob-flop` and `netlist/sync-in-srl`
@@ -256,13 +258,14 @@ void main() {
   });
 
   group('the Yosys time budget', () {
-    test('only a run with sync-in-srl synthesizes', () {
+    test('only a run with sync-in-srl and a known family synthesizes', () {
       final engine = NetlistEngine();
       expect(engine, isA<SynthesizingEngine>());
       expect(
         engine.synthesizes(
           request(const {
             'rules': <String>['iob-flop'],
+            'targetFamily': 'xilinx',
           }),
         ),
         isFalse,
@@ -271,11 +274,63 @@ void main() {
         engine.synthesizes(
           request(const {
             'rules': <String>['netlist/sync-in-srl'],
+            'targetFamily': 'xilinx',
           }),
         ),
         isTrue,
       );
       expect(engine.synthesizes(request(const {'rules': 'x'})), isFalse);
+    });
+
+    test('sync-in-srl without a family it knows does not synthesize, so it '
+        'keeps the elaboration budget', () {
+      final engine = NetlistEngine();
+      expect(
+        engine.synthesizes(
+          request(const {
+            'rules': <String>['sync-in-srl'],
+          }),
+        ),
+        isFalse,
+      );
+      expect(
+        engine.synthesizes(
+          request(const {
+            'rules': <String>['sync-in-srl'],
+            'targetFamily': 'gowin',
+          }),
+        ),
+        isFalse,
+      );
+    });
+
+    test('the runner gives a sync-in-srl run the synthesis budget and an '
+        'iob-flop run the elaboration budget', () async {
+      // 2 MB of source: 8 s at 256 KB/s (so the 120 s engine timeout
+      // decides), 256 s at 8 KB/s.
+      File(design).writeAsBytesSync(List<int>.filled(2 * 1024 * 1024, 0x20));
+      final runner = ParallelEngineRunner(InMemoryViolationStore());
+      addTearDown(runner.dispose);
+      EngineRunPair pair(Map<String, Object?> options) =>
+          EngineRunPair(engine: NetlistEngine(), request: request(options));
+      expect(
+        await runner.timeoutFor(
+          pair(const {
+            'rules': <String>['sync-in-srl'],
+            'targetFamily': 'xilinx',
+          }),
+        ),
+        const Duration(seconds: 256),
+      );
+      expect(
+        await runner.timeoutFor(
+          pair(const {
+            'rules': <String>['iob-flop'],
+            'targetFamily': 'xilinx',
+          }),
+        ),
+        const Duration(seconds: 120),
+      );
     });
 
     test('synthesis scales at 8 KB/s instead of 256 KB/s', () {

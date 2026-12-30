@@ -229,7 +229,10 @@ analysis failure.
 straight from, a flop the I/O tile can hold; `raw.reason` says which case
 and `raw.port` names the pin. `netlist/sync-in-srl` reports synchronizer
 flops that synthesis packed into a shift-register LUT; `raw.stages` names
-them as the design before mapping did. It synthesizes the design, so it
+them as the design before mapping did, and `raw.tieBack` says how the LUT
+was matched to them (`output`, `input` or `source`; `none` when synthesis
+kept no name, and the stages are the synchronizer flops that are no longer
+flops and that no other LUT accounts for). It synthesizes the design, so it
 runs only with `perEngineOptions.netlist.targetFamily` set (`"xilinx"`);
 without it the run reports `netlist/needs-target-family` instead.
 
