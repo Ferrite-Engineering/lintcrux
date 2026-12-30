@@ -10,6 +10,7 @@ import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/named_filter_preset.dart';
 import 'package:lintcrux/domain/models/project_identity.dart';
 import 'package:lintcrux/domain/models/project_source_file.dart';
+import 'package:lintcrux/domain/models/test_mode_pin.dart';
 import 'package:lintcrux/domain/models/top_parameters.dart';
 
 /// The current `.lintcrux` schema version. Bump whenever a
@@ -55,6 +56,8 @@ class ProjectFileCodec {
       // Written only when there are some, like constraintFiles.
       if (project.parameters.isNotEmpty)
         'parameters': Map<String, String>.from(project.parameters),
+      if (project.testModePins.isNotEmpty)
+        'testModePins': Map<String, int>.from(project.testModePins),
       if (project.topModule != null) 'topModule': project.topModule,
       'language': _languageToString(project.language),
       'enabledEngineIds': List<String>.from(project.enabledEngineIds),
@@ -158,6 +161,7 @@ class ProjectFileCodec {
       customRegexRules: _customRegexRuleList(raw, 'customRegexRules'),
       sourceFileProvenance: _stringMap(raw, 'sourceFileProvenance'),
       constraintFiles: _stringList(raw, 'constraintFiles'),
+      testModePins: _testModePinMap(raw, 'testModePins'),
     );
   }
 
@@ -415,6 +419,26 @@ class ProjectFileCodec {
       final problem = parameterProblem(name, value);
       if (problem != null) throw ProjectFileException('"$key": $problem');
       out[name] = value;
+    });
+    return out;
+  }
+
+  /// The `testModePins` map: port name to 0 or 1, each entry one
+  /// [testModePinProblem] accepts. A refused entry fails the load: a run
+  /// with a held pin silently missing reports a test bypass as a defect, or
+  /// with a misspelt one holds nothing.
+  static Map<String, int> _testModePinMap(Map<String, dynamic> m, String key) {
+    final v = m[key];
+    if (v == null) return const {};
+    if (v is! Map) {
+      throw ProjectFileException('"$key" must be a JSON object');
+    }
+    final out = <String, int>{};
+    v.forEach((k, val) {
+      final name = k as String;
+      final problem = testModePinProblem(name, val is int ? val : null);
+      if (problem != null) throw ProjectFileException('"$key": $problem');
+      out[name] = val as int;
     });
     return out;
   }

@@ -25,9 +25,10 @@ import 'package:lintcrux/services/engines/yosys/yosys_json_pull_reader.dart';
 ///   be `null` in a fully decoded one;
 /// * that module's attributes, its ports (direction and bits) and its net
 ///   names (bits, `hide_name` and an `ASYNC_REG` attribute);
-/// * each cell's type, `hide_name`, connections and `src` attribute.
+/// * each cell's type, `hide_name`, connections, `src` attribute and
+///   `ARST_VALUE` parameter.
 ///
-/// What it drops: cell parameters and port directions, every other cell
+/// What it drops: every other cell parameter, port directions, every other cell
 /// attribute, and every other net attribute. An attribute value that is an object or a
 /// list reads as an empty string. Everything kept has exactly the value
 /// [YosysJsonParser] would give it.
@@ -171,6 +172,7 @@ class _NetlistBuilder {
     String? type;
     var hideName = false;
     var attributes = const <String, String>{};
+    var parameters = const <String, String>{};
     var connections = const <String, List<BitRef>>{};
     _json.readObject((key) {
       switch (key) {
@@ -178,6 +180,8 @@ class _NetlistBuilder {
           type = _intern(_json.readString());
         case 'hide_name':
           hideName = _readHideName();
+        case 'parameters':
+          parameters = _readArstValueOnly();
         case 'attributes':
           attributes = _readSrcOnly();
         case 'connections':
@@ -195,7 +199,7 @@ class _NetlistBuilder {
     return Cell(
       name: name,
       type: cellType,
-      parameters: const <String, String>{},
+      parameters: parameters,
       attributes: attributes,
       portDirections: const <String, PortDirection>{},
       connections: connections,
@@ -246,6 +250,24 @@ class _NetlistBuilder {
     final out = <String, String>{};
     _json.readObject((key) => out[key] = _json.readScalarAsString());
     return out;
+  }
+
+  /// A cell's parameters, keeping `ARST_VALUE` only: the value an `$adff`
+  /// takes on its asynchronous reset, which tells a reset from a set in the
+  /// `cdc/async-reset-from-logic` message.
+  Map<String, String> _readArstValueOnly() {
+    String? value;
+    _json.readObject((key) {
+      if (key == 'ARST_VALUE') {
+        value = _json.readScalarAsString();
+      } else {
+        _json.skipValue();
+      }
+    });
+    final kept = value;
+    return kept == null
+        ? const <String, String>{}
+        : <String, String>{'ARST_VALUE': kept};
   }
 
   /// A cell's attributes, keeping `src` only: the one the analysis reads, and

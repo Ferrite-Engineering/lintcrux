@@ -13,6 +13,7 @@ import 'package:meta/meta.dart';
 ///          [--export <format> --out <path>] [--sarif <out.sarif>]
 ///          [--baseline <file>] [--exit-code] [--fail-on-new-violations]
 ///          [--constraints <file>]... [--cdc-strict]
+///          [--test-mode <port>[=0|1]]...
 ///          [--allow-missing-engines] [--quiet] [--help] [--version]
 /// ```
 ///
@@ -69,6 +70,7 @@ class CliArgs {
     this.limit,
     this.offset,
     this.cdcStrict = false,
+    this.testModePins = const <String, int>{},
   });
 
   /// Empty/default args — equivalent to `lintcrux` with no flags.
@@ -301,6 +303,12 @@ class CliArgs {
   /// synchronizer is an error.
   final bool cdcStrict;
 
+  /// Test pins held at a constant, supplied by repeating
+  /// `--test-mode <port>[=0|1]` (1 when no value is given), added over the
+  /// project's own `testModePins` for this run. The cdc engine treats each
+  /// as a constant and the checkrtl engine is handed each as `-testmode`.
+  final Map<String, int> testModePins;
+
   /// Returns a copy with overridden fields.
   CliArgs copyWith({
     List<String>? paths,
@@ -334,8 +342,10 @@ class CliArgs {
     int? limit,
     int? offset,
     bool? cdcStrict,
+    Map<String, int>? testModePins,
   }) {
     return CliArgs(
+      testModePins: testModePins ?? this.testModePins,
       cdcStrict: cdcStrict ?? this.cdcStrict,
       json: json ?? this.json,
       limit: limit ?? this.limit,
@@ -412,6 +422,10 @@ class CliArgs {
     for (final entry in parameters.entries) {
       if (other.parameters[entry.key] != entry.value) return false;
     }
+    if (other.testModePins.length != testModePins.length) return false;
+    for (final entry in testModePins.entries) {
+      if (other.testModePins[entry.key] != entry.value) return false;
+    }
     if (other.constraintFiles.length != constraintFiles.length) return false;
     for (var i = 0; i < constraintFiles.length; i++) {
       if (other.constraintFiles[i] != constraintFiles[i]) return false;
@@ -464,7 +478,15 @@ class CliArgs {
         ),
         Object.hashAll(mandatoryEngineIds),
         Object.hashAll(constraintFiles),
-        Object.hash(json, limit, offset, cdcStrict),
+        Object.hash(
+          json,
+          limit,
+          offset,
+          cdcStrict,
+          Object.hashAllUnordered(
+            testModePins.entries.map((e) => Object.hash(e.key, e.value)),
+          ),
+        ),
       ),
       Object.hashAll(engineIds),
     );
@@ -484,5 +506,6 @@ class CliArgs {
       'mandatoryEngines: $mandatoryEngineIds, '
       'quiet: $quiet, engineTimeout: $engineTimeout, sarifRoot: $sarifRoot, '
       'relativeTo: $relativeTo, constraints: $constraintFiles, '
-      'parameters: $parameters, cdcStrict: $cdcStrict)';
+      'parameters: $parameters, cdcStrict: $cdcStrict, '
+      'testModePins: $testModePins)';
 }

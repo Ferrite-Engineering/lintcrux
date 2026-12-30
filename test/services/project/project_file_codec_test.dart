@@ -390,6 +390,45 @@ void main() {
       });
     });
 
+    group('testModePins', () {
+      test('round-trip unchanged', () {
+        const project = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          testModePins: {'test_mode': 0, 'scan_en': 1},
+        );
+        final decoded = codec.decode(codec.encode(project));
+        expect(decoded.testModePins, project.testModePins);
+        expect(decoded, project);
+      });
+
+      test('a project without held pins encodes without the key', () {
+        const project = LintProject(name: 'p', rootPath: '/r');
+        expect(codec.encode(project), isNot(contains('testModePins')));
+        expect(codec.decode(codec.encode(project)).testModePins, isEmpty);
+      });
+
+      test('a pin that is not a port name or not 0 or 1 fails the load', () {
+        for (final bad in <String>[
+          '{"test_mode": 2}',
+          '{"test_mode": "0"}',
+          '{"test_mode": true}',
+          '{"t[0]": 1}',
+          '{"1t": 1}',
+          '[1]',
+        ]) {
+          expect(
+            () => codec.decode(
+              '{"version": 1, "name": "x", "rootPath": "/y", '
+              '"testModePins": $bad}',
+            ),
+            throwsA(isA<ProjectFileException>()),
+            reason: bad,
+          );
+        }
+      });
+    });
+
     test('decode rejects a constraintFiles that is not a list of strings', () {
       expect(
         () => codec.decode(

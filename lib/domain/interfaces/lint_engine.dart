@@ -89,7 +89,14 @@ class LintRunRequest {
     this.projectRoot = '',
     this.constraintFiles = const <String>[],
     this.hostBinary,
+    this.testModePins = const <String, int>{},
   });
+
+  /// Test pins held at a constant, port name to 0 or 1
+  /// (`LintProject.testModePins` with any `--test-mode` on top). The cdc
+  /// and checkrtl engines read them, with any SDC `set_case_analysis` on a
+  /// port beneath them, through `heldTestPinsFor`.
+  final Map<String, int> testModePins;
 
   /// The binary setting of the engine a plugin engine loads into
   /// (`EngineCapabilities.pluginOf`): for `checkrtl`, the Yosys binary
@@ -186,9 +193,11 @@ class LintRunRequest {
     String? projectRoot,
     List<String>? constraintFiles,
     EngineBinaryConfig? hostBinary,
+    Map<String, int>? testModePins,
   }) {
     return LintRunRequest(
       hostBinary: hostBinary ?? this.hostBinary,
+      testModePins: testModePins ?? this.testModePins,
       constraintFiles: constraintFiles ?? this.constraintFiles,
       sourceFiles: sourceFiles ?? this.sourceFiles,
       // Must be carried: the incremental re-run path calls

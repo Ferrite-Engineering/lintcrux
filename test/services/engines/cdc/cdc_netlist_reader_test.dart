@@ -163,7 +163,18 @@ void _expectKeptAsParsed(Module kept, Module parsed) {
       isEmpty,
       reason: 'only src is kept on a cell',
     );
-    expect(a.parameters, isEmpty);
+    // ARST_VALUE alone, as the parser gives it: the async-reset rule reads
+    // it to tell a reset from a set.
+    expect(
+      a.parameters.keys.where((k) => k != 'ARST_VALUE'),
+      isEmpty,
+      reason: 'only ARST_VALUE is kept of the parameters',
+    );
+    expect(
+      a.parameters['ARST_VALUE'],
+      b.parameters['ARST_VALUE'],
+      reason: name,
+    );
     expect(a.portDirections, isEmpty);
   }
   expect(kept.nets.keys, parsed.nets.keys);

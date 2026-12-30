@@ -183,6 +183,47 @@ void main() {
       );
     });
 
+    test('a reset computed from logic, gated or computed, is keyed by the '
+        'bit of the register it resets, as the cdc engine keys it', () {
+      final all = _violations('arst_extra_slang', <String>['arst_extra.sv']);
+      // arst_extra.sv case 3 (line 24): q[0] cleared from rs[1] and the
+      // port test_mode; case 4 (line 30): q[1] set from fa and fb.
+      final gated = _one(all, 'rstglitch', 'gated');
+      expect(gated.location.line, 24);
+      expect(gated.raw[MergeKey.rawKey], 'reset/reg:arst_extra.q[0]');
+      final computed = _one(all, 'rstglitch', 'computed');
+      expect(computed.location.line, 30);
+      expect(computed.raw[MergeKey.rawKey], 'reset/reg:arst_extra.q[1]');
+      expect(all, hasLength(2));
+    });
+
+    test('with test_mode held, the gated reset is not reported', () {
+      final all = _violations('arst_extra_held_slang', <String>[
+        'arst_extra.sv',
+      ]);
+      expect(all.single.raw['checkrtl.kind'], 'computed');
+      expect(all.single.location.line, 30);
+    });
+
+    test('registerName names part of a wire by its bits, all of it bare', () {
+      CheckrtlFinding f(int? width, int? lo, int? hi) => CheckrtlFinding(
+        rule: 'rstglitch',
+        kind: 'computed',
+        text: 't',
+        wire: 'q',
+        width: width,
+        lo: lo,
+        hi: hi,
+      );
+      expect(f(3, 1, 1).registerName, 'q[1]');
+      expect(f(8, 0, 3).registerName, 'q[3:0]');
+      expect(f(3, 0, 2).registerName, 'q');
+      expect(f(1, 0, 0).registerName, 'q');
+      expect(f(null, null, null).registerName, 'q');
+      // Bits the wire does not have: the bare wire, never a made-up name.
+      expect(f(3, 2, 5).registerName, 'q');
+    });
+
     test('a finding in a submodule is keyed by its declaring module', () {
       final dup = _one(
         _violations('clocks_mix', <String>['clocks_mix.v']),

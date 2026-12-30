@@ -4,6 +4,7 @@
 import 'package:args/args.dart';
 import 'package:lintcrux/core/cli/cli_args.dart';
 import 'package:lintcrux/domain/enums/constraint_format.dart';
+import 'package:lintcrux/domain/models/test_mode_pin.dart';
 import 'package:lintcrux/domain/models/top_parameters.dart';
 
 /// Parses LintCrux CLI arguments into a [CliArgs] snapshot.
@@ -137,6 +138,26 @@ class CliArgsParser {
       parameters[raw.substring(0, eq)] = raw.substring(eq + 1);
     }
 
+    // `--test-mode PORT[=0|1]`, under the same rules as the project file's
+    // `testModePins` map; no value holds the pin at 1, as checkrtl's own
+    // `-testmode` does. A malformed one is a usage error: run with it
+    // dropped, a test bypass the job meant to hold is reported as a defect.
+    final testModePins = <String, int>{};
+    for (final raw
+        in results[kTestModeOption] as List<String>? ?? const <String>[]) {
+      final eq = raw.indexOf('=');
+      final name = eq < 0 ? raw : raw.substring(0, eq);
+      final value = eq < 0 ? 1 : int.tryParse(raw.substring(eq + 1).trim());
+      final problem = testModePinProblem(name, value);
+      if (problem != null) {
+        return CliArgsParseResult(
+          error: 'Option "--$kTestModeOption": $problem.',
+          usage: usage,
+        );
+      }
+      testModePins[name] = value!;
+    }
+
     // `--json` writes one document to stdout. An export beside it would be a
     // second answer with its own failure, so the two do not combine; and
     // `--limit` / `--offset` page that document, so without it they would be
@@ -179,6 +200,7 @@ class CliArgsParser {
 
     final parsed = CliArgs(
       cdcStrict: results[kCdcStrictFlag] as bool? ?? false,
+      testModePins: Map<String, int>.unmodifiable(testModePins),
       json: json,
       limit: page[kLimitOption],
       offset: page[kOffsetOption],
@@ -246,6 +268,10 @@ class CliArgsParser {
 
   /// The flag that runs the cdc engine in strict mode for this invocation.
   static const String kCdcStrictFlag = 'cdc-strict';
+
+  /// The repeatable option holding one test pin at a constant,
+  /// `PORT[=0|1]`.
+  static const String kTestModeOption = 'test-mode';
 
   /// The option naming how many findings the `--json` document lists.
   static const String kLimitOption = 'limit';
@@ -346,6 +372,7 @@ Examples:
   lintcrux project.lintcrux --config ci-overrides.lintcrux --exit-code
   lintcrux top.v --top top --constraints pins.pcf
   lintcrux top.v --top top --constraints board.xdc
+  lintcrux top.sv --top top --test-mode test_mode=0
 ''';
 
   static ArgParser _buildParser() {
@@ -436,6 +463,18 @@ Examples:
             'logic before a synchronizer, a lone inverter included, is an '
             'error. The same as "perEngineOptions": {"cdc": {"strict": true}} '
             'in the project file.',
+      )
+      ..addMultiOption(
+        kTestModeOption,
+        valueHelp: 'PORT[=0|1]',
+        splitCommas: false,
+        help:
+            'Hold this input port at a constant for this run (repeatable; 1 '
+            "when no value is given), on top of the project's own "
+            'testModePins and any SDC set_case_analysis on a port. The cdc '
+            'engine treats it as a constant, so a reset synchronizer with a '
+            'test bypass (rst_n_sync | test_mode) is not reported as logic on '
+            'an asynchronous reset; checkrtl is passed it as -testmode.',
       )
       ..addOption(
         'export',

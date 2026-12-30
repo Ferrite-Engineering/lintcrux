@@ -91,6 +91,9 @@ class CheckrtlFinding {
     this.pins = const <String>[],
     this.waived = false,
     this.waiver = '',
+    this.width,
+    this.lo,
+    this.hi,
   });
 
   /// Reads one `findings` entry. Missing members read as empty.
@@ -99,9 +102,16 @@ class CheckrtlFinding {
       final String s => s,
       _ => '',
     };
+    int? number(String key) => switch (json[key]) {
+      final int n => n,
+      _ => null,
+    };
     final pins = json['pins'];
     final severity = json['severity'];
     return CheckrtlFinding(
+      width: number('width'),
+      lo: number('lo'),
+      hi: number('hi'),
       rule: str('rule'),
       kind: str('kind'),
       text: str('text'),
@@ -169,6 +179,31 @@ class CheckrtlFinding {
 
   /// The waiver's reason, when [waived].
   final String waiver;
+
+  /// The width of [wire] in bits; `null` when the report has none.
+  final int? width;
+
+  /// The lowest and highest bit of [wire] the finding is about, counted from
+  /// the wire's least significant bit (RTLIL's indexes, not the declared
+  /// range [range] shows); `null` when the report has none.
+  final int? lo;
+
+  /// See [lo].
+  final int? hi;
+
+  /// The register as the cdc engine names it in its `merge_key`: [wire],
+  /// with the bits when they are part of it (`q[1]`, `q[3:0]`), counted from
+  /// its least significant bit. [wire] alone when the finding is about every
+  /// bit, or the report gives no bits.
+  String get registerName {
+    final w = width;
+    final l = lo;
+    final h = hi;
+    if (w == null || l == null || h == null) return wire;
+    if (l < 0 || h < l || h >= w) return wire;
+    if (l == 0 && h == w - 1) return wire;
+    return l == h ? '$wire[$l]' : '$wire[$h:$l]';
+  }
 }
 
 /// Turns checkrtl findings into LintCrux [Violation]s.
@@ -236,9 +271,13 @@ abstract final class CheckrtlFindingMapper {
   ///
   /// A crossing (`cdc`) is keyed on its module and capturing register,
   /// `crossing/reg:<module>.<register>`, the key the CDC engine puts on its
-  /// finding for the same register. A computed asynchronous reset
-  /// (`rstglitch`) is keyed `reset/reg:<module>.<register>`. Nothing else
-  /// is keyed: a finding no other engine reports has nothing to merge with.
+  /// finding for the same register. An asynchronous reset computed from
+  /// logic (`rstglitch`, `computed` or `gated`) is keyed
+  /// `reset/reg:<module>.<register>`, the key of the CDC engine's
+  /// `cdc/async-reset-from-logic`. The register is
+  /// [CheckrtlFinding.registerName]: the bits are named when they are part
+  /// of a wider wire (`q[1]`), as the CDC engine names them. Nothing else is
+  /// keyed: a finding no other engine reports has nothing to merge with.
   static String? mergeKeyOf(CheckrtlFinding finding) {
     final topic = switch (finding.rule) {
       'cdc' => 'crossing',
@@ -248,7 +287,7 @@ abstract final class CheckrtlFindingMapper {
     if (topic == null || finding.module.isEmpty || finding.wire.isEmpty) {
       return null;
     }
-    final key = '$topic/reg:${finding.module}.${finding.wire}';
+    final key = '$topic/reg:${finding.module}.${finding.registerName}';
     return MergeKey.isValid(key) ? key : null;
   }
 

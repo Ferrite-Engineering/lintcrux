@@ -63,6 +63,16 @@ run_case pkg_cdc_slang \
   "read_slang -f pkg_cdc.f; hierarchy -check -top pkg_cdc; ${CHECK} -json pkg_cdc_slang.json"
 rm -f pkg_cdc.f
 
+# Asynchronous resets computed from logic (rstglitch): `computed` from two
+# registers, `gated` from one register and a port; then the same with that
+# port held by -testmode, as the engine passes a project's held test pins.
+printf -- '--single-unit\n--top arst_extra\n--ignore-initial\n--ignore-assertions\n"arst_extra.sv"\n' > arst_extra.f
+run_case arst_extra_slang \
+  "read_slang -f arst_extra.f; hierarchy -check -top arst_extra; ${CHECK} -json arst_extra_slang.json"
+run_case arst_extra_held_slang \
+  "read_slang -f arst_extra.f; hierarchy -check -top arst_extra; ${CHECK} -testmode test_mode=0 -json arst_extra_held_slang.json"
+rm -f arst_extra.f
+
 run_case ghost_clock_sdc \
   "read_verilog cdc_two_flop.v; hierarchy -check -top cdc_two_flop; ${CHECK} -sdc ghost_clock.sdc -json ghost_clock_sdc.json"
 

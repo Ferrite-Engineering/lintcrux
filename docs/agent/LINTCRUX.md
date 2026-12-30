@@ -145,9 +145,14 @@ carries an engine's own facts, such as a CDC crossing's clock domains and
 registers (`dst_register` is the flop the crossing lands in; a
 `cdc/mixed-domain-logic` finding lists every source in `src_registers` and
 `mixed_domains`, a `cdc/reconvergence` finding names the combined signals in
-`signals`). The CDC engine's strict mode (`perEngineOptions.cdc.strict` in the
+`signals`, and a `cdc/async-reset-from-logic` finding names the net on the
+flop's asynchronous pin in `net` and what it is computed from in `sources`).
+The CDC engine's strict mode (`perEngineOptions.cdc.strict` in the
 project, `--cdc-strict` on the command line) adds `cdc/missing-async-reg`; a
-person turns it on, not the agent. When several engines report the same thing, the finding appears
+person turns it on, not the agent. Held test pins (`testModePins` in the
+project, `--test-mode` on the command line, or an SDC `set_case_analysis` on a
+port) are constants to the CDC and checkrtl engines, so a reset synchronizer's
+test bypass stops being reported; a person declares them, not the agent. When several engines report the same thing, the finding appears
 once: `engineId` is the engine whose finding was kept, `raw.also_reported_by`
 lists the others, and their locations are in `relatedLocations`. Counts,
 `total` and paging count it once. Cite every engine that reported it.

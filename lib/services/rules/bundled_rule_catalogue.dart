@@ -18,6 +18,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'cdc/logic-before-sync': 'error',
   'cdc/missing-async-reg': 'warning',
   'cdc/reconvergence': 'warning',
+  'cdc/async-reset-from-logic': 'warning',
   'cdc/reviewed-crossing': 'note',
   'cdc/unsupported-sources': 'error',
   'cdc/needs-slang-frontend': 'error',
@@ -763,6 +764,8 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Strict mode only: a synchronizer stage does not carry the ASYNC_REG attribute, so nothing marks the chain as a synchronizer for synthesis and timing.',
   'cdc/reconvergence':
       'Signals synchronized separately from one clock domain are combined in the other, so they can arrive in different cycles and the combination can take a value the source never had.',
+  'cdc/async-reset-from-logic':
+      "A flop's asynchronous set, reset or clear is driven through logic rather than straight by a flop or a port, so a glitch on that logic can set or clear the flop at a time no clock edge decides. An inverter or a buffer is allowed, and a held test pin counts as a constant.",
   'cdc/reviewed-crossing':
       "An unprotected crossing that a cdc.yaml waive rule covers, reported as a note that carries the rule's reason.",
   'cdc/unsupported-sources':

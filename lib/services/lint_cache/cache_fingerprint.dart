@@ -81,6 +81,9 @@ class CacheFingerprint {
       // Absent when there are none, so every existing key is unchanged.
       if (request.parameters.isNotEmpty)
         'parameters': _sortMap(request.parameters),
+      // The same: absent when no test pin is held.
+      if (request.testModePins.isNotEmpty)
+        'testModePins': _sortMap(request.testModePins),
       'topModule': request.topModule,
       'language': request.language.name,
       // Binary resolution.

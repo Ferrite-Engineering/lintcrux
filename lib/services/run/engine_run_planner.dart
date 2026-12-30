@@ -147,6 +147,7 @@ class EngineRunPlanner {
             options: project.perEngineOptions[engine.id] ?? const {},
             projectRoot: project.rootPath,
             constraintFiles: project.constraintFiles,
+            testModePins: project.testModePins,
             // A plugin engine (checkrtl in Yosys) gets the host's binary
             // setting beside its own, which names the plugin file.
             hostBinary: switch (engine.capabilities.pluginOf) {

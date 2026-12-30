@@ -17,6 +17,7 @@ import 'package:lintcrux/services/engines/cdc/cdc_netlist_reader.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_offload.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
 import 'package:lintcrux/services/engines/cdc/sv_package_use.dart';
+import 'package:lintcrux/services/engines/test_mode_pins.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
 import 'package:lintcrux/services/violations/finding_merge.dart';
@@ -357,6 +358,9 @@ class CdcEngine implements LintEngine {
     for (final reconvergence in cdc.reconvergences) {
       yield counted(_reconvergenceFor(reconvergence, fallback, paths, module));
     }
+    for (final control in cdc.asyncControls) {
+      yield counted(asyncResetFromLogicFor(control, fallback, paths, module));
+    }
 
     // ── Say what was analysed, even when nothing was wrong ────────────────
     //
@@ -381,6 +385,9 @@ class CdcEngine implements LintEngine {
     // or reports a rule added in 2.1: a baseline frozen earlier holds this
     // note in its earlier words, and a design whose findings did not change
     // must not report it as new.
+    final held = <String>[
+      for (final e in cdc.heldPins.entries) '${e.key}=${e.value}',
+    ].join(', ');
     final breakdown = strict || byRule.keys.any(rulesAddedIn21.contains)
         ? ' Findings by rule: '
               '${<String>[for (final e in byRule.entries) '${e.value} ${e.key}'].join(', ')}'
@@ -398,6 +405,7 @@ class CdcEngine implements LintEngine {
           '${cdc.crossings.length} crossing(s), $unsafe unsafe'
           '${reviewed > 0 ? ', $reviewed reviewed' : ''}.'
           '$breakdown'
+          '${held.isEmpty ? '' : ' Test pins held: $held.'}'
           '${slang ? ' SystemVerilog was read with yosys-slang.' : ''}',
       location: fallback,
       raw: <String, dynamic>{
@@ -408,7 +416,76 @@ class CdcEngine implements LintEngine {
         'reconvergences': cdc.reconvergences.length,
         'by_rule': byRule,
         'strict': strict,
+        if (cdc.heldPins.isNotEmpty) 'held_pins': cdc.heldPins,
       },
+    );
+  }
+
+  /// The rule id of [asyncResetFromLogicFor].
+  static const String asyncResetFromLogicRule = 'cdc/async-reset-from-logic';
+
+  /// The finding for a flop whose asynchronous set, reset or clear is driven
+  /// by logic that can glitch ([CdcAsyncControlFromLogic]).
+  ///
+  /// A warning: the logic glitches only when two of its inputs change
+  /// together, which a design can rule out by construction, and the fix is
+  /// often a held test pin rather than a change to the RTL. Located at the
+  /// flop; `merge_key` `reset/reg:<module>.<flop>`, the key the checkrtl
+  /// engine puts on its `rstglitch` finding for the same flop, so the two
+  /// are one row.
+  @visibleForTesting
+  Violation asyncResetFromLogicFor(
+    CdcAsyncControlFromLogic control,
+    SourceLocation fallback,
+    YosysSpanPathResolver paths,
+    String? module,
+  ) {
+    final flop = control.destName == null
+        ? 'a flop'
+        : 'the flop `${control.destName}`';
+    final (what, verb) = switch (control.role) {
+      CdcAsyncPinRole.reset => ('reset', 'resets'),
+      CdcAsyncPinRole.set => ('set', 'sets'),
+      CdcAsyncPinRole.setOrReset => ('set or reset', 'sets or resets'),
+    };
+    final net = control.netName == null
+        ? 'an unnamed net'
+        : '`${control.netName}`';
+    final sources = <String>[
+      for (final s in control.sources)
+        if (s == null) 'an unnamed signal' else '`$s`',
+    ];
+    final from = sources.isEmpty
+        ? ''
+        : ', computed from ${_list(sources)}'
+              '${control.sourcesTruncated ? ' and more' : ''}';
+    final raw = <String, dynamic>{
+      'dst_register': control.registerPath,
+      'pin': control.pin,
+      'role': control.role.name,
+      if (control.netName case final String n) ...<String, dynamic>{
+        'net': n,
+        // The field the NetCrux cross-probe reads.
+        'path': n,
+      },
+      'sources': <String?>[...control.sources],
+      if (_mergeKey('reset', module, control.destName) case final String key)
+        MergeKey.rawKey: key,
+    };
+    return Violation(
+      engineId: id,
+      ruleId: asyncResetFromLogicRule,
+      severity: Severity.warning,
+      message:
+          'The asynchronous $what of $flop is driven through logic by '
+          '$net$from. When two of its inputs change together the logic can '
+          'glitch, and the glitch $verb the '
+          'flop at a time no clock edge decides. Drive the pin straight from '
+          'a flop or a port, through at most an inverter or a buffer; a test '
+          'pin held in test mode can be declared with testModePins or '
+          '--test-mode.',
+      location: _toLocation(control.span, paths) ?? fallback,
+      raw: raw,
     );
   }
 
@@ -429,6 +506,7 @@ class CdcEngine implements LintEngine {
     'cdc/logic-before-sync',
     'cdc/missing-async-reg',
     'cdc/reconvergence',
+    asyncResetFromLogicRule,
   };
 
   /// The finding for a flop whose input logic mixes clock domains: one per
@@ -865,6 +943,7 @@ class CdcEngine implements LintEngine {
           topModule: request.topModule,
           reader: netlistReader,
           analysis: analysisFor(request),
+          heldPins: heldTestPinsFor(request),
         ),
       );
       _activeRead = task;
@@ -887,6 +966,7 @@ class CdcEngine implements LintEngine {
     required String? topModule,
     required CdcNetlistReader reader,
     required CdcDomainAnalysis analysis,
+    required Map<String, int> heldPins,
   }) => () {
     final NetlistModel model;
     try {
@@ -898,7 +978,7 @@ class CdcEngine implements LintEngine {
     }
     final top = topModule != null ? model.modules[topModule] : model.topModule;
     return _NetlistOutcome.analysed(
-      analysis.analyze(model, topModuleName: topModule),
+      analysis.analyze(model, topModuleName: topModule, heldPins: heldPins),
       designSrc: top?.attributes['src'],
     );
   };

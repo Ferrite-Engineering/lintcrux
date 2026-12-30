@@ -41,6 +41,7 @@ class LintProject {
     this.customRegexRules = const <CustomRegexRule>[],
     this.sourceFileProvenance = const <String, String>{},
     this.constraintFiles = const <String>[],
+    this.testModePins = const <String, int>{},
     this.projectId,
   });
 
@@ -140,6 +141,18 @@ class LintProject {
   /// the empty default unchanged.
   final List<String> constraintFiles;
 
+  /// Test pins held at a constant during test, port name to 0 or 1: the
+  /// `testModePins` key of the `.lintcrux` file (`--test-mode` adds to it
+  /// for one run).
+  ///
+  /// The cdc engine treats each as a constant, so logic it decides (a reset
+  /// synchronizer's test bypass, `rst_n_sync | test_mode`) is not logic on
+  /// an asynchronous reset, and the checkrtl engine is handed each as
+  /// `-testmode <port>=<value>`. An SDC `set_case_analysis` on a port holds
+  /// it too, beneath this map. Older `.lintcrux` files load with the empty
+  /// default unchanged.
+  final Map<String, int> testModePins;
+
   /// The project's identity across machines: the `projectId` key of the
   /// `.lintcrux` file, or `null` when the file declares none.
   ///
@@ -181,6 +194,7 @@ class LintProject {
     List<CustomRegexRule>? customRegexRules,
     Map<String, String>? sourceFileProvenance,
     List<String>? constraintFiles,
+    Map<String, int>? testModePins,
     String? projectId,
   }) {
     return LintProject(
@@ -200,6 +214,7 @@ class LintProject {
       customRegexRules: customRegexRules ?? this.customRegexRules,
       sourceFileProvenance: sourceFileProvenance ?? this.sourceFileProvenance,
       constraintFiles: constraintFiles ?? this.constraintFiles,
+      testModePins: testModePins ?? this.testModePins,
       projectId: projectId ?? this.projectId,
     );
   }
@@ -224,6 +239,7 @@ class LintProject {
         _listEq(other.customRegexRules, customRegexRules) &&
         _mapEq(other.sourceFileProvenance, sourceFileProvenance) &&
         _listEq(other.constraintFiles, constraintFiles) &&
+        _mapEq(other.testModePins, testModePins) &&
         other.projectId == projectId;
   }
 
@@ -260,6 +276,7 @@ class LintProject {
       Object.hashAll(customRegexRules),
       hashMap(sourceFileProvenance),
       Object.hashAll(constraintFiles),
+      hashMap(testModePins),
       projectId,
     );
   }

@@ -250,6 +250,42 @@ void main() {
       );
     });
 
+    test('by default the held test pins reach checkrtl as -testmode, an SDC '
+        'set_case_analysis beneath the project', () async {
+      final sdc = File(p.join(_scratch.path, 'held.sdc'))
+        ..writeAsStringSync(
+          'set_case_analysis 1 [get_ports scan_en]\n'
+          'set_case_analysis 1 [get_ports test_mode]\n'
+          // Not a plain port name: holds nothing.
+          'set_case_analysis 0 [get_ports {dbg*}]\n',
+        );
+      final yosys = _StubYosys(<_Answer>[_twoFlop]);
+      await CheckrtlEngine(processRunner: yosys, tempDirectory: _scratch)
+          .run(
+            _request().copyWith(
+              testModePins: const <String, int>{'test_mode': 0},
+              constraintFiles: <String>[sdc.path],
+            ),
+          )
+          .toList();
+      expect(
+        _scriptOf(yosys.calls.single),
+        contains(
+          '-max-violations 0 -testmode scan_en=1 -testmode test_mode=0 '
+          '-json ',
+        ),
+      );
+    });
+
+    test('by default, with no held test pin, no -testmode', () async {
+      final yosys = _StubYosys(<_Answer>[_twoFlop]);
+      await CheckrtlEngine(
+        processRunner: yosys,
+        tempDirectory: _scratch,
+      ).run(_request()).toList();
+      expect(_scriptOf(yosys.calls.single), isNot(contains('-testmode')));
+    });
+
     test(
       'a hook argument a script cannot carry fails before Yosys starts',
       () async {

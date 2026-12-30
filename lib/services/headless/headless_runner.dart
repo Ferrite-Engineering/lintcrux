@@ -290,6 +290,17 @@ class HeadlessRunner {
       );
     }
 
+    // ── 2e. Add --test-mode ────────────────────────────────────────
+    // On top of the project's own testModePins, as --param is.
+    if (args.testModePins.isNotEmpty) {
+      project = project.copyWith(
+        testModePins: <String, int>{
+          ...project.testModePins,
+          ...args.testModePins,
+        },
+      );
+    }
+
     // ── 3. Plan the run ────────────────────────────────────────────
     const planner = EngineRunPlanner();
     final plan = planner.plan(

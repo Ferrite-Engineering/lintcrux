@@ -87,6 +87,26 @@ void main() {
     }
   });
 
+  test('every request carries the project held test pins', () {
+    const held = LintProject(
+      name: 'board',
+      rootPath: '/repo',
+      sourceFiles: <String>['/repo/top.sv'],
+      testModePins: <String, int>{'test_mode': 0},
+    );
+    final plan = planner.plan(
+      project: held,
+      registry: registry,
+      binaryConfigFor: binaryFor,
+    );
+    expect(plan.pairs, isNotEmpty);
+    for (final pair in plan.pairs) {
+      expect(pair.request.testModePins, <String, int>{
+        'test_mode': 0,
+      }, reason: pair.engine.id);
+    }
+  });
+
   test(
     'every request carries the project constraint files, and only those',
     () {

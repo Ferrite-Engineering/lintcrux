@@ -99,3 +99,31 @@ these cases (the line is the `always_ff` that writes the flop):
 | `cdc_reconv_bus.sv` | b2 | 29 | `b2m` | silent: a Gray counter synchronized bit by bit |
 | `cdc_reconv_bus.sv` | r1 | 35 | `q[2]` | `cdc/reconvergence`: `x_a` and `y_a` synchronized separately (line 34) and combined |
 | `cdc_reconv_bus.sv` | d1 | 39 | `xm2` | silent: `x_a` synchronized a second time, never combined with the first copy; not a rule of the cdc engine |
+
+# Asynchronous set, reset and clear driven by logic (issue #61)
+
+| File | Role |
+|---|---|
+| `arst_combo.sv` | The reproduction attached to issue #61 by its reporter, kept byte for byte so its line numbers stay the ones the issue cites |
+| `arst_extra.sv` | Written for LintCrux next to it: a clear from one flop and a port (a reset synchronizer with a test bypass), a set from two flops, and a reset through an inverter of the synchronizer |
+| `arst_extra_held.sdc` | `set_case_analysis 0` on `test_mode`: the same design in test mode |
+| `arst_combo.yosys.json`, `arst_extra.yosys.json` | `read_verilog -sv <file>; hierarchy -check -top <top>; proc; flatten; write_json`, Yosys 0.70+post (git sha1 0c11ea098) |
+| `arst_combo.slang.json`, `arst_extra.slang.json` | The same with `read_slang <file> --top <top>` in place of `read_verilog -sv`, Yosys 0.72+19 (git sha1 d7ebcc3a7) with yosys-slang, OSS CAD Suite 2026-12-16 |
+
+Every path in the JSON documents was cut to the file's base name after
+generation; nothing else was edited. The built-in reader folds the inverter
+of `assign clr1_n = ~(fa & fb)` into the reset's polarity, so its `$adff`
+reads the AND and `clr1_n` is the inverter's output; yosys-slang writes each
+flop as an `$aldff` whose `ALOAD` is the net the RTL names.
+
+Expected results, derived from the RTL (the line is the `always_ff` that
+writes the flop); the rule is `cdc/async-reset-from-logic`:
+
+| File | Case | Line | Flop | Expected |
+|---|---|---|---|---|
+| `arst_combo.sv` | 0 | 20 | `q[0]` | silent: cleared by the synchronizer's flop |
+| `arst_combo.sv` | 1 | 26 | `q[1]` | reported: cleared by `clr1_n`, logic of `fa` and `fb` |
+| `arst_combo.sv` | 2 | 32 | `q[2]` | reported: cleared by `clr2_n`, logic of the synchronizer (`rs[1]`) and `fa` |
+| `arst_extra.sv` | 3 | 24 | `q[0]` | reported: cleared by `clr3_n`, logic of the synchronizer and the port `test_mode`; silent with `test_mode` held at 0 or 1 |
+| `arst_extra.sv` | 4 | 30 | `q[1]` | reported: set by `set4`, logic of `fa` and `fb` |
+| `arst_extra.sv` | 5 | 36 | `q[2]` | silent: reset through an inverter of the synchronizer |

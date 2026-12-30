@@ -250,6 +250,39 @@ void main() {
       });
     });
 
+    group('--test-mode', () {
+      test('is empty by default', () {
+        expect(parser.parse(const []).args!.testModePins, isEmpty);
+      });
+
+      test('repeats, PORT=0|1 each, a bare PORT held at 1', () {
+        final r = parser.parse(const [
+          '--test-mode',
+          'test_mode=0',
+          '--test-mode',
+          'scan_en',
+          'a.sv',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.testModePins, {'test_mode': 0, 'scan_en': 1});
+        expect(r.args!.paths, ['a.sv']);
+        expect(r.args, isNot(parser.parse(const ['a.sv']).args));
+      });
+
+      test('a malformed one is a usage error, not a dropped pin', () {
+        for (final bad in ['t=2', 't=', '=1', 'a b', '1t', 't[0]=1', 't=x']) {
+          final r = parser.parse(['--test-mode', bad, 'a.sv']);
+          expect(r.isSuccess, isFalse, reason: bad);
+          expect(r.error, contains('--test-mode'), reason: bad);
+        }
+      });
+
+      test('is documented', () {
+        expect(parser.usage, contains('--test-mode'));
+        expect(parser.usage, contains('-testmode'));
+      });
+    });
+
     group('--relative-to', () {
       test('is absent by default, leaving the project root', () {
         expect(parser.parse(const []).args!.relativeTo, isNull);

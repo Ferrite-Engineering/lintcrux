@@ -4,6 +4,7 @@
 import 'dart:math' show min;
 
 import 'package:crux_netlist/crux_netlist.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_async_cone.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_clock_resolver.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
 import 'package:meta/meta.dart';
@@ -413,6 +414,82 @@ class CdcReconvergence {
       '$destRegisterPath)';
 }
 
+/// What asserting an asynchronous control pin does to its flop, as far as
+/// the netlist says.
+enum CdcAsyncPinRole {
+  /// The flop is cleared: a reset (`$adff` resetting to zero, an `$aldff`
+  /// loading zero) or the `CLR` pin of a `$dffsr`.
+  reset,
+
+  /// The flop is set: an `$adff` resetting to ones, an `$aldff` loading ones,
+  /// or the `SET` pin of a `$dffsr`.
+  set,
+
+  /// The flop takes a value that is neither all zeros nor all ones, or one
+  /// the netlist does not give.
+  setOrReset,
+}
+
+/// A flop whose asynchronous set, reset or clear is driven by combinational
+/// logic rather than straight by a flop or a port.
+///
+/// A glitch on that logic, two of its inputs changing together, sets or
+/// clears the flop at a time no clock edge decides, and nothing filters it.
+/// An inverter or a buffer cannot glitch and is allowed; so is logic whose
+/// every input but one is a constant, a held test pin included (see
+/// [CdcDomainAnalysis.analyze]'s `heldPins`). This is the reading of
+/// Vivado's `report_methodology` LUTAR-1: anything but an inverter or a
+/// buffer between the first flop or port and the pin, so a clear computed
+/// from one register and a port (`rst_n_sync | test_mode`) is reported
+/// unless the port is held.
+@immutable
+class CdcAsyncControlFromLogic {
+  /// Creates a record.
+  const CdcAsyncControlFromLogic({
+    required this.registerPath,
+    required this.pin,
+    required this.role,
+    required this.sources,
+    this.netName,
+    this.destName,
+    this.span,
+    this.sourcesTruncated = false,
+  });
+
+  /// The flop's cell path.
+  final String registerPath;
+
+  /// The Yosys pin: `ARST` (`$adff`), `SET` or `CLR` (`$dffsr`), `ALOAD`
+  /// (`$aldff`, which is how yosys-slang writes an asynchronous reset).
+  final String pin;
+
+  /// What asserting the pin does.
+  final CdcAsyncPinRole role;
+
+  /// The name of the net on the pin (seen back through inverters and
+  /// buffers to the first declared name), or `null` when it has only a
+  /// generated one.
+  final String? netName;
+
+  /// The flops and ports the logic is computed from, by name (an unnamed one
+  /// as `null`), sorted, held test pins left out.
+  final List<String?> sources;
+
+  /// Whether the walk back from the pin stopped at its bound before it
+  /// reached every flop and port: [sources] is then a part of them.
+  final bool sourcesTruncated;
+
+  /// The flop's name, as [CdcCrossing.destName].
+  final String? destName;
+
+  /// Where the flop was written: the position the finding reports.
+  final CdcSourceSpan? span;
+
+  @override
+  String toString() =>
+      'CdcAsyncControlFromLogic($registerPath.$pin <- $netName $sources)';
+}
+
 /// Result of one CDC pass.
 @immutable
 class CdcAnalysisResult {
@@ -422,8 +499,18 @@ class CdcAnalysisResult {
     required this.crossings,
     this.diagnostics = const <String>[],
     this.reconvergences = const <CdcReconvergence>[],
+    this.asyncControls = const <CdcAsyncControlFromLogic>[],
+    this.heldPins = const <String, int>{},
     this.moduleName,
   });
+
+  /// Every flop whose asynchronous set, reset or clear is driven by logic,
+  /// in cell-path order. Found in a design of one clock domain too.
+  final List<CdcAsyncControlFromLogic> asyncControls;
+
+  /// The test pins held at a constant for this pass, by port name, that are
+  /// input ports of the analysed module.
+  final Map<String, int> heldPins;
 
   /// Recovered clock domains, in discovery order.
   final List<CdcClockDomain> domains;
@@ -1005,7 +1092,18 @@ class CdcDomainAnalysis {
   }
 
   /// Analyses [topModuleName] within [netlist].
-  CdcAnalysisResult analyze(NetlistModel netlist, {String? topModuleName}) {
+  ///
+  /// [heldPins] are the project's test pins held at a constant (port name to
+  /// 0 or 1, from `testModePins`, `--test-mode` or an SDC
+  /// `set_case_analysis`): each is a constant to the asynchronous-control
+  /// check, so logic it decides stops counting as logic. A name that is not
+  /// an input port of the module is said in a diagnostic, never dropped
+  /// silently.
+  CdcAnalysisResult analyze(
+    NetlistModel netlist, {
+    String? topModuleName,
+    Map<String, int> heldPins = const <String, int>{},
+  }) {
     final elaborated = topModuleName != null
         ? netlist.modules[topModuleName]
         : netlist.topModule;
@@ -1021,6 +1119,34 @@ class CdcDomainAnalysis {
     final diagnostics = <String>[];
     final netNames = _netNamesByBit(module);
     final bitIndexOf = _bitIndexByBit(module, netNames);
+
+    // ── Step 0: asynchronous controls driven by logic ─────────────────────
+    //
+    // Before the domains, because it is not about crossings: a design with
+    // one clock has flops whose clear can glitch too.
+    final held = <String, int>{};
+    final heldBits = <int, bool>{};
+    for (final MapEntry(key: name, :value) in heldPins.entries) {
+      final port = module.ports[name];
+      if (port == null || port.direction != PortDirection.input) {
+        diagnostics.add(
+          'the test pin `$name` is not an input port of `${module.name}`, '
+          'so it is not held',
+        );
+        continue;
+      }
+      held[name] = value;
+      for (final bit in bitsOf(port.bits)) {
+        heldBits[bit] = value != 0;
+      }
+    }
+    final asyncControls = _asyncControlsFromLogic(
+      module,
+      heldBits,
+      netNames,
+      _flopNamesByBit(module),
+      diagnostics,
+    );
 
     // ── Step 1: registers, and the clock each is driven by ────────────────
     final registers = <String, CdcRegister>{};
@@ -1076,6 +1202,8 @@ class CdcDomainAnalysis {
         domains: domains,
         crossings: const <CdcCrossing>[],
         diagnostics: diagnostics,
+        asyncControls: asyncControls,
+        heldPins: Map<String, int>.unmodifiable(held),
         moduleName: module.name,
       );
     }
@@ -1518,8 +1646,146 @@ class CdcDomainAnalysis {
       crossings: List.unmodifiable(crossings),
       diagnostics: List.unmodifiable(diagnostics),
       reconvergences: List.unmodifiable(reconvergences),
+      asyncControls: asyncControls,
+      heldPins: Map<String, int>.unmodifiable(held),
       moduleName: module.name,
     );
+  }
+
+  /// The Yosys cells whose every output is a combinational function of
+  /// their inputs, all on `Y`. The walk back from an asynchronous pin goes
+  /// through these and stops at anything else: a flop, a latch, a memory, a
+  /// black box, a port.
+  static const Set<String> combinationalCells = <String>{
+    r'$not', r'$pos', r'$neg', r'$buf', r'$and', r'$or', r'$xor', //
+    r'$xnor', r'$reduce_and', r'$reduce_or', r'$reduce_xor', r'$reduce_xnor',
+    r'$reduce_bool', r'$logic_not', r'$logic_and', r'$logic_or', r'$mux',
+    r'$pmux', r'$bmux', r'$bwmux', r'$demux', r'$eq', r'$ne', r'$eqx',
+    r'$nex', r'$lt', r'$le', r'$gt', r'$ge', r'$add', r'$sub', r'$mul',
+    r'$div', r'$mod', r'$divfloor', r'$modfloor', r'$pow', r'$shl', r'$shr',
+    r'$sshl', r'$sshr', r'$shift', r'$shiftx', r'$lut', r'$sop', r'$_BUF_',
+    r'$_NOT_', r'$_AND_', r'$_NAND_', r'$_OR_', r'$_NOR_', r'$_XOR_',
+    r'$_XNOR_', r'$_ANDNOT_', r'$_ORNOT_', r'$_MUX_', r'$_NMUX_', r'$_AOI3_',
+    r'$_OAI3_', r'$_AOI4_', r'$_OAI4_', r'$_MUX4_', r'$_MUX8_', r'$_MUX16_',
+  };
+
+  /// The asynchronous control pins of a register cell type: `ARST` of the
+  /// `$adff` family, `SET` and `CLR` of the `$dffsr` family, `ALOAD` of the
+  /// `$aldff` family. Empty for every other type.
+  static List<String> asyncPinsOf(String cellType) {
+    if (cellType.startsWith(r'$adff')) return const <String>['ARST'];
+    if (cellType.startsWith(r'$dffsr')) return const <String>['SET', 'CLR'];
+    if (cellType.startsWith(r'$aldff')) return const <String>['ALOAD'];
+    return const <String>[];
+  }
+
+  /// How many net bits the walk back from one asynchronous pin visits
+  /// before it stops. A reset is normally a few gates deep; the bound only
+  /// stops a walk through a pathological cone, and a stopped walk still
+  /// reports the pin (a cone that large is not an inverter).
+  static const int _maxAsyncConeBits = AsyncConeEvaluator.defaultMaxBits;
+
+  /// Every flop of [module] whose asynchronous control pin is driven by
+  /// logic that can glitch, given the [heldBits] held at a constant.
+  static List<CdcAsyncControlFromLogic> _asyncControlsFromLogic(
+    Module module,
+    Map<int, bool> heldBits,
+    Map<int, String> netNames,
+    Map<int, String> flopNames,
+    List<String> diagnostics,
+  ) {
+    final cone = AsyncConeEvaluator(
+      module,
+      heldBits: heldBits,
+      combinationalCells: combinationalCells,
+    );
+    final registerBits = <int>{
+      for (final cell in module.cells.values)
+        if (isRegister(cell.type)) ...bitsOf(cell.connections['Q']),
+    };
+    String? sourceName(int bit) => registerBits.contains(bit)
+        ? _bitsName(<int>[bit], module, flopNames)
+        : _bitsName(<int>[bit], module, netNames);
+
+    final out = <CdcAsyncControlFromLogic>[];
+    final names = module.cells.keys.toList()..sort();
+    for (final name in names) {
+      final cell = module.cells[name]!;
+      final pins = asyncPinsOf(cell.type);
+      for (final pin in pins) {
+        final bits = cell.connections[pin] ?? const <BitRef>[];
+        final glitching = <int>[];
+        final leaves = <int>{};
+        var truncated = false;
+        for (final ref in bits) {
+          final value = cone.evaluate(ref);
+          if (!value.canGlitch) continue;
+          if (ref is NetBit) glitching.add(ref.netId);
+          leaves.addAll(value.leaves);
+          truncated = truncated || value.truncated;
+        }
+        if (glitching.isEmpty) continue;
+        if (truncated) {
+          diagnostics.add(
+            '$name: the logic on its asynchronous $pin pin is larger than '
+            '$_maxAsyncConeBits net bits; the sources named are a part of '
+            'them',
+          );
+        }
+        final sources = <String?>{
+          for (final b in leaves) sourceName(b),
+        }.toList()..sort((a, b) => (a ?? '￿').compareTo(b ?? '￿'));
+        out.add(
+          CdcAsyncControlFromLogic(
+            registerPath: name,
+            pin: pin,
+            role: _roleOf(cell, pin),
+            netName: cone.declaredName(glitching.first, netNames),
+            sources: List<String?>.unmodifiable(sources),
+            sourcesTruncated: truncated,
+            destName: _bitsName(
+              bitsOf(cell.connections['Q']),
+              module,
+              flopNames,
+            ),
+            span: CdcSourceSpan.parse(cell.attributes['src']),
+          ),
+        );
+      }
+    }
+    return List<CdcAsyncControlFromLogic>.unmodifiable(out);
+  }
+
+  /// What asserting [pin] of [cell] does: from the pin for a `$dffsr`, from
+  /// the constant loaded for an `$aldff`, from the `ARST_VALUE` parameter
+  /// for an `$adff`.
+  static CdcAsyncPinRole _roleOf(Cell cell, String pin) {
+    switch (pin) {
+      case 'SET':
+        return CdcAsyncPinRole.set;
+      case 'CLR':
+        return CdcAsyncPinRole.reset;
+      case 'ALOAD':
+        final loaded = cell.connections['AD'] ?? const <BitRef>[];
+        if (loaded.isNotEmpty &&
+            loaded.every(
+              (b) => b == const ConstantBit(ConstantBitValue.zero),
+            )) {
+          return CdcAsyncPinRole.reset;
+        }
+        if (loaded.isNotEmpty &&
+            loaded.every((b) => b == const ConstantBit(ConstantBitValue.one))) {
+          return CdcAsyncPinRole.set;
+        }
+        return CdcAsyncPinRole.setOrReset;
+      default:
+        final value = cell.parameters['ARST_VALUE']?.trim();
+        if (value == null || value.isEmpty) return CdcAsyncPinRole.setOrReset;
+        if (RegExp(r'^0+$').hasMatch(value)) return CdcAsyncPinRole.reset;
+        // The value is as wide as the flop: all ones sets every bit.
+        if (RegExp(r'^1+$').hasMatch(value)) return CdcAsyncPinRole.set;
+        return CdcAsyncPinRole.setOrReset;
+    }
   }
 
   /// The most stages a synchronizer chain walk follows, the stage the

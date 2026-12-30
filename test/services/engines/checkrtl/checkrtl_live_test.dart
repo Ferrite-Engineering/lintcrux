@@ -241,6 +241,81 @@ void main() {
     expect(out.single.raw[Violation.analysisFailedKey], isTrue);
   });
 
+  test('held test pins reach checkrtl as -testmode: the test bypass of the '
+      'reset synchronizer stops being reported', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final source = _copy(<String>['arst_extra.sv']).single;
+    LintRunRequest request({Map<String, int> held = const <String, int>{}}) =>
+        LintRunRequest(
+          sourceFiles: <String>[source],
+          binary: EngineBinaryConfig(
+            source: EngineBinarySource.custom,
+            path: _plugin,
+          ),
+          hostBinary: EngineBinaryConfig(
+            source: EngineBinarySource.custom,
+            path: _yosys,
+          ),
+          language: HdlLanguage.systemVerilog,
+          topModule: 'arst_extra',
+          projectRoot: _work.path,
+          testModePins: held,
+        );
+    Set<String> resets(List<Violation> out) => <String>{
+      for (final v in out)
+        if (v.ruleId == 'checkrtl/rstglitch')
+          '${v.raw['checkrtl.kind']}@${v.location.line}',
+    };
+    // Case 3 (line 24) is cleared from one register and the port test_mode;
+    // case 4 (line 30) is set from two registers.
+    final free = await CheckrtlEngine().run(request()).toList();
+    expect(resets(free), <String>{'gated@24', 'computed@30'});
+    final held = await CheckrtlEngine()
+        .run(request(held: const <String, int>{'test_mode': 0}))
+        .toList();
+    expect(resets(held), <String>{'computed@30'});
+  });
+
+  test(
+    'headless: cdc and checkrtl report each reset from logic once',
+    () async {
+      final skip = _skip();
+      if (skip != null) {
+        markTestSkipped(skip);
+        return;
+      }
+      final source = _copy(<String>['arst_extra.sv']).single;
+      final result = await HeadlessRunner(registry: defaultEngineRegistry())
+          .run(
+            CliArgs(
+              paths: <String>[source],
+              topModule: 'arst_extra',
+              engineIds: const <String>['cdc', 'checkrtl'],
+              engineBinaryPaths: <String, String>{
+                'yosys': _yosys,
+                'checkrtl': _plugin!,
+              },
+            ),
+          );
+      expect(result.problems, isEmpty);
+      for (final bit in <String>['q[0]', 'q[1]']) {
+        final rows = result.violations
+            .where((v) => MergeKey.of(v) == 'reset/reg:arst_extra.$bit')
+            .toList();
+        expect(rows, hasLength(1), reason: bit);
+        expect(rows.single.engineId, 'cdc');
+        expect(rows.single.ruleId, 'cdc/async-reset-from-logic');
+        expect(rows.single.raw[FindingMerge.alsoReportedByKey], <String>[
+          'checkrtl',
+        ]);
+      }
+    },
+  );
+
   test('headless: cdc and checkrtl report the crossing into q once', () async {
     final skip = _skip();
     if (skip != null) {

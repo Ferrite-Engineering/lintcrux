@@ -1,0 +1,36 @@
+{
+  "rules": ["cdc", "cdcbus", "cdcdup", "clkdata", "clkedge", "clkgate", "looppath", "rdc", "reconv", "rstclk", "rstglitch", "rstmix", "rstsync"],
+  "summary": {"violations": 2, "waived": 0, "rules": [
+    {"rule": "cdc", "severity": "error", "description": "a signal that crosses to another clock domain without a synchronizer", "violations": 0, "waived": 0},
+    {"rule": "cdcbus", "severity": "error", "description": "bits of a bus synchronized one by one and then looked at together", "violations": 0, "waived": 0},
+    {"rule": "cdcdup", "severity": "warning", "description": "one signal synchronized into one clock in more than one place", "violations": 0, "waived": 0},
+    {"rule": "clkdata", "severity": "warning", "description": "a clock sampled as data, or a clock computed from register outputs", "violations": 0, "waived": 0},
+    {"rule": "clkedge", "severity": "warning", "description": "flip-flops on both edges of one clock in a module", "violations": 0, "waived": 0},
+    {"rule": "clkgate", "severity": "error", "description": "a clock gated by an enable that no latch holds, or that the wrong latch holds", "violations": 0, "waived": 0},
+    {"rule": "looppath", "severity": "error", "description": "a clock or an asynchronous reset that goes through a combinational loop", "violations": 0, "waived": 0},
+    {"rule": "rdc", "severity": "error", "description": "a signal that crosses to another reset domain without a synchronizer", "violations": 0, "waived": 0},
+    {"rule": "reconv", "severity": "error", "description": "signals synchronized separately from one clock domain and then combined", "violations": 0, "waived": 0},
+    {"rule": "rstclk", "severity": "error", "description": "an asynchronous set or reset that is also used as a clock", "violations": 0, "waived": 0},
+    {"rule": "rstglitch", "severity": "error", "description": "an asynchronous reset computed from two or more register outputs", "violations": 2, "waived": 0},
+    {"rule": "rstmix", "severity": "warning", "description": "one reset signal used with both polarities in a module", "violations": 0, "waived": 0},
+    {"rule": "rstsync", "severity": "error", "description": "an asynchronous reset that reaches flip-flops without a reset synchronizer of their clock", "violations": 0, "waived": 0}
+  ]},
+  "flip_flop_bits": 7,
+  "clocks": [
+    {"name": "clk", "bits": 7, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []}
+  ],
+  "unknown_clock_bits": 0,
+  "resets": [
+    {"name": "arst_n", "type": "asynchronous", "bits": 3, "active_high_bits": 1, "active_low_bits": 2},
+    {"name": "{fb, fa}", "type": "asynchronous", "bits": 1, "active_high_bits": 1, "active_low_bits": 0},
+    {"name": "{test_mode, arst_n}", "type": "asynchronous", "bits": 1, "active_high_bits": 0, "active_low_bits": 1}
+  ],
+  "no_reset_bits": 2,
+  "modules": [
+    {"name": "arst_extra", "wire_bits": 28, "nodes": 26, "unknown_direction_bits": 0}
+  ],
+  "findings": [
+    {"rule": "rstglitch", "severity": "error", "kind": "gated", "module": "arst_extra", "wire": "q", "public": true, "width": 3, "lo": 0, "hi": 0, "range": "q [0]", "array": "", "elements": 1, "bits": 1, "port": "output", "src": "arst_extra.sv:10.24", "source_src": "", "register_src": "arst_extra.sv:24.3", "attrs": ["src", "hdlname"], "pins": ["computed from rs [1], test_mode"], "waived": false, "waiver": "", "text": "1 flip-flop bit is asynchronously reset by a signal computed from rs [1], test_mode: logic on an asynchronous reset glitches when two of its inputs change together, and a glitch resets them; this is the first of them. Fine when all but one are held while the design runs (a test bypass)"},
+    {"rule": "rstglitch", "severity": "error", "kind": "computed", "module": "arst_extra", "wire": "q", "public": true, "width": 3, "lo": 1, "hi": 1, "range": "q [1]", "array": "", "elements": 1, "bits": 1, "port": "output", "src": "arst_extra.sv:10.24", "source_src": "", "register_src": "arst_extra.sv:30.3", "attrs": ["src", "hdlname"], "pins": ["computed from fa, fb"], "waived": false, "waiver": "", "text": "1 flip-flop bit is asynchronously reset by a signal computed from the register outputs fa, fb: it can glitch, and a glitch resets them; this is the first of them. Register the reset, or make it synchronous"}
+  ]
+}

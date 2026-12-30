@@ -15,6 +15,7 @@ import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_report.dart';
+import 'package:lintcrux/services/engines/test_mode_pins.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
 import 'package:meta/meta.dart';
@@ -74,13 +75,31 @@ class CheckrtlEngine implements LintEngine {
   ///
   /// [processRunner] and [tempDirectory] are the subprocess and scratch-file
   /// seams; [argumentHook] adds `checkrtl` arguments per run (see
-  /// [CheckrtlArgumentHook]).
+  /// [CheckrtlArgumentHook]), by default [testModeArguments].
   CheckrtlEngine({
     this.processRunner = const DefaultProcessRunner(),
     this.tempDirectory,
     this.bundledBinaryResolver = const BundledBinaryResolver(),
-    this.argumentHook,
+    this.argumentHook = testModeArguments,
   });
+
+  /// The run's held test pins ([heldTestPinsFor]) as checkrtl arguments,
+  /// `-testmode <port>=<0|1>` each, by port name: the default
+  /// [argumentHook].
+  ///
+  /// checkrtl propagates a held pin as a constant, as the cdc engine does,
+  /// so a reset synchronizer with a test bypass (`rst_n_sync | test_mode`)
+  /// stops being reported by either once the pin is held. The run names its
+  /// rules with `-rule`, so `-testmode` adds no scan rule to them; a held pin
+  /// the top module does not have is a warning on checkrtl's log, and the
+  /// cdc engine says it in a `cdc/analysis-note`.
+  static List<String> testModeArguments(LintRunRequest request) {
+    final held = heldTestPinsFor(request);
+    final names = held.keys.toList()..sort();
+    return <String>[
+      for (final name in names) ...<String>['-testmode', '$name=${held[name]}'],
+    ];
+  }
 
   /// Spawns Yosys.
   final ProcessRunner processRunner;
