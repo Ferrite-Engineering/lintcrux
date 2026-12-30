@@ -177,7 +177,7 @@ Svlint has no structured output mode; LintCrux parses its default report, which 
 
 | Key | Type | Meaning |
 |---|---|---|
-| `rules` | list of strings | From LintCrux 2.1. The [netlist rules](../netlist-rules.md) this project turns on, by name (`initial-value`, or `netlist/initial-value`). Every netlist rule is off by default; with the list absent or empty the engine does not run. A name that is no rule fails the run (`netlist/unknown-rule`). |
+| `rules` | list of strings | From LintCrux 2.1. The [netlist rules](../netlist-rules.md) this project turns on, by name (`initial-value`, or `netlist/initial-value`). Every netlist rule is off by default; with the list absent or empty the engine does not run. A name that is no rule, or a value that is not a list, fails the run (`netlist/unknown-rule`). |
 | `workingDirectory` | string | As for `yosys`: the netlist engine drives Yosys and resolves memory images the same way. |
 
 The Yosys-backed engines read each source under the language the project resolved for it (a declared language, else the extension), and pass the project's `includePaths` and `defines`.

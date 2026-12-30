@@ -59,7 +59,7 @@ The engine was named on its own (`--engine netlist`, `enabledEngineIds`, or an o
 
 #### netlist/unknown-rule {#unknown-rule}
 
-`perEngineOptions.netlist.rules` names a rule the engine does not have, most often a typo. The message names the entry and lists the rules there are. No rule runs, so a misspelling is never a rule silently skipped.
+`perEngineOptions.netlist.rules` names a rule the engine does not have, most often a typo, or is not a list of names at all (`"rules": "initial-value"` instead of `"rules": ["initial-value"]`). The message names the entry, or says the value must be a list, and lists the rules there are. No rule runs, so a mistake there is never a rule silently skipped.
 
 #### netlist/unsupported-sources {#unsupported-sources}
 
