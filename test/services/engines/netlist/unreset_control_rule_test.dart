@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/services/engines/netlist/flat_netlist_reader.dart';
+import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
 import 'package:lintcrux/services/engines/netlist/unreset_control_rule.dart';
 import 'package:path/path.dart' as p;
 
@@ -82,15 +83,22 @@ void main() {
       expect(byName['vld']!.control.targetRegister, 'vld');
     });
 
-    test('sync_clear: init_q reaches a memory write enable', () {
+    test('sync_clear: init_q selects a multiplexer directly, and through a '
+        "second one reaches mem's write enable", () {
+      // By hand from sync_clear.flat.json: init_q (bit 33) is the S of
+      // $procmux$1 (sync_clear.sv:28), whose Y (bit 26) is the S of $11,
+      // whose Y (bits 27 to 30) is the EN of $memwr_v2 $12 (memory mem). Three
+      // control inputs, none masked (no flop with a reset is on the way):
+      // the first is named, the other two are counted.
       final f = UnresetControlRule.findings(
         recorded('sync_clear'),
       ).singleWhere((f) => f.register == 'init_q');
-      final types = <String>[
-        f.control.cell.type,
-        ...f.control.path.map((c) => c.type),
-      ];
-      expect(types, anyOf(contains(r'$memwr_v2'), contains(r'$mux')));
+      expect(f.control.cell.type, r'$mux');
+      expect(f.control.port, 'S');
+      expect(f.control.path, isEmpty);
+      expect(f.control.cell.src, startsWith('sync_clear.sv:28'));
+      expect(f.otherControls, 2);
+      expect(f.maskedControls, 0);
     });
 
     test('t: data reaches controls, and every one is masked by vld', () {
@@ -107,6 +115,196 @@ void main() {
       expect(f.maskedControls, 0);
       expect(f.otherControls, greaterThanOrEqualTo(1));
     });
+  });
+
+  // Which ports are control inputs, pinned one by one on a two-cell netlist
+  // written by hand: an unreset `$dff` (register `u`) whose Q (bit 10) is
+  // wired straight to one port of one cell. The expected answers are the
+  // list lintcrux#58 gives (a flop's EN, SRST, ARST, SET or CLR, the select
+  // of a $mux/$pmux/$bmux, a memory port's enable), with the port names of
+  // the Yosys internal cell library; the data, address and clock ports are
+  // not control inputs.
+  group('control inputs, one hand-written netlist each', () {
+    const muxes = <String>{r'$mux', r'$pmux', r'$bmux'};
+    const flops = <String>{
+      r'$dff',
+      r'$dffe',
+      r'$adff',
+      r'$adffe',
+      r'$sdff',
+      r'$sdffe',
+      r'$sdffce',
+      r'$dffsr',
+      r'$dffsre',
+    };
+
+    // The unreset flop `u` drives [port] of a cell of [type] (register `t`
+    // for a flop, memory `mem` for a memory), and nothing else. The target's
+    // own output (bit 11) is a module output, so a multiplexer is read.
+    FlatNetlist oneHop(String type, String port) {
+      final output = switch (type) {
+        _ when muxes.contains(type) => 'Y',
+        _ when flops.contains(type) => 'Q',
+        r'$memrd' || r'$memrd_v2' => 'DATA',
+        r'$mem' || r'$mem_v2' => 'RD_DATA',
+        _ => null,
+      };
+      return FlatNetlist(
+        module: 'h',
+        ports: const <FlatPort>[
+          FlatPort(name: 'clk', direction: 'input', bits: <int>[2]),
+          FlatPort(name: 'd', direction: 'input', bits: <int>[3]),
+          FlatPort(name: 'y', direction: 'output', bits: <int>[11]),
+        ],
+        cells: <FlatCell>[
+          const FlatCell(
+            name: r'$driver$u',
+            type: r'$dff',
+            parameters: <String, String>{'WIDTH': '1'},
+            outputs: <String>{'Q'},
+            connections: <String, List<int>>{
+              'CLK': <int>[2],
+              'D': <int>[3],
+              'Q': <int>[10],
+            },
+            src: 'h.sv:5.3',
+          ),
+          FlatCell(
+            name: r'$target',
+            type: type,
+            parameters: const <String, String>{'WIDTH': '1', 'MEMID': r'\mem'},
+            outputs: <String>{?output},
+            connections: <String, List<int>>{
+              port: const <int>[10],
+              ?output: const <int>[11],
+            },
+            src: 'h.sv:9.3',
+          ),
+        ],
+        nets: const <FlatNet>[
+          FlatNet(name: 'u', bits: <int>[10], src: 'h.sv:3.9'),
+          FlatNet(name: 't', bits: <int>[11], src: 'h.sv:4.9'),
+        ],
+      );
+    }
+
+    for (final (type, port) in <(String, String)>[
+      (r'$dffe', 'EN'),
+      (r'$adffe', 'EN'),
+      (r'$sdffe', 'EN'),
+      (r'$sdffce', 'EN'),
+      (r'$dffsre', 'EN'),
+      (r'$sdff', 'SRST'),
+      (r'$sdffe', 'SRST'),
+      (r'$sdffce', 'SRST'),
+      (r'$adff', 'ARST'),
+      (r'$adffe', 'ARST'),
+      (r'$dffsr', 'SET'),
+      (r'$dffsr', 'CLR'),
+      (r'$dffsre', 'SET'),
+      (r'$dffsre', 'CLR'),
+      (r'$mux', 'S'),
+      (r'$pmux', 'S'),
+      (r'$bmux', 'S'),
+      (r'$memwr_v2', 'EN'),
+      (r'$memwr', 'EN'),
+      (r'$memrd_v2', 'EN'),
+      (r'$memrd', 'EN'),
+      (r'$mem_v2', 'WR_EN'),
+      (r'$mem_v2', 'RD_EN'),
+      (r'$mem', 'WR_EN'),
+      (r'$mem', 'RD_EN'),
+    ]) {
+      test('$port of $type is a control input', () {
+        final f = UnresetControlRule.findings(oneHop(type, port)).single;
+        expect(f.register, 'u');
+        expect(f.control.cell.type, type);
+        expect(f.control.port, port);
+        expect(f.control.index, 0);
+        expect(f.control.path, isEmpty);
+        expect(f.control.targetRegister, flops.contains(type) ? 't' : null);
+        expect(f.otherControls, 0);
+        expect(f.maskedControls, 0);
+      });
+    }
+
+    for (final (type, port) in <(String, String)>[
+      (r'$dffe', 'D'),
+      (r'$dff', 'CLK'),
+      (r'$memwr_v2', 'DATA'),
+      (r'$memwr_v2', 'ADDR'),
+      (r'$memrd_v2', 'ADDR'),
+      (r'$mem_v2', 'WR_DATA'),
+      (r'$mux', 'A'),
+      (r'$mux', 'B'),
+    ]) {
+      test('$port of $type is not', () {
+        expect(UnresetControlRule.findings(oneHop(type, port)), isEmpty);
+      });
+    }
+  });
+
+  group('describeControl names the control input', () {
+    UnresetControlHit hit(
+      String type,
+      String port, {
+      String? target,
+      Map<String, String> params = const <String, String>{},
+    }) => UnresetControlHit(
+      cell: FlatCell(
+        name: r'$c',
+        type: type,
+        parameters: params,
+        outputs: const <String>{},
+        connections: <String, List<int>>{
+          port: const <int>[1],
+        },
+      ),
+      port: port,
+      index: 0,
+      path: const <FlatCell>[],
+      targetRegister: target,
+    );
+
+    for (final (h, expected) in <(UnresetControlHit, String)>[
+      (hit(r'$dffe', 'EN', target: 'vld'), 'its own enable'),
+      (hit(r'$dffe', 'EN', target: 'cnt'), 'the enable of `cnt`'),
+      (
+        hit(r'$sdff', 'SRST', target: 'cnt'),
+        'the synchronous reset of `cnt`',
+      ),
+      (
+        hit(r'$adff', 'ARST', target: 'cnt'),
+        'the asynchronous reset of `cnt`',
+      ),
+      (hit(r'$dffsr', 'SET', target: 'cnt'), 'the asynchronous set of `cnt`'),
+      (
+        hit(r'$dffsr', 'CLR', target: 'cnt'),
+        'the asynchronous clear of `cnt`',
+      ),
+      (hit(r'$pmux', 'S'), r'the select of a multiplexer (`$pmux`)'),
+      (
+        hit(r'$memwr_v2', 'EN', params: const {'MEMID': r'\mem'}),
+        'the write enable of memory `mem`',
+      ),
+      (
+        hit(r'$memrd_v2', 'EN', params: const {'MEMID': r'\mem'}),
+        'the read enable of memory `mem`',
+      ),
+      (
+        hit(r'$mem_v2', 'WR_EN', params: const {'MEMID': r'\regs'}),
+        'the write enable of memory `regs`',
+      ),
+      (
+        hit(r'$mem_v2', 'RD_EN', params: const {'MEMID': r'\regs'}),
+        'the read enable of memory `regs`',
+      ),
+      (hit(r'$memwr', 'EN'), 'a memory write enable'),
+    ]) {
+      test(expected, () {
+        expect(NetlistEngine.describeControl(h, 'vld'), expected);
+      });
+    }
   });
 
   group('reset names', () {
