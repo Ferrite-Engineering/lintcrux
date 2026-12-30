@@ -12,17 +12,20 @@ import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/run/engine_run_planner.dart';
 
 class _Engine implements LintEngine {
-  _Engine(this.id, this.languages);
+  _Engine(this.id, this.languages, {this.optIn = false});
 
   @override
   final String id;
   final Set<HdlLanguage> languages;
+  final bool optIn;
 
   @override
   String get displayName => id;
   @override
-  EngineCapabilities get capabilities =>
-      EngineCapabilities(supportedLanguages: languages);
+  EngineCapabilities get capabilities => EngineCapabilities(
+    supportedLanguages: languages,
+    runsOnlyWithEnabledRules: optIn,
+  );
   @override
   Future<String?> detectVersion(EngineBinaryConfig config) async => '1';
   @override
@@ -370,5 +373,128 @@ void main() {
     expect(ghdl.request.language, HdlLanguage.vhdl);
     final verilator = plan.pairs.firstWhere((p) => p.engine.id == 'verilator');
     expect(verilator.request.language, HdlLanguage.mixed);
+  });
+
+  group('an engine whose rules are off by default (netlist)', () {
+    final withOptIn = EngineRegistry(<LintEngine>[
+      _Engine('verilator', const {
+        HdlLanguage.verilog,
+        HdlLanguage.systemVerilog,
+      }),
+      _Engine('netlist', const {
+        HdlLanguage.verilog,
+        HdlLanguage.systemVerilog,
+      }, optIn: true),
+    ]);
+    const svProject = LintProject(
+      name: 'design',
+      rootPath: '/repo',
+      sourceFiles: <String>['/repo/top.sv'],
+    );
+    const ruleOn = <String, Map<String, Object?>>{
+      'netlist': <String, Object?>{
+        'rules': <String>['initial-value'],
+      },
+    };
+    List<String> planned(
+      LintProject project, {
+      List<String> override = const <String>[],
+      List<String> mandate = const <String>[],
+    }) => <String>[
+      for (final pair
+          in planner
+              .plan(
+                project: project,
+                registry: withOptIn,
+                binaryConfigFor: binaryFor,
+                engineIdsOverride: override,
+                mandatoryEngineIds: mandate,
+              )
+              .pairs)
+        pair.engine.id,
+    ];
+
+    test('with no rule turned on it is not planned at all: no run, no '
+        'status, no routing row', () {
+      final plan = planner.plan(
+        project: svProject,
+        registry: withOptIn,
+        binaryConfigFor: binaryFor,
+      );
+      expect(plan.pairs.map((p) => p.engine.id), <String>['verilator']);
+      expect(plan.routing.perEngine.keys, isNot(contains('netlist')));
+      expect(plan.unknownEngineIds, isEmpty);
+    });
+
+    test('an empty rules list is still off', () {
+      expect(
+        planned(
+          svProject.copyWith(
+            perEngineOptions: const {
+              'netlist': <String, Object?>{'rules': <String>[]},
+            },
+          ),
+        ),
+        <String>['verilator'],
+      );
+    });
+
+    test('one line in the project file turns it on', () {
+      expect(
+        planned(svProject.copyWith(perEngineOptions: ruleOn)),
+        <String>['verilator', 'netlist'],
+      );
+    });
+
+    test('it joins a project that lists its engines without it', () {
+      expect(
+        planned(
+          svProject.copyWith(
+            enabledEngineIds: const <String>['verilator'],
+            perEngineOptions: ruleOn,
+          ),
+        ),
+        <String>['verilator', 'netlist'],
+      );
+    });
+
+    test('its options reach the engine', () {
+      final pair = planner
+          .plan(
+            project: svProject.copyWith(perEngineOptions: ruleOn),
+            registry: withOptIn,
+            binaryConfigFor: binaryFor,
+          )
+          .pairs
+          .singleWhere((p) => p.engine.id == 'netlist');
+      expect(pair.request.options['rules'], <String>['initial-value']);
+    });
+
+    test('--engine for another engine leaves it out, even with a rule on', () {
+      expect(
+        planned(
+          svProject.copyWith(perEngineOptions: ruleOn),
+          override: const <String>['verilator'],
+        ),
+        <String>['verilator'],
+      );
+    });
+
+    test('named explicitly it runs, so the engine can say no rule is on', () {
+      expect(
+        planned(svProject, override: const <String>['netlist']),
+        <String>['netlist'],
+      );
+      expect(
+        planned(
+          svProject.copyWith(enabledEngineIds: const <String>['netlist']),
+        ),
+        <String>['netlist'],
+      );
+      expect(
+        planned(svProject, mandate: const <String>['netlist']),
+        <String>['verilator', 'netlist'],
+      );
+    });
   });
 }

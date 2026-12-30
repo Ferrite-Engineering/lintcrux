@@ -1,0 +1,63 @@
+{
+  "engineId": "netlist",
+  "displayName": "Netlist",
+  "helpBaseUrl": "https://docs.lintcrux.app/netlist-rules/",
+  "note": "First-party rules. LintCrux emits these itself from its own rules over the netlist Yosys elaborates, so unlike the external engines this list is exhaustive by construction. Every netlist rule is off until the project turns it on under perEngineOptions.netlist.rules.",
+  "rules": [
+    {
+      "id": "initial-value",
+      "defaultSeverity": "warning",
+      "summary": "A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "reset"
+      ]
+    },
+    {
+      "id": "no-rules-enabled",
+      "defaultSeverity": "error",
+      "summary": "The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "unknown-rule",
+      "defaultSeverity": "error",
+      "summary": "perEngineOptions.netlist.rules names a rule the netlist engine does not have, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "unsupported-sources",
+      "defaultSeverity": "error",
+      "summary": "The design includes VHDL, which the netlist rules do not read, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "elaboration-failed",
+      "defaultSeverity": "error",
+      "summary": "Yosys could not elaborate the design, or its netlist could not be read, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "needs-slang-frontend",
+      "defaultSeverity": "error",
+      "summary": "The design uses SystemVerilog packages and the Yosys in use has no yosys-slang frontend, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    }
+  ]
+}

@@ -8,10 +8,12 @@
 /// binary settings — Settings > Engines > Yosys check, and `--yosys-path` —
 /// rather than from a CDC setting that would have to be kept in step with
 /// Yosys by hand. The constraints engine reads its top module's ports from the
-/// same Yosys elaboration and shares the binary the same way.
+/// same Yosys elaboration and shares the binary the same way, as does the
+/// netlist engine, whose rules read the netlist that elaboration writes.
 const Map<String, String> _kSharedBinaryEngineIds = <String, String>{
   'cdc': 'yosys',
   'constraints': 'yosys',
+  'netlist': 'yosys',
 };
 
 /// The engine id whose binary configuration [engineId] runs with.

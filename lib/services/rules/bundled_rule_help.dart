@@ -42,6 +42,7 @@ Uri? bundledRuleHelpUri(String engineId, String localRuleId) {
       'https://docs.lintcrux.app/pin-constraints/#$id',
     ),
     'checkrtl' => _checkrtlHelpUri(localRuleId),
+    'netlist' => Uri.parse('https://docs.lintcrux.app/netlist-rules/#$id'),
     _ => null,
   };
 }

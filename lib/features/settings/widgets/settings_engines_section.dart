@@ -11,6 +11,7 @@ import 'package:lintcrux/core/help_urls.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_binary_override.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/features/engine_config/widgets/project_rule_toggles.dart';
 import 'package:lintcrux/features/engine_config/widgets/severity_override_list.dart';
 import 'package:lintcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:lintcrux/features/settings/widgets/elaboration_time_limit_tile.dart';
@@ -78,8 +79,15 @@ class SettingsEnginesSection extends ConsumerWidget {
               if (hasOwnBinary(engine.id)) _EngineRow(engine: engine),
             const SizedBox(height: 16),
             // How long the engines that elaborate with Yosys (yosys, cdc,
-            // constraints) may run; the others keep the fixed watchdog.
+            // constraints, netlist) may run; the others keep the fixed
+            // watchdog.
             const ElaborationTimeLimitTile(),
+            const SizedBox(height: 32),
+            const Divider(),
+            const SizedBox(height: 16),
+            // The rules that are off until a project turns them on, saved in
+            // the open project's file.
+            const ProjectRuleToggles(),
             const SizedBox(height: 32),
             const Divider(),
             const SizedBox(height: 16),

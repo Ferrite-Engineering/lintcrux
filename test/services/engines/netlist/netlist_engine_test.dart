@@ -1,0 +1,367 @@
+// Copyright 2026 Ferrite Engineering LLC
+// SPDX-License-Identifier: Apache-2.0
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crux_yosys/crux_yosys.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lintcrux/domain/enums/hdl_language.dart';
+import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/lint_project.dart';
+import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/engines/default_engine_registry.dart';
+import 'package:lintcrux/services/engines/engine_binary_ids.dart';
+import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
+import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
+import 'package:lintcrux/services/run/engine_run_planner.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
+import 'package:path/path.dart' as p;
+
+// The netlist engine around its rules: which Yosys it asks for, how a
+// project turns rules on, and what it says when it cannot run. The netlist
+// the stand-in Yosys hands back is the one real Yosys wrote for lintcrux#71's
+// `plant` (test/fixtures/systemverilog/netlist_initial_value/).
+
+const _fixture = 'test/fixtures/systemverilog/netlist_initial_value';
+
+/// A Yosys stand-in: answers the version and slang probes, records the
+/// script and the slang command file, and either writes [json] where the
+/// script asks or fails with [stderr].
+class _FakeYosys implements ProcessRunner {
+  _FakeYosys({this.slang = true, this.json, this.stderr = ''});
+
+  final bool slang;
+  final String? json;
+  final String stderr;
+
+  String? script;
+  String? commandFile;
+  int runs = 0;
+
+  @override
+  Future<ProcessRunResult> run(
+    String executable,
+    List<String> arguments, {
+    String? workingDirectory,
+    Map<String, String>? environment,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    String? stdoutFilePath,
+    void Function(String line)? onStderrLine,
+  }) async {
+    if (arguments.contains('help read_slang')) {
+      return ProcessRunResult(
+        exitCode: 0,
+        stdout: slang
+            ? '    read_slang [options] <sources>\n'
+            : 'ERROR: No such command or cell type: read_slang\n',
+        stderr: '',
+      );
+    }
+    if (arguments.length == 1 && arguments.single == '-V') {
+      return const ProcessRunResult(
+        exitCode: 0,
+        stdout: 'Yosys 0.70',
+        stderr: '',
+      );
+    }
+    runs++;
+    final s = arguments.last;
+    script = s;
+    final f = RegExp(r'read_slang -f ([^\s;]+)').firstMatch(s);
+    if (f != null) commandFile = File(f.group(1)!).readAsStringSync();
+    final out = RegExp('write_json "([^"]+)"').firstMatch(s);
+    if (json != null && out != null) {
+      File(out.group(1)!).writeAsStringSync(json!);
+      return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+    }
+    return ProcessRunResult(exitCode: 1, stdout: '', stderr: stderr);
+  }
+}
+
+void main() {
+  late Directory temp;
+  late String root;
+  late String plant;
+  final recorded = File(
+    p.join(_fixture, 'plant.proc.json'),
+  ).readAsStringSync();
+
+  setUp(() {
+    YosysAvailabilityService.resetSlangProbeCacheForTesting();
+    temp = Directory.systemTemp.createTempSync('netlist-engine-');
+    root = p.join(temp.path, 'project');
+    plant = p.join(root, 'plant.sv');
+    File(p.join(_fixture, 'plant.sv')).copySync(
+      (File(plant)..createSync(recursive: true)).path,
+    );
+  });
+
+  tearDown(() {
+    YosysAvailabilityService.resetSlangProbeCacheForTesting();
+    temp.deleteSync(recursive: true);
+  });
+
+  LintRunRequest request({
+    Map<String, Object?> options = const <String, Object?>{
+      'rules': <String>['initial-value'],
+    },
+    List<String>? sources,
+    List<String> dropped = const <String>[],
+  }) {
+    final files = sources ?? <String>[plant];
+    return LintRunRequest(
+      sourceFiles: files,
+      sourceLanguages: <String, HdlLanguage>{
+        for (final s in files)
+          s: s.endsWith('.sv')
+              ? HdlLanguage.systemVerilog
+              : HdlLanguage.verilog,
+      },
+      droppedSources: dropped,
+      binary: const EngineBinaryConfig.system(),
+      language: HdlLanguage.systemVerilog,
+      projectRoot: root,
+      options: options,
+    );
+  }
+
+  Future<List<Violation>> run(_FakeYosys yosys, LintRunRequest r) =>
+      NetlistEngine(processRunner: yosys, tempDirectory: temp).run(r).toList();
+
+  group('netlist/initial-value on plant', () {
+    test('three warnings, at the declarations, in the project file', () async {
+      final violations = await run(_FakeYosys(json: recorded), request());
+      expect(violations, hasLength(3));
+      expect(
+        {for (final v in violations) v.raw['signal']: v.location.line},
+        <String, int>{'q': 2, 'cnt': 3, 'flag': 4},
+      );
+      for (final v in violations) {
+        expect(v.ruleId, 'netlist/initial-value');
+        expect(v.severity, Severity.warning);
+        expect(v.location.file, plant);
+        expect(v.isAnalysisFailure, isFalse);
+        expect(v.message, contains('EX2478'));
+        expect(v.message, contains('Gowin'));
+        expect(v.message, isNot(contains('—')), reason: 'no em dashes');
+      }
+    });
+
+    test('the output port is named as one, with its value', () async {
+      final violations = await run(_FakeYosys(json: recorded), request());
+      final q = violations.singleWhere((v) => v.raw['signal'] == 'q');
+      expect(q.message, startsWith('The output port `q` of module `plant`'));
+      expect(q.message, contains("1'b0"));
+      expect(q.raw['port'], 'output');
+      expect(q.raw[MergeKey.rawKey], 'init/signal:plant.q');
+    });
+
+    test('reads SystemVerilog with yosys-slang and keeps initial values: no '
+        '--ignore-initial, and the netlist straight after proc', () async {
+      final yosys = _FakeYosys(json: recorded);
+      await run(yosys, request());
+      expect(yosys.script, contains('read_slang -f '));
+      final lines = LineSplitter.split(yosys.commandFile!).toList();
+      expect(lines, contains('--ignore-assertions'));
+      expect(lines, isNot(contains('--ignore-initial')));
+      expect(yosys.script, contains('; proc; write_json'));
+      expect(yosys.script, isNot(contains('flatten')));
+      expect(yosys.script, isNot(contains('opt')));
+      expect(yosys.runs, 1);
+    });
+
+    test('without yosys-slang it falls back to read_verilog -sv', () async {
+      final yosys = _FakeYosys(slang: false, json: recorded);
+      await run(yosys, request());
+      expect(yosys.script, contains('read_verilog -sv'));
+    });
+
+    test('leaves no netlist behind', () async {
+      await run(_FakeYosys(json: recorded), request());
+      final left = temp.listSync().whereType<File>().where(
+        (f) => f.path.endsWith('.json'),
+      );
+      expect(left, isEmpty);
+    });
+
+    test('the rule can be named with its prefix', () async {
+      final violations = await run(
+        _FakeYosys(json: recorded),
+        request(
+          options: const {
+            'rules': <String>['netlist/initial-value'],
+          },
+        ),
+      );
+      expect(violations, hasLength(3));
+    });
+  });
+
+  group('when nothing can be checked', () {
+    test('no rule enabled is one analysis failure that says how to turn one '
+        'on, and Yosys is never started', () async {
+      final yosys = _FakeYosys(json: recorded);
+      final v = (await run(
+        yosys,
+        request(options: const <String, Object?>{}),
+      )).single;
+      expect(v.ruleId, 'netlist/no-rules-enabled');
+      expect(v.isAnalysisFailure, isTrue);
+      expect(v.message, contains('"rules": ["initial-value"]'));
+      expect(yosys.runs, 0);
+    });
+
+    test('a misspelled rule is one analysis failure naming it', () async {
+      final yosys = _FakeYosys(json: recorded);
+      final v = (await run(
+        yosys,
+        request(
+          options: const {
+            'rules': <String>['initial-values'],
+          },
+        ),
+      )).single;
+      expect(v.ruleId, 'netlist/unknown-rule');
+      expect(v.isAnalysisFailure, isTrue);
+      expect(v.message, contains('`initial-values`'));
+      expect(v.message, contains('`initial-value`'));
+      expect(yosys.runs, 0);
+    });
+
+    test('a design with VHDL removed is refused', () async {
+      final vhd = p.join(root, 'core.vhd');
+      final v = (await run(
+        _FakeYosys(json: recorded),
+        request(dropped: <String>[vhd]),
+      )).single;
+      expect(v.ruleId, 'netlist/unsupported-sources');
+      expect(v.isAnalysisFailure, isTrue);
+      expect(v.location.file, vhd);
+    });
+
+    test('a design Yosys refuses is an elaboration failure', () async {
+      final v = (await run(
+        _FakeYosys(stderr: 'ERROR: failed to open file rom.hex'),
+        request(),
+      )).single;
+      expect(v.ruleId, 'netlist/elaboration-failed');
+      expect(v.isAnalysisFailure, isTrue);
+      expect(v.message, contains('rom.hex'));
+      expect(v.message, contains('yosys-slang'));
+    });
+
+    test('a package design without yosys-slang names the frontend', () async {
+      final pkg = p.join(root, 'types_pkg.sv');
+      File(pkg).writeAsStringSync('package types_pkg;\nendpackage\n');
+      final v = (await run(
+        _FakeYosys(slang: false, stderr: 'ERROR: syntax error'),
+        request(sources: <String>[pkg, plant]),
+      )).single;
+      expect(v.ruleId, 'netlist/needs-slang-frontend');
+      expect(v.isAnalysisFailure, isTrue);
+      expect(v.location.file, pkg);
+      expect(v.message, contains('OSS CAD Suite'));
+    });
+
+    test('an unreadable netlist is an analysis failure, never clean', () async {
+      final v = (await run(
+        _FakeYosys(json: '{"modules": {"plant": {'),
+        request(),
+      )).single;
+      expect(v.ruleId, 'netlist/elaboration-failed');
+      expect(v.isAnalysisFailure, isTrue);
+    });
+  });
+
+  group('the Yosys plan', () {
+    test('a proc-stage rule alone writes the netlist straight after proc', () {
+      final plan = NetlistEngine.yosysPlan(<NetlistStage>[
+        NetlistStage.proc,
+      ], intermediatePath: '/tmp/a.json');
+      expect(plan.extraCommands, isEmpty);
+      expect(plan.intermediate, isNull);
+    });
+
+    test('a flattened-stage rule alone runs flatten and opt_dff', () {
+      final plan = NetlistEngine.yosysPlan(<NetlistStage>[
+        NetlistStage.flattened,
+      ], intermediatePath: '/tmp/a.json');
+      expect(plan.extraCommands, <String>['flatten', 'opt_dff']);
+      expect(plan.intermediate, isNull);
+    });
+
+    test('both stages are one run with the proc netlist written before '
+        'flatten', () {
+      final plan = NetlistEngine.yosysPlan(
+        <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
+        intermediatePath: '/tmp/a.json',
+      );
+      expect(plan.extraCommands, <String>[
+        'write_json /tmp/a.json',
+        'flatten',
+        'opt_dff',
+      ]);
+      expect(plan.intermediate, NetlistStage.proc);
+    });
+
+    test('an intermediate path with white space is refused, never split', () {
+      expect(
+        () => NetlistEngine.yosysPlan(
+          <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
+          intermediatePath: '/tmp/with space/a.json',
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  test('the engine is off by default and runs Yosys', () {
+    final engine = NetlistEngine();
+    expect(engine.capabilities.runsOnlyWithEnabledRules, isTrue);
+    expect(engine.capabilities.elaboratesWithYosys, isTrue);
+    expect(engine.capabilities.cacheable, isFalse);
+    expect(binaryEngineIdFor('netlist'), 'yosys');
+  });
+
+  test('off by default in the shipped registry: a project that turns no '
+      'rule on plans every engine but netlist', () {
+    final registry = defaultEngineRegistry();
+    const project = LintProject(
+      name: 'design',
+      rootPath: '/repo',
+      sourceFiles: <String>['/repo/top.sv'],
+    );
+    List<String> planned(LintProject project) => <String>[
+      for (final pair
+          in const EngineRunPlanner()
+              .plan(
+                project: project,
+                registry: registry,
+                binaryConfigFor: (_) => const EngineBinaryConfig.system(),
+              )
+              .pairs)
+        pair.engine.id,
+    ];
+    expect(planned(project), isNot(contains('netlist')));
+    expect(
+      planned(project),
+      containsAll(<String>['verilator', 'yosys', 'cdc', 'constraints']),
+    );
+    expect(
+      planned(
+        project.copyWith(
+          perEngineOptions: const {
+            'netlist': <String, Object?>{
+              'rules': <String>['initial-value'],
+            },
+          },
+        ),
+      ),
+      contains('netlist'),
+    );
+  });
+}

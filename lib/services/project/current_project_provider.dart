@@ -7,6 +7,7 @@ import 'package:crux_license/crux_license.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/policy/lintcrux_policy_keys.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/named_filter_preset.dart';
 import 'package:lintcrux/services/project/project_file_service.dart';
@@ -115,6 +116,68 @@ class CurrentProjectNotifier extends Notifier<LintProject?> {
       }
       return authored.copyWith(severityOverrides: next);
     });
+  }
+
+  /// Turns [rule] of [engineId] on or off for the loaded project, then
+  /// writes the same change to the project file: the rule's name in
+  /// `perEngineOptions.<engineId>.rules`, the list an engine whose rules are
+  /// off by default reads (`EngineCapabilities.runsOnlyWithEnabledRules`).
+  ///
+  /// Only that list changes; an emptied list is removed, and an emptied
+  /// option bag with it, so turning the rule back off leaves the file as it
+  /// was. No-op in memory when no project is loaded.
+  Future<void> saveEnabledRule(String engineId, String rule, bool enabled) {
+    final current = state;
+    if (current != null) {
+      state = current.copyWith(
+        perEngineOptions: _withRule(
+          current.perEngineOptions,
+          engineId,
+          rule,
+          enabled,
+        ),
+      );
+    }
+    return updateProjectFile(
+      (authored) => authored.copyWith(
+        perEngineOptions: _withRule(
+          authored.perEngineOptions,
+          engineId,
+          rule,
+          enabled,
+        ),
+      ),
+    );
+  }
+
+  static Map<String, Map<String, Object?>> _withRule(
+    Map<String, Map<String, Object?>> options,
+    String engineId,
+    String rule,
+    bool enabled,
+  ) {
+    const key = EngineCapabilities.enabledRulesOption;
+    final bag = Map<String, Object?>.from(options[engineId] ?? const {});
+    final existing = bag[key];
+    final rules = <String>[
+      if (existing is List)
+        for (final r in existing)
+          // Either spelling the engine accepts names the same rule.
+          if (r is String && r != rule && r != '$engineId/$rule') r,
+      if (enabled) rule,
+    ];
+    if (rules.isEmpty) {
+      bag.remove(key);
+    } else {
+      bag[key] = List<String>.unmodifiable(rules);
+    }
+    final next = Map<String, Map<String, Object?>>.from(options);
+    if (bag.isEmpty) {
+      next.remove(engineId);
+    } else {
+      next[engineId] = Map<String, Object?>.unmodifiable(bag);
+    }
+    return Map<String, Map<String, Object?>>.unmodifiable(next);
   }
 
   /// Sets the severity override for [ruleId] (engine-namespaced) to

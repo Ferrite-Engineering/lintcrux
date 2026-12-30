@@ -36,6 +36,11 @@ import 'package:meta/meta.dart';
 ///     except a plugin engine with no plugin configured
 ///     (`EngineCapabilities.pluginOf`), plus every id in
 ///     [mandatoryEngineIds] that selection left out.
+///   - An engine whose rules are all off by default
+///     ([EngineCapabilities.runsOnlyWithEnabledRules]) joins the project
+///     selection when the project lists a rule for it under
+///     `perEngineOptions.<id>.rules`, and is dropped from the "every
+///     registered engine" default when it lists none.
 ///   - Each engine receives only the project source files whose
 ///     effective language is in its
 ///     [EngineCapabilities.supportedLanguages].
@@ -82,15 +87,31 @@ class EngineRunPlanner {
     List<String> mandatoryEngineIds = const <String>[],
     String? topModuleOverride,
   }) {
-    final selected = engineIdsOverride.isNotEmpty
-        ? engineIdsOverride
-        : (project.enabledEngineIds.isEmpty
-              ? <String>[
-                  for (final id in registry.engineIds)
-                    if (!_isUnconfiguredPlugin(id, registry, binaryConfigFor))
-                      id,
-                ]
-              : project.enabledEngineIds);
+    final List<String> selected;
+    if (engineIdsOverride.isNotEmpty) {
+      selected = engineIdsOverride;
+    } else {
+      // An engine whose rules are all off by default runs when the project
+      // turned one on, and only then, whatever else the project selects.
+      // Named in `enabledEngineIds` it is an explicit request and stays.
+      final base = project.enabledEngineIds.isEmpty
+          ? <String>[
+              for (final id in registry.engineIds)
+                if (!_isUnconfiguredPlugin(id, registry, binaryConfigFor) &&
+                    (!_isOptIn(registry, id) ||
+                        _hasEnabledRules(project, id)))
+                  id,
+            ]
+          : project.enabledEngineIds;
+      selected = <String>[
+        ...base,
+        for (final id in registry.engineIds)
+          if (_isOptIn(registry, id) &&
+              _hasEnabledRules(project, id) &&
+              !base.contains(id))
+            id,
+      ];
+    }
     final addedByMandate = <String>[
       for (final id in mandatoryEngineIds)
         if (!selected.contains(id)) id,
@@ -185,6 +206,19 @@ class EngineRunPlanner {
     return config.source != EngineBinarySource.custom ||
         path == null ||
         path.isEmpty;
+  }
+
+  /// Whether [id] is an engine whose rules are all off by default.
+  static bool _isOptIn(EngineRegistry registry, String id) =>
+      registry.get(id)?.capabilities.runsOnlyWithEnabledRules ?? false;
+
+  /// Whether [project] lists at least one rule under
+  /// `perEngineOptions.<id>.rules`. Whether each name is a rule is the
+  /// engine's to say, so a misspelling is reported rather than skipped.
+  static bool _hasEnabledRules(LintProject project, String id) {
+    final rules =
+        project.perEngineOptions[id]?[EngineCapabilities.enabledRulesOption];
+    return rules is List && rules.isNotEmpty;
   }
 }
 

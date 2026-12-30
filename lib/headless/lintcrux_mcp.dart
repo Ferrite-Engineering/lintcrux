@@ -50,9 +50,9 @@ final McpTool kLintTool = McpTool(
   name: kLintCommand,
   description:
       'Lint a design with its configured engines (Verilator, Verible, Slang, '
-      'Yosys, GHDL, svlint, CDC, checkrtl). Returns findings: rule, '
-      'severity, file:line. A failed or missing engine fails the run; never '
-      'reported clean.',
+      'Yosys, GHDL, svlint, CDC, checkrtl, Netlist). Returns findings with rule, '
+      'severity and file:line. A failed or missing engine fails the run, '
+      'never reported clean.',
   fields: const <McpField>[
     McpField(
       'project',
@@ -96,8 +96,8 @@ final McpTool kRuleTool = McpTool(
   name: kRuleCommand,
   description:
       'What a lint rule checks, its default severity and help link, by the '
-      'engineId/ruleId a finding gives. Only cdc and constraints rules have a '
-      'sentence.',
+      'engineId/ruleId a finding gives. Only cdc, constraints and netlist '
+      'rules have a sentence.',
   fields: const <McpField>[McpField('id', kind: McpFieldKind.text)],
   required: const <String>['id'],
 );

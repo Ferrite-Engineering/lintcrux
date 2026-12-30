@@ -148,9 +148,10 @@ abstract final class FindingMerge {
   static const String alsoReportedByKey = 'also_reported_by';
 
   /// LintCrux's own engines, in the order their findings are kept. An engine
-  /// LintCrux adds (a netlist rule engine) goes into this list, after `cdc`.
+  /// LintCrux adds goes into this list.
   static const List<String> firstPartyPrecedence = <String>[
     'cdc',
+    'netlist',
     'constraints',
   ];
 

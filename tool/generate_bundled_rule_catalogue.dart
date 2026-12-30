@@ -72,7 +72,7 @@ void main() {
     ..writeln('};')
     ..writeln()
     ..writeln('/// The one-sentence English summary of each first-party rule')
-    ..writeln('/// (`cdc`, `constraints`, and `svlint/parse-limitation`, the')
+    ..writeln('/// (`cdc`, `constraints`, `netlist`, and `svlint/parse-limitation`, the')
     ..writeln("/// note LintCrux writes in svlint's namespace), by")
     ..writeln(
       '/// engine-namespaced id. Rules of third-party engines have none',

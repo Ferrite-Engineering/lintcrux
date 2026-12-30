@@ -125,6 +125,12 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'ghdl/unused': 'warning',
   'ghdl/useless': 'warning',
   'ghdl/vital-generic': 'warning',
+  'netlist/initial-value': 'warning',
+  'netlist/no-rules-enabled': 'error',
+  'netlist/unknown-rule': 'error',
+  'netlist/unsupported-sources': 'error',
+  'netlist/elaboration-failed': 'error',
+  'netlist/needs-slang-frontend': 'error',
   'slang/arith-in-shift': 'warning',
   'slang/arith-op-mismatch': 'warning',
   'slang/bad-procedural-force': 'warning',
@@ -736,7 +742,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
 };
 
 /// The one-sentence English summary of each first-party rule
-/// (`cdc`, `constraints`, and `svlint/parse-limitation`, the
+/// (`cdc`, `constraints`, `netlist`, and `svlint/parse-limitation`, the
 /// note LintCrux writes in svlint's namespace), by
 /// engine-namespaced id. Rules of third-party engines have none
 /// and are not listed.
@@ -797,6 +803,18 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Yosys could not elaborate the design, or the elaborated design has no module named like the top module, so nothing was checked.',
   'constraints/constraint-file-unreadable':
       'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.',
+  'netlist/initial-value':
+      'A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.',
+  'netlist/no-rules-enabled':
+      'The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.',
+  'netlist/unknown-rule':
+      'perEngineOptions.netlist.rules names a rule the netlist engine does not have, so nothing was checked.',
+  'netlist/unsupported-sources':
+      'The design includes VHDL, which the netlist rules do not read, so nothing was checked.',
+  'netlist/elaboration-failed':
+      'Yosys could not elaborate the design, or its netlist could not be read, so nothing was checked.',
+  'netlist/needs-slang-frontend':
+      'The design uses SystemVerilog packages and the Yosys in use has no yosys-slang frontend, so nothing was checked.',
   'svlint/parse-limitation':
       'svlint could not parse a file that another engine in the same run parsed without a syntax error, so svlint did not lint that file.',
 };

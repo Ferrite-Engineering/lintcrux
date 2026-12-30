@@ -8,6 +8,7 @@ import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/ghdl/ghdl_engine.dart';
+import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
 import 'package:lintcrux/services/engines/slang/slang_engine.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_engine.dart';
 import 'package:lintcrux/services/engines/verible/verible_engine.dart';
@@ -65,5 +66,9 @@ EngineRegistry defaultEngineRegistry({
     // The checkrtl Yosys plugin: clock, reset and crossing rules. Off until
     // a plugin file is configured (the planner leaves it out).
     CheckrtlEngine(),
+    // LintCrux's own rules over the Yosys netlist. Every rule is off by
+    // default; the planner runs the engine only when the project turns one
+    // on (`perEngineOptions.netlist.rules`).
+    NetlistEngine(),
   ]);
 }

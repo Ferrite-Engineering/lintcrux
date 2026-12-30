@@ -12,6 +12,7 @@
 11. cdc button
 12. constraints button
 13. checkrtl button
+13. netlist button
 14. verilator/ALWCOMBORDER always-comb · ordering button
 15. [verilator/ALWCOMBORDER always-comb · ordering button] Documentation button
 16. Filter preset button collapsed None

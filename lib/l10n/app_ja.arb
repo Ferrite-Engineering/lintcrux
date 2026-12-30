@@ -579,6 +579,22 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "既定でオフのルール",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "これらのルールは、有効にしたプロジェクトでのみ実行されます。各スイッチは開いているプロジェクトの .lintcrux ファイルに保存されるため、コマンドラインでそのプロジェクトを実行しても同じルールが実行されます。",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "これらのルールを有効にするにはプロジェクトを開いてください。各スイッチはプロジェクトの .lintcrux ファイルに保存されます。",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "リセットではなく初期値から始まる信号をそれぞれ報告します。一部の FPGA 合成は初期値を破棄します (Gowin 警告 EX2478)。",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
   "engineConfigOverrideBadge": "上書き済み",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
@@ -1818,7 +1834,7 @@
   },
   "actionCrossProbeSelection": "選択をクロスプローブ…",
   "settingsElaborationTimeLimitLabel": "Yosys の制限時間",
-  "settingsElaborationTimeLimitDescription": "Yosys check、CDC、Constraints の各エンジンを LintCrux が停止するまでの実行時間です。自動はソースのサイズに比例した時間、延長はその 4 倍、制限なしは完了するか「実行をキャンセル」を選ぶまで実行します。その他のエンジンには影響しません。",
+  "settingsElaborationTimeLimitDescription": "Yosys check、CDC、Constraints、Netlist の各エンジンを LintCrux が停止するまでの実行時間です。自動はソースのサイズに比例した時間、延長はその 4 倍、制限なしは完了するか「実行をキャンセル」を選ぶまで実行します。その他のエンジンには影響しません。",
   "settingsElaborationTimeLimitAutomatic": "自動",
   "settingsElaborationTimeLimitExtended": "延長",
   "settingsElaborationTimeLimitNone": "制限なし",

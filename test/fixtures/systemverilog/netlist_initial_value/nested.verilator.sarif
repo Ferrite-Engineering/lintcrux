@@ -1,0 +1,163 @@
+{
+    "$schema": "https://json.schemastore.org/sarif-2.1.0-rtm.5.json",
+    "version": "2.1.0",
+    "runs": [
+        {
+            "tool": {
+                "driver": {
+                    "name": "Verilator",
+                    "version": "5.052 2026-09-05 rev vUNKNOWN-built20260905",
+                    "informationUri": "https://verilator.org",
+                    "rules": [
+                        {
+                            "id": "DECLFILENAME",
+                            "helpUri": "https://verilator.org/warn/DECLFILENAME?v=5.052"
+                        },
+                        {
+                            "id": "PROCASSINIT",
+                            "helpUri": "https://verilator.org/warn/PROCASSINIT?v=5.052"
+                        }
+                    ]
+                }
+            },
+            "invocations": [
+                {
+                    "commandLine": "--lint-only -Wall -Wno-fatal --diagnostics-sarif-output nested.verilator.sarif nested.sv",
+                    "executionSuccessful": true
+                }
+            ],
+            "results": [
+                {
+                    "level": "warning",
+                    "message": {
+                        "text": "Filename 'nested' does not match MODULE name: 'leaf'\n... For warning description see https://verilator.org/warn/DECLFILENAME?v=5.052\n... Use \"/* verilator lint_off DECLFILENAME */\" and lint_on around source to disable this message.",
+                        "markdown": "```\n%Warning-DECLFILENAME: nested.sv:1:8: Filename 'nested' does not match MODULE name: 'leaf'\n    1 | module leaf #(parameter int W = 4) (input logic clk, output logic [W-1:0] r);\n      |        ^~~~\n                       ... For warning description see https://verilator.org/warn/DECLFILENAME?v=5.052\n                       ... Use \"/* verilator lint_off DECLFILENAME */\" and lint_on around source to disable this message.\n\n```\n"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:nested.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 1,
+                                    "startColumn": 8,
+                                    "endColumn": 12,
+                                    "snippit": {
+                                        "text": "module leaf #(parameter int W = 4) (input logic clk, output logic [W-1:0] r);",
+                                        "markdown": "```\n    1 | module leaf #(parameter int W = 4) (input logic clk, output logic [W-1:0] r);\n      |        ^~~~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "ruleId": "DECLFILENAME",
+                    "ruleIndex": 0
+                },
+                {
+                    "level": "warning",
+                    "message": {
+                        "text": "Procedural assignment to declaration with initial value: 'acc'\n... note: In instance 'top.u_c'\n... Location of variable initialization\n... Location of variable process write\n... Perhaps should initialize instead using a reset in this process\n... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.",
+                        "markdown": "```\n%Warning-PROCASSINIT: nested.sv:2:23: Procedural assignment to declaration with initial value: 'acc'\n                                    : ... note: In instance 'top.u_c'\n                                    : ... Location of variable initialization\n    2 |   logic [W-1:0] acc = '0;\n      |                       ^~\n                      nested.sv:3:28: ... Location of variable process write\n                                    : ... Perhaps should initialize instead using a reset in this process\n    3 |   always_ff @(posedge clk) acc <= acc + 1'b1;\n      |                            ^~~\n                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n                      ... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.\n\n```\n"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:nested.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 2,
+                                    "startColumn": 23,
+                                    "endColumn": 25,
+                                    "snippit": {
+                                        "text": "  logic [W-1:0] acc = '0;",
+                                        "markdown": "```\n    2 |   logic [W-1:0] acc = '0;\n      |                       ^~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "relatedLocations": [
+                        {
+                            "message": {
+                                "text": "... Location of variable process write\n... Perhaps should initialize instead using a reset in this process\n... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.",
+                                "markdown": "```\n                      nested.sv:3:28: ... Location of variable process write\n                                    : ... Perhaps should initialize instead using a reset in this process\n    3 |   always_ff @(posedge clk) acc <= acc + 1'b1;\n      |                            ^~~\n                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n                      ... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.\n\n```\n"
+                            },
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:nested.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 3,
+                                    "startColumn": 28,
+                                    "endColumn": 31,
+                                    "snippit": {
+                                        "text": "  always_ff @(posedge clk) acc <= acc + 1'b1;",
+                                        "markdown": "```\n    3 |   always_ff @(posedge clk) acc <= acc + 1'b1;\n      |                            ^~~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "ruleId": "PROCASSINIT",
+                    "ruleIndex": 1
+                },
+                {
+                    "level": "warning",
+                    "message": {
+                        "text": "Procedural assignment to declaration with initial value: 's'\n... note: In instance 'top.u_once'\n... Location of variable initialization\n... Location of variable process write\n... Perhaps should initialize instead using a reset in this process",
+                        "markdown": "```\n%Warning-PROCASSINIT: nested.sv:8:13: Procedural assignment to declaration with initial value: 's'\n                                    : ... note: In instance 'top.u_once'\n                                    : ... Location of variable initialization\n    8 |   logic s = 1'b1;\n      |             ^~~~\n                      nested.sv:9:28: ... Location of variable process write\n                                    : ... Perhaps should initialize instead using a reset in this process\n    9 |   always_ff @(posedge clk) s <= ~s;\n      |                            ^\n\n```\n"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:nested.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 8,
+                                    "startColumn": 13,
+                                    "endColumn": 17,
+                                    "snippit": {
+                                        "text": "  logic s = 1'b1;",
+                                        "markdown": "```\n    8 |   logic s = 1'b1;\n      |             ^~~~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "relatedLocations": [
+                        {
+                            "message": {
+                                "text": "... Location of variable process write\n... Perhaps should initialize instead using a reset in this process",
+                                "markdown": "```\n                      nested.sv:9:28: ... Location of variable process write\n                                    : ... Perhaps should initialize instead using a reset in this process\n    9 |   always_ff @(posedge clk) s <= ~s;\n      |                            ^\n\n```\n"
+                            },
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:nested.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 9,
+                                    "startColumn": 28,
+                                    "endColumn": 29,
+                                    "snippit": {
+                                        "text": "  always_ff @(posedge clk) s <= ~s;",
+                                        "markdown": "```\n    9 |   always_ff @(posedge clk) s <= ~s;\n      |                            ^\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "ruleId": "PROCASSINIT",
+                    "ruleIndex": 1
+                }
+            ]
+        }
+    ]
+}

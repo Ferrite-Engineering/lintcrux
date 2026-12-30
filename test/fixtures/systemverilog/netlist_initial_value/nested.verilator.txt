@@ -1,0 +1,25 @@
+%Warning-DECLFILENAME: nested.sv:1:8: Filename 'nested' does not match MODULE name: 'leaf'
+    1 | module leaf #(parameter int W = 4) (input logic clk, output logic [W-1:0] r);
+      |        ^~~~
+                       ... For warning description see https://verilator.org/warn/DECLFILENAME?v=5.052
+                       ... Use "/* verilator lint_off DECLFILENAME */" and lint_on around source to disable this message.
+%Warning-PROCASSINIT: nested.sv:2:23: Procedural assignment to declaration with initial value: 'acc'
+                                    : ... note: In instance 'top.u_c'
+                                    : ... Location of variable initialization
+    2 |   logic [W-1:0] acc = '0;
+      |                       ^~
+                      nested.sv:3:28: ... Location of variable process write
+                                    : ... Perhaps should initialize instead using a reset in this process
+    3 |   always_ff @(posedge clk) acc <= acc + 1'b1;
+      |                            ^~~
+                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052
+                      ... Use "/* verilator lint_off PROCASSINIT */" and lint_on around source to disable this message.
+%Warning-PROCASSINIT: nested.sv:8:13: Procedural assignment to declaration with initial value: 's'
+                                    : ... note: In instance 'top.u_once'
+                                    : ... Location of variable initialization
+    8 |   logic s = 1'b1;
+      |             ^~~~
+                      nested.sv:9:28: ... Location of variable process write
+                                    : ... Perhaps should initialize instead using a reset in this process
+    9 |   always_ff @(posedge clk) s <= ~s;
+      |                            ^

@@ -579,6 +579,22 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "기본적으로 꺼진 규칙",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "이 규칙은 켠 프로젝트에서만 실행됩니다. 각 스위치는 열린 프로젝트의 .lintcrux 파일에 저장되므로, 명령줄에서 프로젝트를 실행해도 같은 규칙이 실행됩니다.",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "이 규칙을 켜려면 프로젝트를 여세요. 각 스위치는 프로젝트의 .lintcrux 파일에 저장됩니다.",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "리셋이 아닌 초기값에서 시작하는 각 신호를 보고합니다. 일부 FPGA 합성은 초기값을 버립니다(Gowin 경고 EX2478).",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
   "engineConfigOverrideBadge": "재정의됨",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
@@ -1818,7 +1834,7 @@
   },
   "actionCrossProbeSelection": "선택 항목 교차 프로브…",
   "settingsElaborationTimeLimitLabel": "Yosys 시간 제한",
-  "settingsElaborationTimeLimitDescription": "Yosys check, CDC, Constraints 엔진을 LintCrux가 중지하기까지 실행할 수 있는 시간입니다. 자동은 소스 크기에 비례한 시간, 연장은 그 4배, 제한 없음은 완료되거나 '실행 중단'을 선택할 때까지 실행합니다. 다른 엔진에는 영향을 주지 않습니다.",
+  "settingsElaborationTimeLimitDescription": "Yosys check, CDC, Constraints, Netlist 엔진을 LintCrux가 중지하기까지 실행할 수 있는 시간입니다. 자동은 소스 크기에 비례한 시간, 연장은 그 4배, 제한 없음은 완료되거나 '실행 중단'을 선택할 때까지 실행합니다. 다른 엔진에는 영향을 주지 않습니다.",
   "settingsElaborationTimeLimitAutomatic": "자동",
   "settingsElaborationTimeLimitExtended": "연장",
   "settingsElaborationTimeLimitNone": "제한 없음",

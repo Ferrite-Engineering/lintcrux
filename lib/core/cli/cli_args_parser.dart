@@ -396,10 +396,11 @@ Examples:
         valueHelp: 'id',
         help:
             'Run only this engine (repeatable). One of verilator, '
-            'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl. '
-            'Overrides the '
-            "project's enabledEngineIds for this invocation: the "
-            'usual shape for a CI image that only installs one engine.',
+            'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl, netlist. '
+            "Overrides the project's enabledEngineIds for this invocation: "
+            'the usual shape for a CI image that only installs one engine. '
+            'netlist runs the rules the project turns on under '
+            'perEngineOptions.netlist.rules.',
       )
       ..addMultiOption(
         kParamOption,
@@ -568,8 +569,8 @@ Examples:
             'Wall-clock budget per engine, after which the engine is killed '
             'and the run fails (exit 3). Default '
             '$kDefaultEngineTimeoutSeconds; without this option the engines '
-            'that elaborate with Yosys (yosys, cdc, constraints, checkrtl) '
-            'get a budget '
+            'that elaborate with Yosys (yosys, cdc, constraints, checkrtl, netlist) get '
+            'a budget '
             'that grows with the size of the sources, never less. Given, it '
             'applies to every engine.',
       )

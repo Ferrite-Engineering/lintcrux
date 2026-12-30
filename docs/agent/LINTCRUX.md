@@ -2,8 +2,8 @@
 
 LintCrux lints Verilog, SystemVerilog and VHDL with the engines a project
 configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, and LintCrux's own
-structural CDC and FPGA constraint checks over PCF, LPF, CST, CCF, SDC and
-XDC files) and answers from the command line or
+structural CDC, FPGA constraint and netlist checks over PCF, LPF, CST, CCF,
+SDC and XDC files) and answers from the command line or
 over the Model Context Protocol. This file is for an agent, and for the person
 who configures one: when to call LintCrux, how to read what it returns, and how
 to cite it so a person can check the answer.
@@ -165,9 +165,16 @@ since been reworded; that finding's `signature` is the one its current words
 give.
 
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
-`cdc` or `constraints` rule, and for `svlint/parse-limitation`, its
+`cdc`, `constraints` or `netlist` rule, and for `svlint/parse-limitation`, its
 `description` is one sentence saying what the rule checks; for any other
 engine it is empty, so read the engine's page at `help_uri`.
+
+**Netlist rules are off by default.** A `netlist/...` finding appears only in a
+project that turns the rule on (`perEngineOptions.netlist.rules` in its
+`.lintcrux` file); no such finding in another project means the rule did not
+run, not that the design passed it. `netlist/initial-value` reports a signal
+that starts from an initial value rather than a reset; Verilator's
+`PROCASSINIT` on the same signal is the same finding and is shown once.
 
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,
@@ -186,8 +193,8 @@ with a golden document for every outcome each tool can produce under
 **Cite every finding as `file:line`,** from its `location`, which every agent
 host, terminal and editor makes clickable. Give the rule as the finding names
 it (`verilator/WIDTH`) and its severity. Report what the document says: every
-finding is an engine's, or LintCrux's own CDC and constraint check's, and
-LintCrux adds no verdict of its own.
+finding is an engine's, or LintCrux's own CDC, constraint or netlist
+check's, and LintCrux adds no verdict of its own.
 
 ## Never
 

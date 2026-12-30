@@ -18,6 +18,7 @@ void main() {
       'cdc',
       'constraints',
       'checkrtl',
+      'netlist',
     ]);
   });
 

@@ -7,7 +7,9 @@ import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/engine_reported_path.dart';
+import 'package:lintcrux/services/engines/verilator/verilator_merge_keys.dart';
 import 'package:lintcrux/services/engines/verilator/verilator_parser.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 
 /// Parser for the SARIF 2.1.0 document Verilator writes for
 /// `--diagnostics-sarif-output <file>` (Verilator 5.038 and later).
@@ -120,6 +122,11 @@ class VerilatorSarifParser {
     final rule = ruleId is String && ruleId.isNotEmpty
         ? ruleId
         : 'UNCLASSIFIED';
+    // The same key the text path gives, from the same printed lines.
+    final mergeKey = verilatorMergeKey(
+      rule: rule,
+      text: <String>[headline, ...continuation].join('\n'),
+    );
     return Violation(
       engineId: VerilatorParser.engineId,
       ruleId: '${VerilatorParser.engineId}/$rule',
@@ -130,6 +137,7 @@ class VerilatorSarifParser {
       raw: <String, dynamic>{
         if (continuation.isNotEmpty) 'verilator.continuation': continuation,
         if (fixes is List && fixes.isNotEmpty) fixesKey: fixes,
+        MergeKey.rawKey: ?mergeKey,
       },
     );
   }

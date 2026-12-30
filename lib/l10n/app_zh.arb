@@ -579,6 +579,22 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "默认关闭的规则",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "这些规则只在启用它们的项目中运行。每个开关都保存在当前项目的 .lintcrux 文件中，因此在命令行运行该项目时也会运行相同的规则。",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "打开项目后才能启用这些规则。每个开关都保存在项目的 .lintcrux 文件中。",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "报告每个从初始值而非复位开始的信号。某些 FPGA 综合会丢弃初始值（Gowin 警告 EX2478）。",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
   "engineConfigOverrideBadge": "已覆盖",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
@@ -1818,7 +1834,7 @@
   },
   "actionCrossProbeSelection": "交叉探测所选内容…",
   "settingsElaborationTimeLimitLabel": "Yosys 时间限制",
-  "settingsElaborationTimeLimitDescription": "Yosys check、CDC 和 Constraints 引擎在 LintCrux 将其停止前可运行的时间。自动按源文件大小成比例给出时间；延长为其四倍；不限制则一直运行到完成或选择“取消运行”。其他引擎不受影响。",
+  "settingsElaborationTimeLimitDescription": "Yosys check、CDC、Constraints 和 Netlist 引擎在 LintCrux 将其停止前可运行的时间。自动按源文件大小成比例给出时间；延长为其四倍；不限制则一直运行到完成或选择“取消运行”。其他引擎不受影响。",
   "settingsElaborationTimeLimitAutomatic": "自动",
   "settingsElaborationTimeLimitExtended": "延长",
   "settingsElaborationTimeLimitNone": "不限制",

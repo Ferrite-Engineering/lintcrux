@@ -25,6 +25,11 @@ const Map<String, String> _exempt = <String, String>{
       'test/services/engines/checkrtl/ against real plugin reports in '
       'test/fixtures/checkrtl/ (tool/record_checkrtl_fixtures.sh), and the '
       'live test runs the real plugin in .github/workflows/checkrtl.yml',
+  'netlist':
+      'reads a Yosys netlist, not engine text output, so there is no '
+      'output.txt to capture; its rules are covered by '
+      'test/services/engines/netlist/ against the Yosys netlists recorded in '
+      'test/fixtures/systemverilog/netlist_initial_value/',
 };
 
 /// Static guardrail: every engine in the shipped

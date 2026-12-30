@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /// How long LintCrux lets an engine that elaborates the design with Yosys
-/// (the `yosys`, `cdc` and `constraints` engines) run before stopping it.
+/// (the `yosys`, `cdc`, `constraints` and `netlist` engines) run before
+/// stopping it.
 ///
 /// The automatic budget scales with the size of the design's source files
 /// (see `YosysEngineBudget`); this setting scales it further or removes it.

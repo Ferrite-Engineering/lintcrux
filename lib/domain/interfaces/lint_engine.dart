@@ -9,7 +9,7 @@ import 'package:meta/meta.dart';
 /// The central plugin contract for a wrapped lint engine.
 ///
 /// One concrete implementation per engine (Verilator, Verible, Slang,
-/// GHDL, Yosys check, Svlint, CDC, custom regex).
+/// GHDL, Yosys check, Svlint, CDC, Constraints, Netlist, custom regex).
 ///
 /// Plugins do *not* evaluate rules — they wrap an existing engine
 /// subprocess, parse its output, and emit normalized [Violation]
@@ -354,6 +354,7 @@ class EngineCapabilities {
     this.cacheable = true,
     this.elaboratesWithYosys = false,
     this.pluginOf,
+    this.runsOnlyWithEnabledRules = false,
   });
 
   /// The engine whose binary this engine loads into, when the engine is a
@@ -367,8 +368,25 @@ class EngineCapabilities {
   /// only when a project, `--engine` or a policy names it.
   final String? pluginOf;
 
+  /// The per-engine option that lists the rules a project turned on, for an
+  /// engine whose rules are all off by default ([runsOnlyWithEnabledRules]).
+  static const String enabledRulesOption = 'rules';
+
+  /// Whether every rule of the engine is off until the project lists it in
+  /// `perEngineOptions.<engine>.rules` (the `netlist` engine).
+  ///
+  /// `EngineRunPlanner` runs such an engine only when that list is not
+  /// empty, and then whether or not the project's `enabledEngineIds` names
+  /// it, so turning a rule on is one line in the project file. With the list
+  /// empty the engine is left out of the plan entirely: no run, no status
+  /// row, no "unavailable" on a machine without its binary. Named
+  /// explicitly (`--engine`, an `enabledEngineIds` entry, a mandate) it
+  /// runs anyway and says that no rule is enabled.
+  final bool runsOnlyWithEnabledRules;
+
   /// Whether the engine elaborates the whole design with Yosys before it
-  /// reports anything (the `yosys`, `cdc` and `constraints` engines).
+  /// reports anything (the `yosys`, `cdc`, `constraints` and `netlist`
+  /// engines).
   ///
   /// Such an engine streams nothing while Yosys reads a large design, so the
   /// fixed inactivity watchdog every engine gets would stop a healthy run.

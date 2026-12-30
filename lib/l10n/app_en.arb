@@ -618,6 +618,22 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "Rules off by default",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "These rules run only in a project that turns them on. Each switch is saved in the open project's .lintcrux file, so a command-line run of the project runs the same rules.",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "Open a project to turn these rules on. Each switch is saved in the project's .lintcrux file.",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "Reports each signal that starts from an initial value instead of a reset. Some FPGA synthesis drops initial values (Gowin warning EX2478).",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
   "engineConfigOverrideBadge": "overridden",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
@@ -2425,11 +2441,11 @@
   },
   "settingsElaborationTimeLimitLabel": "Yosys time limit",
   "@settingsElaborationTimeLimitLabel": {
-    "description": "Settings > Engines row label for how long an engine that elaborates the design with Yosys (Yosys check, CDC, Constraints) may run before LintCrux stops it."
+    "description": "Settings > Engines row label for how long an engine that elaborates the design with Yosys (Yosys check, CDC, Constraints, Netlist) may run before LintCrux stops it."
   },
-  "settingsElaborationTimeLimitDescription": "How long the Yosys check, CDC and Constraints engines may run before LintCrux stops them. Automatic allows time in proportion to the size of the sources; Extended allows four times that; No limit lets them run until they finish or you choose Cancel Run. The other engines are not affected.",
+  "settingsElaborationTimeLimitDescription": "How long the Yosys check, CDC, Constraints and Netlist engines may run before LintCrux stops them. Automatic allows time in proportion to the size of the sources; Extended allows four times that; No limit lets them run until they finish or you choose Cancel Run. The other engines are not affected.",
   "@settingsElaborationTimeLimitDescription": {
-    "description": "Help text under the Yosys time limit row in Settings > Engines. Automatic, Extended and No limit are the three choices of the control. Yosys check, CDC and Constraints are engine names and stay untranslated."
+    "description": "Help text under the Yosys time limit row in Settings > Engines. Automatic, Extended and No limit are the three choices of the control. Yosys check, CDC, Constraints and Netlist are engine names and stay untranslated."
   },
   "settingsElaborationTimeLimitAutomatic": "Automatic",
   "@settingsElaborationTimeLimitAutomatic": {
