@@ -15,7 +15,7 @@ import 'package:lintcrux/domain/models/violation.dart';
 /// [violationRowLeadingCellsProvider]. Each entry is a pre-built widget
 /// builder receiving the row's [Violation].
 ///
-/// Mirrors [violationTableTopActionsProvider] in shape so Pro
+/// Mirrors [violationTableTopActionsProvider] in shape so
 /// contributions to row chrome feel identical to reviewers. The seam
 /// is intentionally narrower than a full column-builder API — leading
 /// cells are *prefixes* before the open-core cells, never insertions
@@ -29,13 +29,13 @@ typedef ViolationRowLeadingCellBuilder =
       Violation violation,
     );
 
-/// One Pro-contributed leading-cell header rendered in the table
+/// One leading-cell header rendered in the table
 /// header row at the same horizontal slot as its row body
 /// counterpart.
 ///
-/// Builders are called inside the header widget's `BuildContext`; Pro
-/// implementations typically build a small [Icon] or [Tooltip]
-/// matching the body cell's visual weight. Returning a `SizedBox`
+/// Builders are called inside the header widget's `BuildContext`.
+/// Implementations typically build a small [Icon] or [Tooltip] matching
+/// the body cell's visual weight. Returning a `SizedBox`
 /// suppresses the header for cells that need a body-only icon
 /// (the bookmark column, for instance, has no header label —
 /// the column is identified by its icon).
@@ -45,7 +45,7 @@ typedef ViolationRowLeadingCellHeaderBuilder =
       WidgetRef ref,
     );
 
-/// One Pro-contributed leading-cell registration: a fixed-width slot
+/// One leading-cell registration: a fixed-width slot
 /// claimed by the contributor, plus a row-body builder and a header
 /// builder.
 ///
@@ -68,9 +68,8 @@ class ViolationRowLeadingCell {
   /// Width in logical pixels claimed by this cell. Mirrors the
   /// width-only checkbox cell on the open-core row (32 dp). The
   /// open-core bookmark cell (`kBookmarkLeadingCell`) reserves 32 dp —
-  /// enough room for a
-  /// 24 dp icon with 4 dp padding on either side, fitting the
-  /// existing `kCruxTableRowHeight` (28 dp) row.
+  /// enough room for a 24 dp icon with 4 dp padding on either side,
+  /// fitting the existing `kCruxTableRowHeight` (28 dp) row.
   final double width;
 
   /// Renders the per-row body cell. Called once per visible row in
