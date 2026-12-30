@@ -10,7 +10,6 @@ import 'package:crux_license/crux_license.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/app_info/build_info.dart';
-import 'package:lintcrux/core/app_info/running_version.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
