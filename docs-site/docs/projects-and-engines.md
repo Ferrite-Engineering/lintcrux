@@ -94,6 +94,7 @@ LintCrux registers seven engines. Six run a real tool as a subprocess and normal
 | `ghdl` | GHDL `-a` (`-s` with `syntaxOnly`) | VHDL | `warnFlags` (the `--warn-*` classes), `std` (the VHDL standard), `syntaxOnly`, `extraOptions` |
 | `svlint` | Svlint | Verilog, SystemVerilog | `configPath`, `extraOptions` |
 | `cdc` | Structural clock-domain-crossing lint | Verilog, SystemVerilog |: (no binary of its own; it drives Yosys: see [Clock-domain crossings](cdc.md)) |
+| `checkrtl` (from 2.1) | The checkrtl Yosys plugin, `checkrtl -rule clocks -all` (see [below](#checkrtl)) | Verilog, SystemVerilog | `rules`, `blackboxedModules`, `workingDirectory` |
 
 From LintCrux 1.2, when the Verilator in use is 5.038 or later, LintCrux reads Verilator's own SARIF output (`--diagnostics-sarif-output`, written to a temporary file) instead of parsing its text. The findings are the same: same rules, severities, messages and locations. An older Verilator, or a SARIF file that is missing or unreadable, falls back to the text. If a Verilator release attaches suggested edits (SARIF `fixes`) to a result, they are kept on the finding and written back out by SARIF export; LintCrux does not apply them.
 
@@ -158,6 +159,8 @@ The `cdc` engine has no binary of its own and no row in `Settings → Engines`: 
 
 From LintCrux 1.2 there is an eighth engine, `constraints`, which checks FPGA pin-constraint files (`.pcf`, `.lpf`, `.cst`, and from 2.1 `.ccf`) against the top module's ports, and from 2.1 the objects SDC and XDC files name against the design. It is also LintCrux's own, takes its ports from a Yosys elaboration, has no row in `Settings → Engines`, and has nothing to check unless the project lists constraint files. See [Pin constraints](pin-constraints.md).
 
+From LintCrux 2.1 there is a ninth engine, `checkrtl`: see [checkrtl](#checkrtl) below. It is a Yosys plugin rather than a program, so its row in `Settings → Engines` names a plugin file, and it is off until you set one.
+
 The desktop app lists each engine's run status (Pending, Running, Completed, Failed, Binary not available, Canceled) in the **Details** pane while no violation is selected; one engine being unavailable does not stop the others. The headless binary is stricter: a missing engine fails the run unless you pass `--allow-missing-engines`: see [Missing engines](cli/invocation.md#missing-engines).
 
 ### The Yosys time limit {#yosys-time-limit}
@@ -170,6 +173,28 @@ From LintCrux 1.2 those three engines are allowed time in proportion to the size
 
 !!! note "Every engine ships rule metadata"
     All seven engines have entries in the bundled rule database: 646 rules with default severity, tags and documentation links, browsable from the **Rules** tab in the left dock. Where that metadata came from differs per engine: the Verilator, Verible, Slang and GHDL ids are checked against real releases; Svlint's 159 rules are enumerated from the binary itself; CDC's are LintCrux's own; and Yosys' come from LintCrux's message-pattern table, because Yosys does not name its checks. See the [rule database reference](reference/rule-database.md). From 1.2 an eighth engine, `constraints`, adds ten first-party rules and the other engines gain a few, 664 in all (see below). From 2.1 Svlint's list also holds `parse-limitation`, the note described under [Svlint parse limitations](#svlint-parse-limitation).
+
+### checkrtl {#checkrtl}
+
+From LintCrux 2.1, the `checkrtl` engine runs checkrtl, the structural RTL checker of [chipsalliance/uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil) (Apache-2.0), on your design: clock-domain crossings, reset-domain crossings, asynchronous resets without a reset synchronizer, resets computed from register outputs, signals synchronized separately and combined again, and clock gating. It reads the design before synthesis, as the CDC engine does, and its findings sit beside the CDC engine's: a crossing both engines report into a register of the top module is shown once, naming both.
+
+checkrtl is a Yosys plugin. LintCrux does not ship it, and a plugin runs only in the Yosys it was built for:
+
+1. Install a Yosys of version 0.71 or later, such as an [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) build, and select it in the **Yosys check** row of `Settings → Engines` (or pass `--yosys-path`).
+2. Build the plugin with that Yosys's `yosys-config`, following the plugin's README. The LintCrux source tree has a script that does it: `tool/build_checkrtl_plugin.sh <uhdm2rtlil checkout> <yosys bin directory> checkrtl.so`.
+3. In `Settings → Engines → checkrtl`, choose **Custom** and enter the file in **Plugin file**, or pass `--checkrtl-plugin checkrtl.so` to the headless binary. **Probe** runs the plugin on a small two-flop design in the selected Yosys and shows that Yosys's version, or the plugin's own message when it cannot run there.
+
+With no plugin set, the engine is off: it is not run and not reported. A project that names `checkrtl` in `enabledEngineIds`, or `--engine checkrtl`, without a plugin reports it unavailable. A plugin built for another Yosys stops with both Yosys version lines, and LintCrux shows that message as the engine's failure; rebuild the plugin for the Yosys you use. A run that crashes, or ends without checkrtl's complete report, fails the engine: it is never a clean result.
+
+The engine runs the clock and reset rules (`-rule clocks`) and reports what checkrtl leaves out by default too. One of those is a crossing into a register whose enable is synchronized from the source clock (`qualified`): it is very likely protected, so LintCrux reports it as a warning for you to confirm that the data is held while the enable crosses. Every other finding has the severity checkrtl gives its rule. Rule ids are `checkrtl/<rule>`, for example `checkrtl/cdc` or `checkrtl/rstglitch`, with checkrtl's kind of finding in the details. A finding sits on the block that writes the register; the launching register and the declaration are its related locations. To run more of checkrtl's rules, list them in the project file:
+
+```json
+"perEngineOptions": {
+  "checkrtl": {"rules": ["structure", "xctrl"]}
+}
+```
+
+`structure` (signals and logic) and `dft` (scan and testability) are checkrtl's rule groups; any single rule id, such as `xctrl` (registers without reset that decide what reset registers capture), works too. The rules and their severities are in the [rule database](reference/rule-database.md), with links to checkrtl's own rule table.
 
 ### Version drift
 
