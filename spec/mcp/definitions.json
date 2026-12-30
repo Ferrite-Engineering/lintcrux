@@ -1,7 +1,7 @@
 [
   {
     "name": "lint",
-    "description": "Lint a design with its configured engines (Verilator, Verible, Slang, Yosys, GHDL, svlint, CDC, checkrtl, Netlist). Returns findings with rule, severity and file:line. A failed or missing engine fails the run, never reported clean.",
+    "description": "Lint a design with its configured engines (Verilator, Verible, Slang, Yosys, GHDL, svlint, CDC, checkrtl, Netlist). Returns findings: rule, severity, file:line. A failed or missing engine fails the run; never clean.",
     "inputSchema": {
       "type": "object",
       "properties": {
