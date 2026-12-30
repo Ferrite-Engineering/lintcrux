@@ -769,7 +769,7 @@ void main() {
       'integration: runs against the real yosys binary',
       () async {
         // Skip when yosys isn't installed; the integration matrix
-        // pre-populates the binary via the bundled-engines workflow.
+        // pre-populates the binary in the ci.yml engine-install step.
         if (!_yosysOnPath()) {
           // skip handled below
           return;

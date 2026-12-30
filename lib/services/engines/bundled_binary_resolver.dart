@@ -81,7 +81,7 @@ class BundledBinaryResolver {
 
   static String _archHint() {
     // `Platform.version` does not reliably expose arch on every host.
-    // The bundled-engines manifest commits one entry per platform-arch
+    // The engines manifest (tool/bundled_engines.yaml) commits one entry per platform-arch
     // pair; if the runtime arch doesn't match the bundled set, the
     // resolver returns null and the engine falls back to PATH.
     // The manifest covers x86_64 only on linux/windows.

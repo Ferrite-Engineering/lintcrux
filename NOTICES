@@ -59,11 +59,10 @@ engines are resolved at run time, in this order (see
   3. the host `PATH`.
 
 In practice that means path (3): the user installs the engines. The version
-pins in `tool/bundled_engines.yaml` and the
-`.github/workflows/bundled-engines.yml` workflow are preparatory
-infrastructure for a future bundled-binary release; that workflow's own
-header states it "does not bundle binaries into the release build of the
-Flutter app."
+pins in `tool/bundled_engines.yaml` and the engine-install step of
+`.github/workflows/ci.yml` are preparatory infrastructure for a future
+bundled-binary release; neither bundles binaries into the release build
+of the Flutter app.
 
 **When bundling activates, each engine's own license obligations attach to
 the distribution** — including, for the GPL and LGPL engines, the

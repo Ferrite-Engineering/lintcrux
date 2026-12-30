@@ -234,7 +234,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -y
           sudo apt-get install -y verilator yosys
-          # The manifest value, extracted the way bundled-engines.yml does it.
+          # The manifest value, extracted with the same awk the test mirrors.
           pin() {
             awk -v id="  - id: $1" -v f="    $2:" '
               $0 == id { b = 1; next }
