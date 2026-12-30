@@ -154,6 +154,7 @@ Open core resolves each register's clock to the literal net driving it, and trea
 | Strict mode: a declared handshake counts as marked (from 2.1) | – | ✓ |
 | Asynchronous top-level inputs: inferred from a synchronizer, declared with `asyncInputs` or `--cdc-async-input`, synchronous by `set_input_delay` (from 2.1) | ✓ | ✓ |
 | Asynchronous top-level inputs declared in `cdc.yaml` (from 2.1) | – | ✓ |
+| `cdc.yaml` passed to checkrtl as its waivers (from 2.1) | – | ✓ |
 | N-flop chains (three or more stages) | – | ✓ |
 
 ## The `cdc.yaml` constraints file <span class="tier tier-pro">Pro</span> {#cdc-yaml}
@@ -199,6 +200,18 @@ A crossing a `waive` rule covers is not dropped. It is reported as a `cdc/review
     **A declared handshake is not taken on trust.** LintCrux checks that the named request is *itself* synchronized before honoring the declaration. Otherwise one line of YAML could silence a genuine hazard, and would look like a legitimate constraint to everyone who read it afterwards.
 
 Everything else is lenient: a malformed entry is reported and skipped, and the rest of the file still applies. A single typo must not take your next run from twelve findings to four hundred.
+
+### The same file for checkrtl, from LintCrux 2.1 {#checkrtl}
+
+When the project also runs the [checkrtl engine](projects-and-engines.md#checkrtl), LintCrux Pro passes the same `cdc.yaml` to it as a checkrtl waiver file (`-waivers`), so the intent is written once and both engines read it:
+
+| In `cdc.yaml` | What checkrtl gets |
+|---|---|
+| A `waive:` rule | A waiver for its crossings (`cdc`, and `cdcbus` for a bus synchronized bit by bit) from `from` to `to`, on the register `net` names when it names one, with the rule's `reason`. `*` in `from` or `to` is left out, which matches any clock. |
+| A handshake | A waiver for each `data` net, for checkrtl's `qualified` crossing only: the register that captures the data loads under an enable synchronized from the data's clock. A data crossing without such an enable stays an error in both engines. |
+| `synchronous_groups` and `derived_from` | A waiver each way between every two clocks the file calls synchronous. |
+
+A crossing checkrtl waives this way is reported as a `checkrtl/reviewed-crossing` note carrying the reason, beside the CDC engine's `cdc/reviewed-crossing` note for the same register. A clock or net name with `*`, `?`, `[` or `\` is not passed, because checkrtl would read it as a pattern and accept crossings the CDC engine does not; a `checkrtl/intent-not-passed` note names the rule, and the crossings it names stay findings. Below Pro, nothing is passed: the withheld-capabilities banner says that `cdc.yaml` was not passed to checkrtl, and `lintcrux_pro` says it on stderr and in its `--json` document.
 
 ## Every run says what it analyzed {#summary-note}
 
