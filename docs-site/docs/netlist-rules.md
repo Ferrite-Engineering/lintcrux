@@ -123,9 +123,11 @@ The same problem found by structure, whatever the signal is called. Yosys turns 
 "perEngineOptions": { "netlist": { "rules": ["enable-from-logic"], "enableFanOut": 4 } }
 ```
 
-`enableFanOut` is a whole number of 1 or more, 4 when absent, and can also be set in the **Fan-out threshold** field under the rule's switch. It counts registers, not flip-flops: a 32-bit register written behind its own address decode is one register, logic at the point of use, and not a shared enable. Logic at the point of use, written once per consumer (`if (tick & run)`), is a separate net for each consumer, so it stays below any threshold above one.
+`enableFanOut` is a whole number of 1 or more, 4 when absent, and can also be set in the **Fan-out threshold** field under the rule's switch. It counts registers, not flip-flops: a 32-bit register written behind its own address decode is one register, logic at the point of use, and not a shared enable.
 
-Some shared enables are logic by design: a pipeline stall, a `valid & ready` handshake. Raise the threshold, or waive the finding, where that is what the design means. The default of 4 is a starting point: on a RISC-V core whose enables are stalls and handshakes, it reports the two widest.
+Logic at the point of use that combines only flops, constants and inputs is never reported, however many registers it enables: an AND of such signals, each of them inverted or not, such as `if (tick_q & run)` or `if (tick_q && run && !stall)` with `tick_q` a flop. One always block can update many registers under such a condition; the tick in it already comes from a flop. A compare anywhere in the condition, as in `if ((cnt == 9) & run)`, is the tick computed by logic, and that net is reported once it reaches the threshold.
+
+Some shared enables are logic by design: a pipeline stall, or a handshake whose `valid` or `ready` is itself computed by logic. Raise the threshold, or waive the finding, where that is what the design means. The default of 4 is a starting point: on a RISC-V core whose enables are stalls and handshakes, it reports the two widest.
 
 A finding sits at the line of the logic that drives the net and names the net when the design gave it a name, what drives it, the registers and flip-flops it enables, and the threshold. With both rules on, a named strobe that is also a wide shared enable is reported once by each.
 
