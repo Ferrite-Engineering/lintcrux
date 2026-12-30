@@ -134,6 +134,24 @@ From LintCrux 2.1, a project can list Liberty library files for the `liberty` en
 
 Relative paths resolve against the project file's directory, like `sourceFiles`. Both keys are omitted when empty, so a project without Liberty files is saved exactly as before. The files are not sources, and a project may list Liberty files and no sources at all: it is then a library check. The `liberty` engine runs whenever the project lists Liberty files, whatever `enabledEngineIds` says. See [Liberty libraries](../liberty.md).
 
+## `dontUseCellLists`, `tieCells` and `supplyNets` {#gate-level-inputs}
+
+From LintCrux 2.1, three keys feed the `gatelevel` engine, which checks a gate-level netlist against the Liberty files:
+
+```json
+"dontUseCellLists": ["pdk/drc_exclude.cells"],
+"tieCells": ["MYTIE*"],
+"supplyNets": ["VCCIO"]
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `dontUseCellLists` | string list | Files of cell names (one name or `*` / `?` pattern per line, `#` comments) whose instances are reported as `dont_use`, besides the cells Liberty marks. Relative paths resolve against the project file's directory. |
+| `tieCells` | string list | Cell names or patterns treated as tie cells, besides the cells with a constant Liberty output function. |
+| `supplyNets` | string list | Net names or patterns treated as supply nets, besides every Liberty `pg_pin` name. |
+
+Each key is omitted when empty. A cell list that does not exist fails the load. See [Gate-level netlists](../gate-level.md#inputs).
+
 ## Raw flags for any engine {#extra-options}
 
 From 1.2.1, `extraOptions` (a list of strings) is accepted under `verilator`, `verible`, `slang`, `svlint` and `ghdl`. The entries are appended to that engine's command line, after the flags LintCrux sets itself and before the source files, and are passed as written: one list entry is one argument, so `["--std", "08"]`, not `["--std 08"]`. Put the flags a design needs in the project file and the whole team and every CI job run the same command.

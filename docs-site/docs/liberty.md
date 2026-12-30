@@ -2,7 +2,7 @@
 
 From LintCrux 2.1, the `liberty` engine checks Liberty (`.lib`) libraries: each file on its own, and the corners of one library against each other. It reads `.lib`, `.lib.gz`, `.liberty` and `.liberty.gz` files, starts no program and needs no design, so a team that builds or assembles cell libraries can run it in CI over the libraries alone. Its findings are ordinary violations: they land in the same table as every other engine's, sit on the line of the cell, pin or attribute they are about, and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
 
-`lintcrux liberty-diff` lists what changed between two releases of a library. See [below](#liberty-diff).
+`lintcrux liberty-diff` lists what changed between two releases of a library. See [below](#liberty-diff). Given a gate-level netlist as well, the `gatelevel` engine checks its instances against the same files: see [Gate-level netlists](gate-level.md).
 
 ## Naming the libraries {#naming}
 
