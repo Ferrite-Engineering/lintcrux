@@ -14,6 +14,10 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'cdc/unsync-multi-bit': 'error',
   'cdc/combo-in-sync': 'error',
   'cdc/per-bit-sync-bus': 'error',
+  'cdc/mixed-domain-logic': 'error',
+  'cdc/logic-before-sync': 'error',
+  'cdc/missing-async-reg': 'warning',
+  'cdc/reconvergence': 'warning',
   'cdc/reviewed-crossing': 'note',
   'cdc/unsupported-sources': 'error',
   'cdc/needs-slang-frontend': 'error',
@@ -696,6 +700,14 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Combinational logic sits between the two flops of a synchronizer, which removes the settling time the chain exists to give.',
   'cdc/per-bit-sync-bus':
       'A bus is synchronized with a separate two-flop chain per bit, so its bits can arrive in different cycles and the bus is incoherent.',
+  'cdc/mixed-domain-logic':
+      'Combinational logic in front of a flop takes inputs from clock domains that are asynchronous to each other, so it can glitch and the flop can capture a value no domain drove.',
+  'cdc/logic-before-sync':
+      'A crossing reaches the first stage of its synchronizer through combinational logic, which can glitch into a pulse the source never sent. A lone inverter is a warning, and an error in strict mode.',
+  'cdc/missing-async-reg':
+      'Strict mode only: a synchronizer stage does not carry the ASYNC_REG attribute, so nothing marks the chain as a synchronizer for synthesis and timing.',
+  'cdc/reconvergence':
+      'Signals synchronized separately from one clock domain are combined in the other, so they can arrive in different cycles and the combination can take a value the source never had.',
   'cdc/reviewed-crossing':
       "An unprotected crossing that a cdc.yaml waive rule covers, reported as a note that carries the rule's reason.",
   'cdc/unsupported-sources':

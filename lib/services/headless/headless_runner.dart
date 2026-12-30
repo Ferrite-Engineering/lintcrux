@@ -14,6 +14,7 @@ import 'package:lintcrux/domain/models/engine_run_outcome.dart';
 import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/baseline/baseline_filter.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
 import 'package:lintcrux/services/engines/engine_binary_ids.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/parallel_engine_runner.dart';
@@ -272,6 +273,20 @@ class HeadlessRunner {
     if (args.parameters.isNotEmpty) {
       project = project.copyWith(
         parameters: <String, String>{...project.parameters, ...args.parameters},
+      );
+    }
+
+    // ── 2d. Apply --cdc-strict ─────────────────────────────────────
+    // The project option `perEngineOptions.cdc.strict`, for this run.
+    if (args.cdcStrict) {
+      project = project.copyWith(
+        perEngineOptions: <String, Map<String, Object?>>{
+          ...project.perEngineOptions,
+          'cdc': <String, Object?>{
+            ...?project.perEngineOptions['cdc'],
+            CdcEngine.strictOption: true,
+          },
+        },
       );
     }
 

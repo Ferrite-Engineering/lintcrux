@@ -173,6 +173,7 @@ class CliArgsParser {
     }
 
     final parsed = CliArgs(
+      cdcStrict: results[kCdcStrictFlag] as bool? ?? false,
       json: json,
       limit: page[kLimitOption],
       offset: page[kOffsetOption],
@@ -234,6 +235,9 @@ class CliArgsParser {
 
   /// The flag that writes the findings as one JSON document on stdout.
   static const String kJsonFlag = 'json';
+
+  /// The flag that runs the cdc engine in strict mode for this invocation.
+  static const String kCdcStrictFlag = 'cdc-strict';
 
   /// The option naming how many findings the `--json` document lists.
   static const String kLimitOption = 'limit';
@@ -402,6 +406,16 @@ Examples:
             "loops. Added to the project's own constraintFiles. Needs a top "
             'module: pass --top, or set it in the project. A run with no top '
             'module did not run (exit 3), it is never clean.',
+      )
+      ..addFlag(
+        kCdcStrictFlag,
+        negatable: false,
+        help:
+            'Run the cdc engine in strict mode: every synchronizer stage must '
+            'carry the ASYNC_REG attribute (cdc/missing-async-reg), and any '
+            'logic before a synchronizer, a lone inverter included, is an '
+            'error. The same as "perEngineOptions": {"cdc": {"strict": true}} '
+            'in the project file.',
       )
       ..addOption(
         'export',

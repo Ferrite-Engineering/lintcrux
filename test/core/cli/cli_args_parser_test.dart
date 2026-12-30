@@ -231,6 +231,25 @@ void main() {
       });
     });
 
+    group('--cdc-strict', () {
+      test('is off by default', () {
+        expect(parser.parse(const []).args!.cdcStrict, isFalse);
+      });
+
+      test('turns strict mode on', () {
+        final r = parser.parse(const ['--cdc-strict', 'a.sv']);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.cdcStrict, isTrue);
+        expect(r.args!.paths, ['a.sv']);
+        expect(r.args, isNot(parser.parse(const ['a.sv']).args));
+      });
+
+      test('is documented', () {
+        expect(parser.usage, contains('--cdc-strict'));
+        expect(parser.usage, contains('ASYNC_REG'));
+      });
+    });
+
     group('--relative-to', () {
       test('is absent by default, leaving the project root', () {
         expect(parser.parse(const []).args!.relativeTo, isNull);

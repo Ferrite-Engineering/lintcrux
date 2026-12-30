@@ -67,3 +67,35 @@ Expected results, derived from the RTL (the destination is the line of the
 The issue's table gives line 32 for `r4`; that is the declaration, and the
 register is written by the `always_ff` on line 33, as every other case is
 reported at its `always_ff` line.
+
+# Pins, mixed-domain logic, synchronizer intent, reconvergence (issue #62)
+
+| File | Role |
+|---|---|
+| `cdc_pins.sv` | Written for LintCrux: a crossing into each flop pin (D, the enable, the synchronous reset), logic mixing clock domains before a flop, an inverter before a synchronizer, and synchronizers with and without `ASYNC_REG` |
+| `cdc_reconv_bus.sv` | Written for LintCrux: a binary and a Gray counter each synchronized bit by bit and compared, two flags synchronized separately and combined, and one flag synchronized twice |
+| `cdc_pins.yosys.json`, `cdc_reconv_bus.yosys.json` | `read_verilog -sv <file>; hierarchy -check -top <top>; proc; flatten; write_json`, Yosys 0.70+post (git sha1 0c11ea098) |
+| `cdc_pins.slang.json`, `cdc_reconv_bus.slang.json` | The same with `read_slang <file> --top <top>` in place of `read_verilog -sv`, Yosys 0.69+286 (git sha1 37f25dae9) with yosys-slang, OSS CAD Suite 2026-10-13 |
+
+Every path in the JSON documents (the `src` attributes and the generated
+names that carry a file) was cut to the file's base name after generation;
+nothing else was edited.
+
+Expected results, derived from the RTL and written before the engine handled
+these cases (the line is the `always_ff` that writes the flop):
+
+| File | Case | Line | Flop | Expected |
+|---|---|---|---|---|
+| `cdc_pins.sv` | p1 | 23 | `r1` | `cdc/unsync-single-bit`: `a` into D, used by logic |
+| `cdc_pins.sv` | p2 | 27 | `r2` | `cdc/unsync-single-bit`: `a` into the enable of a flop with an asynchronous reset |
+| `cdc_pins.sv` | p3 | 32 | `r3` | `cdc/unsync-single-bit`: `a` into the synchronous reset of a flop with an enable of its own clock |
+| `cdc_pins.sv` | p4 | 37 | `r4` | `cdc/mixed-domain-logic`: logic mixes `clk_a` and `clk_c` before a `clk_b` flop; one finding naming both sources |
+| `cdc_pins.sv` | p5 | 41 | `r5` | `cdc/mixed-domain-logic`: logic mixes `clk_a` with the flop's own `clk_b` |
+| `cdc_pins.sv` | p6 | 45 | `r6` | `cdc/logic-before-sync`: an inverter before a two-flop chain; a warning, an error in strict mode |
+| `cdc_pins.sv` | p7 | 49 | `s7a` | silent: a two-flop synchronizer, both stages `ASYNC_REG` |
+| `cdc_pins.sv` | p8 | 53 | `s8a` | silent; in strict mode `cdc/missing-async-reg` naming `s8a` and `s8b` |
+| `cdc_pins.sv` | p9 | 57 | `s9` | `cdc/unsync-single-bit`: one `ASYNC_REG` flop whose output goes into logic is not a synchronizer |
+| `cdc_reconv_bus.sv` | b1 | 24 | `b1m` | `cdc/per-bit-sync-bus`: a binary counter synchronized bit by bit |
+| `cdc_reconv_bus.sv` | b2 | 29 | `b2m` | silent: a Gray counter synchronized bit by bit |
+| `cdc_reconv_bus.sv` | r1 | 35 | `q[2]` | `cdc/reconvergence`: `x_a` and `y_a` synchronized separately (line 34) and combined |
+| `cdc_reconv_bus.sv` | d1 | 39 | `xm2` | silent: `x_a` synchronized a second time, never combined with the first copy; not a rule of the cdc engine |

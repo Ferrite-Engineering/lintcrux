@@ -12,7 +12,7 @@ import 'package:meta/meta.dart';
 ///          [--config <overlay.lintcrux>]
 ///          [--export <format> --out <path>] [--sarif <out.sarif>]
 ///          [--baseline <file>] [--exit-code] [--fail-on-new-violations]
-///          [--constraints <file>]...
+///          [--constraints <file>]... [--cdc-strict]
 ///          [--allow-missing-engines] [--quiet] [--help] [--version]
 /// ```
 ///
@@ -68,6 +68,7 @@ class CliArgs {
     this.json = false,
     this.limit,
     this.offset,
+    this.cdcStrict = false,
   });
 
   /// Empty/default args — equivalent to `lintcrux` with no flags.
@@ -294,6 +295,12 @@ class CliArgs {
   /// for 0. Only with [json].
   final int? offset;
 
+  /// `--cdc-strict`: run the cdc engine in strict mode for this invocation,
+  /// as the project option `perEngineOptions.cdc.strict` does. Every
+  /// synchronizer stage must carry `ASYNC_REG`, and any logic before a
+  /// synchronizer is an error.
+  final bool cdcStrict;
+
   /// Returns a copy with overridden fields.
   CliArgs copyWith({
     List<String>? paths,
@@ -326,8 +333,10 @@ class CliArgs {
     bool? json,
     int? limit,
     int? offset,
+    bool? cdcStrict,
   }) {
     return CliArgs(
+      cdcStrict: cdcStrict ?? this.cdcStrict,
       json: json ?? this.json,
       limit: limit ?? this.limit,
       offset: offset ?? this.offset,
@@ -398,6 +407,7 @@ class CliArgs {
     if (other.json != json) return false;
     if (other.limit != limit) return false;
     if (other.offset != offset) return false;
+    if (other.cdcStrict != cdcStrict) return false;
     if (other.parameters.length != parameters.length) return false;
     for (final entry in parameters.entries) {
       if (other.parameters[entry.key] != entry.value) return false;
@@ -454,7 +464,7 @@ class CliArgs {
         ),
         Object.hashAll(mandatoryEngineIds),
         Object.hashAll(constraintFiles),
-        Object.hash(json, limit, offset),
+        Object.hash(json, limit, offset, cdcStrict),
       ),
       Object.hashAll(engineIds),
     );
@@ -474,5 +484,5 @@ class CliArgs {
       'mandatoryEngines: $mandatoryEngineIds, '
       'quiet: $quiet, engineTimeout: $engineTimeout, sarifRoot: $sarifRoot, '
       'relativeTo: $relativeTo, constraints: $constraintFiles, '
-      'parameters: $parameters)';
+      'parameters: $parameters, cdcStrict: $cdcStrict)';
 }

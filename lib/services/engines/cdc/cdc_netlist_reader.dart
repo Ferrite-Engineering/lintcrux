@@ -25,11 +25,11 @@ import 'package:crux_netlist/crux_netlist.dart';
 ///   in the document, the model has no module, as `modules[topModule]` would
 ///   be `null` in a fully decoded one;
 /// * that module's attributes, its ports (direction and bits) and its net
-///   names (bits and `hide_name`);
+///   names (bits, `hide_name` and an `ASYNC_REG` attribute);
 /// * each cell's type, `hide_name`, connections and `src` attribute.
 ///
 /// What it drops: cell parameters and port directions, every other cell
-/// attribute, and net attributes. An attribute value that is an object or a
+/// attribute, and every other net attribute. An attribute value that is an object or a
 /// list reads as an empty string. Everything kept has exactly the value
 /// [YosysJsonParser] would give it.
 ///
@@ -207,12 +207,15 @@ class _NetlistBuilder {
   Net _readNet(String name) {
     var hideName = false;
     var bits = const <BitRef>[];
+    var attributes = const <String, String>{};
     _json.readObject((key) {
       switch (key) {
         case 'hide_name':
           hideName = _readHideName();
         case 'bits':
           bits = _readBits();
+        case 'attributes':
+          attributes = _readAsyncRegOnly();
         default:
           _json.skipValue();
       }
@@ -220,9 +223,24 @@ class _NetlistBuilder {
     return Net(
       name: name,
       bits: bits,
-      attributes: const <String, String>{},
+      attributes: attributes,
       hideName: hideName,
     );
+  }
+
+  /// A net's attributes, keeping `ASYNC_REG` (in any case) only: the one
+  /// the analysis reads, to tell a marked synchronizer stage. Yosys keeps it
+  /// on the net the RTL declared rather than on the flop.
+  Map<String, String> _readAsyncRegOnly() {
+    Map<String, String>? kept;
+    _json.readObject((key) {
+      if (key.toLowerCase() == 'async_reg') {
+        (kept ??= <String, String>{})[key] = _json.readScalarAsString();
+      } else {
+        _json.skipValue();
+      }
+    });
+    return kept ?? const <String, String>{};
   }
 
   Map<String, String> _readAttributes() {

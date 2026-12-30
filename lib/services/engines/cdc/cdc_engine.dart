@@ -19,6 +19,7 @@ import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
 import 'package:lintcrux/services/engines/cdc/sv_package_use.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
@@ -33,7 +34,9 @@ import 'package:path/path.dart' as p;
 /// **Scope, stated plainly because over-claiming here is the real risk.** This
 /// is *structural CDC lint*, not sign-off CDC. It has no clock-relationship
 /// model — every pair of distinct clock nets is treated as asynchronous — and
-/// it does not do reconvergence or reset-domain analysis. A tool that flags
+/// it does not do reset-domain analysis. Its reconvergence check follows a
+/// synchronized signal through combinational logic to the next flop only, and
+/// names the flops that combine two of them. A tool that flags
 /// five thousand crossings on a chip, of which nearly all are fine, teaches
 /// engineers to ignore it and takes the rest of the suite's credibility with
 /// it. The bounded honest version ships first on purpose.
@@ -298,8 +301,26 @@ class CdcEngine implements LintEngine {
         _toLocation(CdcSourceSpan.parse(read?.designSrc), paths) ??
         const SourceLocation(file: '', line: 1, column: 1);
 
+    final strict = isStrict(request);
+    final module = cdc.moduleName;
     var unsafe = 0;
     var reviewed = 0;
+    final byRule = <String, int>{};
+    Violation counted(Violation v) {
+      byRule[v.ruleId] = (byRule[v.ruleId] ?? 0) + 1;
+      return v;
+    }
+
+    // Mixed-domain logic is one finding per flop, however many foreign
+    // registers feed the logic: the fix is one change in front of one flop.
+    final mixedByDest = <String, List<CdcCrossing>>{};
+    for (final crossing in cdc.crossings) {
+      if (crossing.syncKind == CdcSyncKind.mixedDomainLogic) {
+        (mixedByDest[crossing.destRegisterPath] ??= <CdcCrossing>[]).add(
+          crossing,
+        );
+      }
+    }
     for (final crossing in cdc.crossings) {
       // A reviewed crossing is one the classifier left unprotected and the
       // user accepted with a reason. It is reported as a note rather than
@@ -307,12 +328,34 @@ class CdcEngine implements LintEngine {
       // indistinguishable from one the analysis never saw.
       if (crossing.syncKind == CdcSyncKind.reviewed) {
         reviewed++;
-        yield _reviewedNoteFor(crossing, fallback, paths);
+        yield counted(_reviewedNoteFor(crossing, fallback, paths, module));
         continue;
       }
-      if (!crossing.isUnsafe) continue;
+      if (!crossing.isUnsafe) {
+        // Strict mode: a synchronizer must say it is one. Asked only of a
+        // chain that is otherwise silent, so a crossing gets one finding.
+        if (strict &&
+            crossing.isSynchronized &&
+            crossing.unmarkedStages.isNotEmpty &&
+            !crossing.intentDeclared) {
+          yield counted(_missingAsyncRegFor(crossing, fallback, paths, module));
+        }
+        continue;
+      }
       unsafe++;
-      yield _violationFor(crossing, fallback, paths);
+      if (crossing.syncKind == CdcSyncKind.mixedDomainLogic) {
+        final group = mixedByDest.remove(crossing.destRegisterPath);
+        if (group != null) {
+          yield counted(_mixedDomainFor(group, fallback, paths, module));
+        }
+        continue;
+      }
+      yield counted(
+        _violationFor(crossing, fallback, paths, module, strict: strict),
+      );
+    }
+    for (final reconvergence in cdc.reconvergences) {
+      yield counted(_reconvergenceFor(reconvergence, fallback, paths, module));
     }
 
     // ── Say what was analysed, even when nothing was wrong ────────────────
@@ -334,6 +377,16 @@ class CdcEngine implements LintEngine {
         location: fallback,
       );
     }
+    // The findings by rule. Said in the sentence only when the run is strict
+    // or reports a rule added in 2.1: a baseline frozen earlier holds this
+    // note in its earlier words, and a design whose findings did not change
+    // must not report it as new.
+    final breakdown = strict || byRule.keys.any(rulesAddedIn21.contains)
+        ? ' Findings by rule: '
+              '${<String>[for (final e in byRule.entries) '${e.value} ${e.key}'].join(', ')}'
+              '${byRule.isEmpty ? 'none' : ''}.'
+              '${strict ? ' Strict mode was on.' : ''}'
+        : '';
     yield Violation(
       engineId: id,
       ruleId: 'cdc/summary',
@@ -344,6 +397,7 @@ class CdcEngine implements LintEngine {
           'and found '
           '${cdc.crossings.length} crossing(s), $unsafe unsafe'
           '${reviewed > 0 ? ', $reviewed reviewed' : ''}.'
+          '$breakdown'
           '${slang ? ' SystemVerilog was read with yosys-slang.' : ''}',
       location: fallback,
       raw: <String, dynamic>{
@@ -351,8 +405,187 @@ class CdcEngine implements LintEngine {
         'crossings': cdc.crossings.length,
         'unsafe': unsafe,
         'reviewed': reviewed,
+        'reconvergences': cdc.reconvergences.length,
+        'by_rule': byRule,
+        'strict': strict,
       },
     );
+  }
+
+  /// The per-engine option (`perEngineOptions.cdc.strict`) that turns on
+  /// strict mode: every synchronizer stage must carry `ASYNC_REG`, and any
+  /// logic before a synchronizer, a lone inverter included, is an error.
+  /// Off unless set to `true`. `--cdc-strict` sets it for one run.
+  static const String strictOption = 'strict';
+
+  /// Whether [request] runs in strict mode ([strictOption]).
+  static bool isStrict(LintRunRequest request) =>
+      request.options[strictOption] == true;
+
+  /// The rules LintCrux 2.1 added. A run that reports one of them, or runs
+  /// strict, says its findings by rule in the summary sentence.
+  static const Set<String> rulesAddedIn21 = <String>{
+    'cdc/mixed-domain-logic',
+    'cdc/logic-before-sync',
+    'cdc/missing-async-reg',
+    'cdc/reconvergence',
+  };
+
+  /// The finding for a flop whose input logic mixes clock domains: one per
+  /// flop, from every crossing into it the analysis marked
+  /// [CdcSyncKind.mixedDomainLogic].
+  ///
+  /// The anchor and the `raw` keys of the first crossing are kept, so a
+  /// waiver or a cross-probe written against an earlier finding on this flop
+  /// still finds it; the others are listed in `src_registers`.
+  Violation _mixedDomainFor(
+    List<CdcCrossing> group,
+    SourceLocation fallback,
+    YosysSpanPathResolver paths,
+    String? module,
+  ) {
+    final first = group.first;
+    final location = _toLocation(first.destSpan, paths) ?? fallback;
+    final related = <SourceLocation>[
+      for (final c in group)
+        if (_toLocation(c.sourceSpan, paths) case final SourceLocation s) s,
+    ];
+    final clocks = <String>{for (final c in group) ...c.mixedClocks}.toList()
+      ..sort();
+    String sourceOf(CdcCrossing c) =>
+        '${c.netName == null ? 'an unnamed signal' : '`${c.netName}`'} from '
+        '${humanCdcClockName(c.sourceClock)}';
+    final sources = <String>[for (final c in group) sourceOf(c)];
+    final flop = first.destName == null
+        ? 'a flop'
+        : 'the flop `${first.destName}`';
+    return Violation(
+      engineId: id,
+      ruleId: 'cdc/mixed-domain-logic',
+      severity: Severity.error,
+      message:
+          'Combinational logic mixes clock domains '
+          '${_list(<String>[for (final c in clocks) humanCdcClockName(c)])} '
+          'before $flop in ${humanCdcClockName(first.destClock)}: '
+          '${_list(sources)}. Inputs that change on unrelated clocks can '
+          'glitch, and the flop can capture a value no domain drove. '
+          'Synchronize each signal into one domain before combining them.',
+      location: location,
+      relatedLocations: related,
+      raw: <String, dynamic>{
+        ..._rawFor(first, module),
+        'mixed_domains': clocks,
+        'src_registers': <String>[for (final c in group) c.sourceRegisterPath],
+        'src_domains': <String>[for (final c in group) c.sourceClock],
+      },
+    );
+  }
+
+  /// The strict-mode finding for a synchronizer whose stages do not all
+  /// carry `ASYNC_REG`.
+  Violation _missingAsyncRegFor(
+    CdcCrossing crossing,
+    SourceLocation fallback,
+    YosysSpanPathResolver paths,
+    String? module,
+  ) {
+    final location = _toLocation(crossing.destSpan, paths) ?? fallback;
+    final related = <SourceLocation>[
+      if (_toLocation(crossing.sourceSpan, paths) case final SourceLocation s)
+        s,
+    ];
+    final stages = <String>[
+      for (final s in crossing.unmarkedStages) '`$s`',
+    ];
+    final raw = <String, dynamic>{
+      ..._rawFor(crossing, module),
+      'unmarked_stages': crossing.unmarkedStages,
+    };
+    final key = _mergeKey('async-reg', module, crossing.destName);
+    if (key != null) {
+      raw[MergeKey.rawKey] = key;
+    } else {
+      raw.remove(MergeKey.rawKey);
+    }
+    return Violation(
+      engineId: id,
+      ruleId: 'cdc/missing-async-reg',
+      severity: Severity.warning,
+      message:
+          '${_subjectFor(crossing)} crosses '
+          '${humanCdcClockName(crossing.sourceClock)} → '
+          '${humanCdcClockName(crossing.destClock)} through a synchronizer '
+          'whose ${stages.length == 1 ? 'stage' : 'stages'} '
+          '${_list(stages)} ${stages.length == 1 ? 'does' : 'do'} not carry '
+          'ASYNC_REG. Strict mode asks for the attribute on every stage, so '
+          'synthesis and timing treat the chain as a synchronizer.',
+      location: location,
+      relatedLocations: related,
+      raw: raw,
+    );
+  }
+
+  /// The finding for separately synchronized signals that are combined.
+  Violation _reconvergenceFor(
+    CdcReconvergence reconvergence,
+    SourceLocation fallback,
+    YosysSpanPathResolver paths,
+    String? module,
+  ) {
+    final location = _toLocation(reconvergence.destSpan, paths) ?? fallback;
+    final related = <SourceLocation>[
+      for (final span in reconvergence.relatedSpans)
+        if (_toLocation(span, paths) case final SourceLocation s) s,
+    ];
+    final src = humanCdcClockName(reconvergence.sourceClock);
+    final dst = humanCdcClockName(reconvergence.destClock);
+    final flop = reconvergence.destName == null
+        ? 'a flop'
+        : 'the flop `${reconvergence.destName}`';
+    final others = reconvergence.otherRegisterPaths.length;
+    return Violation(
+      engineId: id,
+      ruleId: 'cdc/reconvergence',
+      severity: Severity.warning,
+      message:
+          '${reconvergence.signals.length == 1 ? 'Bits of ' : ''}'
+          '${_list(<String>[for (final s in reconvergence.signals) '`$s`'])} '
+          'are synchronized separately from $src into $dst and combined '
+          'before $flop${others > 0 ? ' and $others other flop(s)' : ''}. '
+          'Each synchronizer settles on its own, so signals that changed '
+          'together can arrive in different cycles and the combination can '
+          'take a value $src never had. Synchronize them together, or '
+          'qualify one with the other.',
+      location: location,
+      relatedLocations: related,
+      raw: <String, dynamic>{
+        'src_domain': reconvergence.sourceClock,
+        'dst_domain': reconvergence.destClock,
+        'dst_register': reconvergence.destRegisterPath,
+        'signals': reconvergence.signals,
+        if (reconvergence.otherRegisterPaths.isNotEmpty)
+          'other_registers': reconvergence.otherRegisterPaths,
+        if (_mergeKey('reconvergence', module, reconvergence.destName)
+            case final String key)
+          MergeKey.rawKey: key,
+      },
+    );
+  }
+
+  /// `a`, `a and b`, `a, b and c`.
+  static String _list(List<String> items) => switch (items.length) {
+    0 => '',
+    1 => items.single,
+    _ => '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}',
+  };
+
+  /// The cross-engine merge key for a finding about the flop named
+  /// [destName] in [module], under [topic], or `null` when either name is
+  /// missing or the key would break the grammar (a name with a space).
+  static String? _mergeKey(String topic, String? module, String? destName) {
+    if (module == null || destName == null) return null;
+    final key = '$topic/reg:$module.$destName';
+    return MergeKey.isValid(key) ? key : null;
   }
 
   /// The note a reviewed crossing is reported as.
@@ -367,6 +600,7 @@ class CdcEngine implements LintEngine {
     CdcCrossing crossing,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
+    String? module,
   ) {
     final location = _toLocation(crossing.destSpan, paths) ?? fallback;
     final related = <SourceLocation>[
@@ -386,7 +620,7 @@ class CdcEngine implements LintEngine {
       location: location,
       relatedLocations: related,
       raw: <String, dynamic>{
-        ..._rawFor(crossing),
+        ..._rawFor(crossing, module),
         'review_reason': crossing.reviewReason,
       },
     );
@@ -410,18 +644,28 @@ class CdcEngine implements LintEngine {
   }
 
   /// The machine-readable fields every crossing finding carries.
-  static Map<String, dynamic> _rawFor(CdcCrossing crossing) =>
-      <String, dynamic>{
-        'src_domain': crossing.sourceClock,
-        'dst_domain': crossing.destClock,
-        'width': crossing.width,
-        'sync_kind': crossing.syncKind.name,
-        'src_register': crossing.sourceRegisterPath,
-        'dst_register': crossing.destRegisterPath,
-        // `path` is the field the NetCrux cross-probe reads to highlight the
-        // crossing in the schematic.
-        if (crossing.netName case final String n) 'path': n,
-      };
+  ///
+  /// `merge_key` is `crossing/reg:<module>.<flop>`, the flop the crossing
+  /// lands in named by its output net ([CdcCrossing.destName]): every finding
+  /// about how a crossing is captured shares the topic, so another engine
+  /// reporting the same captured crossing merges with it (see `MergeKey`).
+  /// Absent when the flop's net has only a generated name.
+  static Map<String, dynamic> _rawFor(
+    CdcCrossing crossing,
+    String? module,
+  ) => <String, dynamic>{
+    'src_domain': crossing.sourceClock,
+    'dst_domain': crossing.destClock,
+    'width': crossing.width,
+    'sync_kind': crossing.syncKind.name,
+    'src_register': crossing.sourceRegisterPath,
+    'dst_register': crossing.destRegisterPath,
+    // `path` is the field the NetCrux cross-probe reads to highlight the
+    // crossing in the schematic.
+    if (crossing.netName case final String n) 'path': n,
+    if (_mergeKey('crossing', module, crossing.destName) case final String key)
+      MergeKey.rawKey: key,
+  };
 
   /// Where a finding is reported: the **destination** register.
   ///
@@ -441,7 +685,9 @@ class CdcEngine implements LintEngine {
     CdcCrossing crossing,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-  ) {
+    String? module, {
+    required bool strict,
+  }) {
     final location = _toLocation(crossing.destSpan, paths) ?? fallback;
     final related = <SourceLocation>[
       if (_toLocation(crossing.sourceSpan, paths) case final SourceLocation s)
@@ -453,6 +699,35 @@ class CdcEngine implements LintEngine {
     final src = humanCdcClockName(crossing.sourceClock);
     final dst = humanCdcClockName(crossing.destClock);
     final (ruleId, severity, message) = switch (crossing) {
+      // The value entering the synchronizer is not a flop output of the
+      // source domain. A gate with more than one input can glitch, and the
+      // first stage can capture the glitch as a pulse the source never sent.
+      // A lone inverter cannot glitch, so by default it is a warning about
+      // the structure; strict mode asks for no logic at all.
+      CdcCrossing(
+        syncKind: CdcSyncKind.logicBeforeSync,
+        captureLogic: CdcCaptureLogic.inverter,
+      ) =>
+        (
+          'cdc/logic-before-sync',
+          strict ? Severity.error : Severity.warning,
+          '$subject crosses $src → $dst through an inverter before the '
+              'first stage of its synchronizer'
+              '${crossing.destName == null ? '' : ' `${crossing.destName}`'}. '
+              'An inverter cannot glitch, but the synchronizer no longer '
+              'samples a flop of the source domain; move the inverter after '
+              'the synchronizer or into the source.',
+        ),
+      CdcCrossing(syncKind: CdcSyncKind.logicBeforeSync) => (
+        'cdc/logic-before-sync',
+        Severity.error,
+        '$subject crosses $src → $dst through combinational logic before the '
+            'first stage of its synchronizer'
+            '${crossing.destName == null ? '' : ' `${crossing.destName}`'}. '
+            'The logic can glitch, and the synchronizer can capture the '
+            'glitch as a pulse the source never sent. Register the value in '
+            '$src first.',
+      ),
       // Combinational logic between the two flops defeats the MTBF the chain
       // exists to provide — worse than no synchronizer, because it looks like
       // one to a reviewer.
@@ -504,7 +779,11 @@ class CdcEngine implements LintEngine {
       message: message,
       location: location,
       relatedLocations: related,
-      raw: _rawFor(crossing),
+      raw: <String, dynamic>{
+        ..._rawFor(crossing, module),
+        if (crossing.syncKind == CdcSyncKind.logicBeforeSync)
+          'capture_logic': crossing.captureLogic.name,
+      },
     );
   }
 

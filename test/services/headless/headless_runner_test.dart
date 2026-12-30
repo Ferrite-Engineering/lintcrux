@@ -99,6 +99,19 @@ class _ParameterRecordingEngine extends _FakeEngine {
   }
 }
 
+/// An engine that records the options bag each run hands it.
+class _OptionsRecordingEngine extends _FakeEngine {
+  _OptionsRecordingEngine(super.id, this.seen);
+
+  final List<Map<String, Object?>> seen;
+
+  @override
+  Stream<Violation> run(LintRunRequest request) {
+    seen.add(request.options);
+    return super.run(request);
+  }
+}
+
 /// An engine that runs until it is cancelled, as a long engine process does.
 class _RunsUntilCancelled extends _FakeEngine {
   _RunsUntilCancelled() : super('blocker');
@@ -1065,6 +1078,42 @@ module top; endmodule
         ),
       );
       expect(seen.single, {'EN_WAIT4REGS': '1', 'W': '4'});
+    });
+  });
+
+  group('--cdc-strict', () {
+    test('sets the cdc option for the run and keeps the others', () async {
+      File(projectPath).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'name': 'design',
+          'rootPath': '.',
+          'sourceFiles': <String>['top.sv'],
+          'language': 'systemverilog',
+          'perEngineOptions': <String, Object?>{
+            'cdc': <String, Object?>{
+              'blackboxedModules': <String>['analog'],
+            },
+          },
+        }),
+      );
+      final cdc = <Map<String, Object?>>[];
+      final other = <Map<String, Object?>>[];
+      await runnerWith([
+        _OptionsRecordingEngine('cdc', cdc),
+        _OptionsRecordingEngine('fake', other),
+      ]).run(CliArgs(paths: <String>[projectPath], cdcStrict: true));
+      expect(cdc.single, <String, Object?>{
+        'blackboxedModules': <String>['analog'],
+        'strict': true,
+      });
+      expect(other.single, isEmpty);
+    });
+
+    test('without it, the project decides', () async {
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(args());
+      expect(cdc.single['strict'], isNull);
     });
   });
 

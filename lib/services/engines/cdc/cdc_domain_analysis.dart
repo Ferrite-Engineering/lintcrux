@@ -134,6 +134,39 @@ enum CdcSyncKind {
   /// the user gave travels with the crossing as [CdcCrossing.reviewReason] so
   /// the finding stays visible as a note instead of vanishing.
   reviewed,
+
+  /// Combinational logic in front of the destination flop takes inputs from
+  /// two or more clock domains that are asynchronous to each other (the
+  /// destination's own domain counts). Whatever follows the flop, a gate
+  /// whose inputs change on unrelated clocks can glitch, and the flop can
+  /// capture a value that neither domain ever drove. Set by
+  /// [CdcDomainAnalysis] over the classifier's answer, because it is a
+  /// property of the logic in front of the capture, not of what comes after
+  /// it. A [handshakeQualified] crossing keeps its declared answer.
+  mixedDomainLogic,
+
+  /// A synchronizer ([twoFlop], [multiFlop] or a [grayCoded] chain) whose
+  /// first stage takes the crossing through combinational logic, so the
+  /// value entering the chain is not a flop output of the source domain. A
+  /// gate with more than one input can glitch, and a glitch captured by the
+  /// first stage is a pulse the source never sent. A single inverter cannot
+  /// glitch: [CdcCrossing.captureLogic] tells the two apart.
+  logicBeforeSync,
+}
+
+/// What lies between the source register and the destination flop on the
+/// path a crossing takes into it.
+enum CdcCaptureLogic {
+  /// The flop's input is the source register's output, seen through the
+  /// flop's own synchronous reset and enable multiplexers.
+  none,
+
+  /// One inverter and nothing else: `r <= ~a`.
+  inverter,
+
+  /// Any other combinational logic, or the crossing drives the select of
+  /// the flop's own reset or enable multiplexer.
+  gates,
 }
 
 /// Answers whether the user has reviewed and accepted a crossing, and why.
@@ -148,6 +181,21 @@ enum CdcSyncKind {
 /// The Pro overlay answers from the `waive:` rules of its `cdc.yaml`.
 typedef CdcReviewedCrossingLookup =
     String? Function({
+      required String sourceClock,
+      required String destClock,
+      String? netName,
+    });
+
+/// Answers whether the user has declared a crossing's synchronizer as
+/// intended by a means other than the `ASYNC_REG` attribute.
+///
+/// Asked for every synchronized crossing, with the same names as
+/// [CdcReviewedCrossingLookup]. Strict mode asks for `ASYNC_REG` on every
+/// synchronizer stage; a crossing this returns `true` for counts as marked.
+/// Open core leaves the hook unset. The Pro overlay answers from the
+/// handshakes of its `cdc.yaml`.
+typedef CdcDeclaredIntentLookup =
+    bool Function({
       required String sourceClock,
       required String destClock,
       String? netName,
@@ -168,6 +216,11 @@ class CdcCrossing {
     this.destSpan,
     this.netName,
     this.reviewReason,
+    this.captureLogic = CdcCaptureLogic.none,
+    this.mixedClocks = const <String>[],
+    this.unmarkedStages = const <String>[],
+    this.intentDeclared = false,
+    this.destName,
   });
 
   /// The register whose Q drives the crossing.
@@ -210,6 +263,33 @@ class CdcCrossing {
   /// [CdcSyncKind.reviewed]; `null` for every other kind.
   final String? reviewReason;
 
+  /// What lies between the source register and the destination flop on
+  /// this crossing's path, the most of it over the bits that cross.
+  final CdcCaptureLogic captureLogic;
+
+  /// For [CdcSyncKind.mixedDomainLogic]: the names of every clock whose
+  /// registers feed the mixing logic, sorted, the destination's own included
+  /// when it is among them. Empty for every other kind.
+  final List<String> mixedClocks;
+
+  /// For a synchronized crossing ([CdcSyncKind.twoFlop],
+  /// [CdcSyncKind.multiFlop], [CdcSyncKind.grayCoded],
+  /// [CdcSyncKind.logicBeforeSync]): the names of the synchronizer stages
+  /// that do not carry the `ASYNC_REG` attribute, in chain order. The stages
+  /// are the two the chain is recognized by, the flop the crossing lands in
+  /// and the one after it. Empty when both are marked, and for every other
+  /// kind.
+  final List<String> unmarkedStages;
+
+  /// Whether the user declared this crossing's synchronizer as intended by
+  /// other means than `ASYNC_REG` ([CdcDomainAnalysis.declaredIntent]).
+  final bool intentDeclared;
+
+  /// The name of the destination flop's output net, with the bits the
+  /// crossing lands in when they are part of a wider net (`q[2]`), or `null`
+  /// when the net has only a generated name.
+  final String? destName;
+
   /// Whether this crossing is unprotected.
   ///
   /// [CdcSyncKind.perBitSyncBus] counts as unsafe **on purpose**, and it is the
@@ -229,28 +309,107 @@ class CdcCrossing {
     CdcSyncKind.reviewed => false,
     CdcSyncKind.none ||
     CdcSyncKind.comboInSync ||
-    CdcSyncKind.perBitSyncBus => true,
+    CdcSyncKind.perBitSyncBus ||
+    CdcSyncKind.mixedDomainLogic ||
+    CdcSyncKind.logicBeforeSync => true,
+  };
+
+  /// Whether this crossing passes through a synchronizer chain: the kinds
+  /// whose stages [unmarkedStages] describes and whose last stage is a
+  /// synchronized signal for reconvergence.
+  bool get isSynchronized => switch (syncKind) {
+    CdcSyncKind.twoFlop ||
+    CdcSyncKind.multiFlop ||
+    CdcSyncKind.grayCoded ||
+    CdcSyncKind.logicBeforeSync => true,
+    _ => false,
   };
 
   /// Copy with replaced fields.
-  CdcCrossing copyWith({CdcSyncKind? syncKind, String? reviewReason}) =>
-      CdcCrossing(
-        sourceRegisterPath: sourceRegisterPath,
-        destRegisterPath: destRegisterPath,
-        sourceClock: sourceClock,
-        destClock: destClock,
-        width: width,
-        syncKind: syncKind ?? this.syncKind,
-        sourceSpan: sourceSpan,
-        destSpan: destSpan,
-        netName: netName,
-        reviewReason: reviewReason ?? this.reviewReason,
-      );
+  CdcCrossing copyWith({
+    CdcSyncKind? syncKind,
+    String? reviewReason,
+    List<String>? mixedClocks,
+    List<String>? unmarkedStages,
+    bool? intentDeclared,
+  }) => CdcCrossing(
+    sourceRegisterPath: sourceRegisterPath,
+    destRegisterPath: destRegisterPath,
+    sourceClock: sourceClock,
+    destClock: destClock,
+    width: width,
+    syncKind: syncKind ?? this.syncKind,
+    sourceSpan: sourceSpan,
+    destSpan: destSpan,
+    netName: netName,
+    reviewReason: reviewReason ?? this.reviewReason,
+    captureLogic: captureLogic,
+    mixedClocks: mixedClocks ?? this.mixedClocks,
+    unmarkedStages: unmarkedStages ?? this.unmarkedStages,
+    intentDeclared: intentDeclared ?? this.intentDeclared,
+    destName: destName,
+  );
 
   @override
   String toString() =>
       'CdcCrossing($sourceRegisterPath[$sourceClock] -> '
       '$destRegisterPath[$destClock], ${width}b, ${syncKind.name})';
+}
+
+/// Two or more signals synchronized separately from one clock domain into
+/// another and then combined before a flop of the destination domain.
+///
+/// Each synchronizer settles on its own, so two source signals that changed
+/// on the same source edge can arrive one destination cycle apart, and the
+/// logic that combines them sees, for a cycle, a combination the source
+/// domain never had. A bus synchronized bit by bit is the same hazard in one
+/// crossing and is [CdcSyncKind.perBitSyncBus]; the bits of one Gray-coded
+/// source count as one signal.
+@immutable
+class CdcReconvergence {
+  /// Creates a reconvergence.
+  const CdcReconvergence({
+    required this.destRegisterPath,
+    required this.sourceClock,
+    required this.destClock,
+    required this.signals,
+    this.destSpan,
+    this.destName,
+    this.relatedSpans = const <CdcSourceSpan>[],
+    this.otherRegisterPaths = const <String>[],
+  });
+
+  /// The flop that combines the signals, the first one by source position
+  /// when several combine the same set.
+  final String destRegisterPath;
+
+  /// Where [destRegisterPath] was written: the position the finding reports.
+  final CdcSourceSpan? destSpan;
+
+  /// The name of [destRegisterPath]'s output net, as [CdcCrossing.destName].
+  final String? destName;
+
+  /// The clock the signals come from.
+  final String sourceClock;
+
+  /// The clock they are synchronized into.
+  final String destClock;
+
+  /// The combined source signals, by net name (the source register's path
+  /// when its net has only a generated name), sorted.
+  final List<String> signals;
+
+  /// Where each synchronizer's first stage was written, then every other
+  /// flop that combines the same signals.
+  final List<CdcSourceSpan> relatedSpans;
+
+  /// The other flops that combine the same set of signals.
+  final List<String> otherRegisterPaths;
+
+  @override
+  String toString() =>
+      'CdcReconvergence($signals [$sourceClock -> $destClock] at '
+      '$destRegisterPath)';
 }
 
 /// Result of one CDC pass.
@@ -261,6 +420,8 @@ class CdcAnalysisResult {
     required this.domains,
     required this.crossings,
     this.diagnostics = const <String>[],
+    this.reconvergences = const <CdcReconvergence>[],
+    this.moduleName,
   });
 
   /// Recovered clock domains, in discovery order.
@@ -268,6 +429,12 @@ class CdcAnalysisResult {
 
   /// Every crossing found between two distinct domains.
   final List<CdcCrossing> crossings;
+
+  /// Every place where separately synchronized signals are combined.
+  final List<CdcReconvergence> reconvergences;
+
+  /// The name of the analysed module, or `null` when there was none.
+  final String? moduleName;
 
   /// Non-fatal notes — an unnamed clock, a register whose clock could not be
   /// resolved. Surfaced rather than dropped: a CDC tool that quietly analysed
@@ -719,6 +886,7 @@ class CdcDomainAnalysis {
     this.clockResolver = const LiteralCdcClockResolver(),
     this.classifier = const BasicCdcSyncClassifier(),
     this.reviewedCrossing,
+    this.declaredIntent,
   });
 
   /// How registers are grouped into domains, and which pairs are asynchronous.
@@ -740,6 +908,24 @@ class CdcDomainAnalysis {
   /// classifier sees registers and net bits, while a review names the two
   /// clocks and the crossing net, which the analysis has in hand only here.
   final CdcReviewedCrossingLookup? reviewedCrossing;
+
+  /// Which synchronized crossings the user declared as intended by other
+  /// means than `ASYNC_REG`, or `null` when none can be. Asked only for a
+  /// crossing that passes through a synchronizer
+  /// ([CdcCrossing.isSynchronized]); the answer is
+  /// [CdcCrossing.intentDeclared], which strict mode reads.
+  final CdcDeclaredIntentLookup? declaredIntent;
+
+  /// Whether a net attribute marks the net's bits as synchronizer stages:
+  /// `ASYNC_REG` in any case, with any value but false. Yosys writes
+  /// `(* ASYNC_REG = "TRUE" *)` as the string `TRUE` and a bare
+  /// `(* ASYNC_REG *)` as the binary integer one.
+  static bool isAsyncRegAttribute(String key, String value) {
+    if (key.toLowerCase() != 'async_reg') return false;
+    final v = value.trim().toLowerCase();
+    if (v == 'false' || v == 'no' || v == 'off') return false;
+    return !RegExp(r'^0*$').hasMatch(v) || v.isEmpty;
+  }
 
   /// Yosys register primitives. `$dff` family plus the async-reset variants;
   /// the sync-reset `$sdff*` family carries the same `CLK` port, and so does
@@ -889,6 +1075,7 @@ class CdcDomainAnalysis {
         domains: domains,
         crossings: const <CdcCrossing>[],
         diagnostics: diagnostics,
+        moduleName: module.name,
       );
     }
 
@@ -917,6 +1104,12 @@ class CdcDomainAnalysis {
     // of a register are recognized by (Step 3b).
     final muxBits = <int, (String, int)>{};
     final multiDriven = <int>{};
+    // An inverter's output bit -> the one bit it inverts: what tells a lone
+    // inverter in front of a synchronizer from logic that can glitch.
+    final inverterInputOf = <int, int>{};
+    // A combinational cell -> its output bits: the forward walk from a
+    // synchronizer's output to the flops that combine it (reconvergence).
+    final combOutputsOf = <String, List<int>>{};
     for (final entry in module.cells.entries) {
       final cell = entry.value;
       if (isRegister(cell.type)) continue;
@@ -932,6 +1125,22 @@ class CdcDomainAnalysis {
         }
       }
       if (outputs.isEmpty) continue;
+      combOutputsOf[entry.key] = outputs;
+      if (cell.type == r'$not' || cell.type == r'$logic_not') {
+        final a = cell.connections['A'] ?? const <BitRef>[];
+        final y = cell.connections['Y'] ?? const <BitRef>[];
+        // `$not` inverts bit by bit; `$logic_not` is an inverter only on a
+        // single bit, otherwise it is a reduction.
+        if (cell.type == r'$not' || (a.length == 1 && y.length == 1)) {
+          for (var i = 0; i < y.length && i < a.length; i++) {
+            final out = y[i];
+            final input = a[i];
+            if (out is NetBit && input is NetBit) {
+              inverterInputOf[out.netId] = input.netId;
+            }
+          }
+        }
+      }
       final shared = inputs.toSet();
       for (final o in outputs) {
         final existing = combSources[o];
@@ -1067,8 +1276,55 @@ class CdcDomainAnalysis {
       }
     }
 
+    // Net bits a net attribute marks as synchronizer stages (`ASYNC_REG`).
+    // Yosys keeps the attribute on the net the RTL declared, not on the
+    // flop `proc` builds for it.
+    final asyncRegBits = <int>{
+      for (final net in module.nets.values)
+        if (net.attributes.entries.any(
+          (a) => isAsyncRegAttribute(a.key, a.value),
+        ))
+          ...bitsOf(net.bits),
+    };
+    // What each flop is called in a finding: its declared net.
+    final flopNames = _flopNamesByBit(module);
+
+    bool asynchronous(Object a, Object b) => clockResolver.isAsynchronous(
+      CdcDomainQuery(
+        sourceKey: a,
+        destKey: b,
+        module: module,
+        netNames: netNames,
+      ),
+    );
+
+    // The domains feeding one flop pin through logic, when two of them are
+    // asynchronous to each other; otherwise null. [sourceBits] are the
+    // register bits [_resolveSourceBits] found behind the pin, of every
+    // domain, the flop's own included.
+    Set<Object>? mixedDomains(List<int> sourceBits) {
+      final keys = <Object>{
+        for (final b in sourceBits)
+          if (registers[driverOf[b]] case final CdcRegister r) r.domainKey,
+      };
+      if (keys.length < 2) return null;
+      final list = keys.toList(growable: false);
+      for (var i = 0; i < list.length; i++) {
+        for (var j = i + 1; j < list.length; j++) {
+          if (asynchronous(list[i], list[j]) ||
+              asynchronous(list[j], list[i])) {
+            return keys;
+          }
+        }
+      }
+      return null;
+    }
+
     // ── Step 4: enumerate crossings ───────────────────────────────────────
     final crossings = <CdcCrossing>[];
+    // Each crossing with the context it was classified in, for the
+    // reconvergence walk after this step.
+    final found = <(CdcCrossing, CdcClassificationContext)>[];
     for (final dest in registers.values) {
       // Group the source registers feeding this register's D by domain, so an
       // 8-bit bus crossing produces ONE finding of width 8 rather than eight
@@ -1082,25 +1338,30 @@ class CdcDomainAnalysis {
       final positionsBySource = <String, List<int>>{};
       final bitsBySource = <String, Set<int>>{};
       final netNameFor = <String, String>{};
+      // Per source register: the most logic on its way into this flop, and
+      // the domains of any pin it reaches through logic that mixes them.
+      final logicBySource = <String, CdcCaptureLogic>{};
+      final mixedBySource = <String, Set<Object>>{};
       final inputs = dest.dataInputs;
       final controls = controlInputs[dest.path];
       for (var k = 0; k < inputs.length; k++) {
         final reached = <String>{};
-        void reach(int bit) {
-          for (final srcBit in _resolveSourceBits(bit, driverOf, combSources)) {
+        // [data] is false for the select of the flop's own reset or enable
+        // multiplexer: each is a pin of its own, as D is.
+        void reach(int bit, {required bool data}) {
+          final direct = driverOf.containsKey(bit);
+          final sourceBits = _resolveSourceBits(
+            bit,
+            driverOf,
+            combSources,
+          ).toList(growable: false);
+          // Only logic can mix domains; a register output is one domain.
+          final mixing = direct ? null : mixedDomains(sourceBits);
+          for (final srcBit in sourceBits) {
             final src = driverOf[srcBit]!;
             final srcReg = registers[src];
             if (srcReg == null) continue;
-            if (!clockResolver.isAsynchronous(
-              CdcDomainQuery(
-                sourceKey: srcReg.domainKey,
-                destKey: dest.domainKey,
-                module: module,
-                netNames: netNames,
-              ),
-            )) {
-              continue;
-            }
+            if (!asynchronous(srcReg.domainKey, dest.domainKey)) continue;
             reached.add(src);
             (bitsBySource[src] ??= <int>{}).add(srcBit);
             // Name the crossing after the net leaving the SOURCE register, not
@@ -1111,12 +1372,30 @@ class CdcDomainAnalysis {
             // out "unnamed". The source's Q is the wire the user declared.
             final name = _preferredName(srcReg.qBits, netNames);
             if (name != null) netNameFor.putIfAbsent(src, () => name);
+            final logic = data && direct
+                ? CdcCaptureLogic.none
+                : data &&
+                      !multiDriven.contains(bit) &&
+                      inverterInputOf[bit] == srcBit
+                ? CdcCaptureLogic.inverter
+                : CdcCaptureLogic.gates;
+            final before = logicBySource[src];
+            if (before == null || logic.index > before.index) {
+              logicBySource[src] = logic;
+            }
+            if (mixing != null) {
+              (mixedBySource[src] ??= <Object>{}).addAll(mixing);
+            }
           }
         }
 
         final data = inputs[k];
-        if (data != null) reach(data);
-        if (controls != null) controls[k].forEach(reach);
+        if (data != null) reach(data, data: true);
+        if (controls != null) {
+          for (final select in controls[k]) {
+            reach(select, data: false);
+          }
+        }
         for (final src in reached) {
           (positionsBySource[src] ??= <int>[]).add(k);
         }
@@ -1125,6 +1404,37 @@ class CdcDomainAnalysis {
       for (final e in positionsBySource.entries) {
         final srcReg = registers[e.key]!;
         final width = min(e.value.length, bitsBySource[e.key]!.length);
+        final captured = <int>{
+          for (final k in e.value)
+            if (k < dest.qBits.length) dest.qBits[k],
+        };
+        final context = CdcClassificationContext(
+          module: module,
+          registers: registers,
+          driverOf: driverOf,
+          combSources: combSources,
+          destination: dest,
+          source: srcReg,
+          width: width,
+          readersOf: readersOf,
+          portBits: portBits,
+          capturedBits: captured,
+        );
+        var kind = classifier.classify(context);
+        final logic = logicBySource[e.key] ?? CdcCaptureLogic.none;
+        final mixing = mixedBySource[e.key];
+        // The logic in front of the capture decides before the chain behind
+        // it does: a synchronizer cannot repair a glitch it captured. A
+        // declared handshake keeps its answer; the declaration is about the
+        // protocol, which the netlist cannot show.
+        if (mixing != null && kind != CdcSyncKind.handshakeQualified) {
+          kind = CdcSyncKind.mixedDomainLogic;
+        } else if (logic != CdcCaptureLogic.none &&
+            (kind == CdcSyncKind.twoFlop ||
+                kind == CdcSyncKind.multiFlop ||
+                kind == CdcSyncKind.grayCoded)) {
+          kind = CdcSyncKind.logicBeforeSync;
+        }
         var crossing = CdcCrossing(
           sourceRegisterPath: e.key,
           destRegisterPath: dest.path,
@@ -1137,24 +1447,35 @@ class CdcDomainAnalysis {
           sourceSpan: srcReg.span,
           destSpan: dest.span,
           netName: netNameFor[e.key],
-          syncKind: classifier.classify(
-            CdcClassificationContext(
-              module: module,
-              registers: registers,
-              driverOf: driverOf,
-              combSources: combSources,
-              destination: dest,
-              source: srcReg,
-              width: width,
-              readersOf: readersOf,
-              portBits: portBits,
-              capturedBits: <int>{
-                for (final k in e.value)
-                  if (k < dest.qBits.length) dest.qBits[k],
-              },
-            ),
-          ),
+          syncKind: kind,
+          captureLogic: logic,
+          mixedClocks: kind == CdcSyncKind.mixedDomainLogic && mixing != null
+              ? List<String>.unmodifiable(
+                  <String>{
+                    for (final key in mixing)
+                      clockResolver.domainNameFor(key, netNames),
+                  }.toList()..sort(),
+                )
+              : const <String>[],
+          destName: _bitsName(captured, module, flopNames),
         );
+        if (crossing.isSynchronized) {
+          crossing = crossing.copyWith(
+            unmarkedStages: _unmarkedStages(
+              context,
+              asyncRegBits,
+              module,
+              flopNames,
+            ),
+            intentDeclared:
+                declaredIntent?.call(
+                  sourceClock: crossing.sourceClock,
+                  destClock: crossing.destClock,
+                  netName: crossing.netName,
+                ) ??
+                false,
+          );
+        }
         // A review is asked about the clock and net NAMES, which exist only
         // here, and only for a crossing the classifier left unprotected: an
         // accepted hazard becomes a reviewed crossing, a protected one keeps
@@ -1174,6 +1495,7 @@ class CdcDomainAnalysis {
           }
         }
         crossings.add(crossing);
+        found.add((crossing, context));
       }
     }
 
@@ -1183,7 +1505,198 @@ class CdcDomainAnalysis {
       domains: domains,
       crossings: List.unmodifiable(crossings),
       diagnostics: List.unmodifiable(diagnostics),
+      reconvergences: List.unmodifiable(
+        _reconvergences(
+          found,
+          registers,
+          readersOf,
+          combOutputsOf,
+          module,
+          flopNames,
+        ),
+      ),
+      moduleName: module.name,
     );
+  }
+
+  /// The longest synchronizer chain the reconvergence walk follows.
+  static const int _maxChainWalk = 8;
+
+  /// How many net bits the forward walk from one synchronizer's output
+  /// visits before it stops. A synchronized signal normally reaches a few
+  /// gates before the next flop; the bound only stops a walk through a
+  /// pathological cone.
+  static const int _maxReconvergenceBits = 4096;
+
+  /// The names of the stages of [context]'s synchronizer that lack
+  /// `ASYNC_REG`: the stage the crossing lands in and the one after it,
+  /// which are what the chain is recognized by. A further flop that reads
+  /// only the second stage is structurally a pipeline register as much as a
+  /// third stage, so it is not asked for the attribute.
+  static List<String> _unmarkedStages(
+    CdcClassificationContext context,
+    Set<int> asyncRegBits,
+    Module module,
+    Map<int, String> netNames,
+  ) {
+    final stages = <CdcSyncStage>[context.captureStage];
+    final next = context.nextStage(context.captureStage);
+    if (next != null && !next.combinational) stages.add(next.stage);
+    return List<String>.unmodifiable(<String>[
+      for (final stage in stages)
+        if (!stage.bits.every(asyncRegBits.contains))
+          _bitsName(stage.bits, module, netNames) ?? stage.register.path,
+    ]);
+  }
+
+  /// Where separately synchronized signals from one domain meet before a
+  /// flop of the domain they were synchronized into.
+  ///
+  /// From the last stage of each synchronized crossing's chain, walks
+  /// forward through combinational cells to the first flops of the
+  /// destination domain that read the value, directly or through logic (a
+  /// flop's own reset and enable multiplexers count as the flop). A flop
+  /// reached by two or more signals synchronized from the same source domain
+  /// into the same destination domain combines them. The bits of one
+  /// Gray-coded source register count as one signal: they are synchronized
+  /// bit by bit on purpose. One finding per set of signals, at the first
+  /// combining flop by source position, with the others related.
+  static List<CdcReconvergence> _reconvergences(
+    List<(CdcCrossing, CdcClassificationContext)> found,
+    Map<String, CdcRegister> registers,
+    Map<int, Set<String>> readersOf,
+    Map<String, List<int>> combOutputsOf,
+    Module module,
+    Map<int, String> netNames,
+  ) {
+    final reachedBy = <String, Set<int>>{};
+    for (var i = 0; i < found.length; i++) {
+      final (crossing, context) = found[i];
+      if (!crossing.isSynchronized) continue;
+      var stage = context.captureStage;
+      final chain = <String>{stage.register.path};
+      final seen = <int>{...stage.bits};
+      for (var depth = 0; depth < _maxChainWalk; depth++) {
+        final step = context.nextStage(stage, skip: chain);
+        if (step == null || step.combinational) break;
+        if (step.stage.bits.any(seen.contains)) break;
+        seen.addAll(step.stage.bits);
+        chain.add(step.stage.register.path);
+        stage = step.stage;
+      }
+      final destKey = context.destination.domainKey;
+      final queue = <int>[...stage.bits];
+      final walked = <int>{...stage.bits};
+      while (queue.isNotEmpty && walked.length <= _maxReconvergenceBits) {
+        final bit = queue.removeLast();
+        for (final reader in readersOf[bit] ?? const <String>{}) {
+          final register = registers[reader];
+          if (register != null) {
+            if (register.domainKey == destKey && !chain.contains(reader)) {
+              (reachedBy[reader] ??= <int>{}).add(i);
+            }
+            continue;
+          }
+          for (final out in combOutputsOf[reader] ?? const <int>[]) {
+            if (walked.add(out)) queue.add(out);
+          }
+        }
+      }
+    }
+
+    // The set of signals each flop combines, per source and destination
+    // domain; flops that combine the same set share one finding.
+    final idsByKey = <String, List<int>>{};
+    final flopsByKey = <String, List<String>>{};
+    for (final MapEntry(key: flop, value: ids) in reachedBy.entries) {
+      final byPair = <(Object, Object), Map<String, int>>{};
+      for (final i in ids.toList()..sort()) {
+        final (crossing, context) = found[i];
+        final identity = crossing.syncKind == CdcSyncKind.grayCoded
+            ? 'gray:${crossing.sourceRegisterPath}'
+            : 'signal:$i';
+        (byPair[(
+                  context.source.domainKey,
+                  context.destination.domainKey,
+                )] ??=
+                <String, int>{})
+            .putIfAbsent(identity, () => i);
+      }
+      for (final signals in byPair.values) {
+        if (signals.length < 2) continue;
+        final ids = signals.values.toList()..sort();
+        final key = ids.join(',');
+        idsByKey[key] = ids;
+        (flopsByKey[key] ??= <String>[]).add(flop);
+      }
+    }
+
+    int byPosition(String a, String b) {
+      final sa = registers[a]?.span;
+      final sb = registers[b]?.span;
+      final byFile = (sa?.file ?? '').compareTo(sb?.file ?? '');
+      if (byFile != 0) return byFile;
+      final byLine = (sa?.line ?? 0).compareTo(sb?.line ?? 0);
+      return byLine != 0 ? byLine : a.compareTo(b);
+    }
+
+    final out = <CdcReconvergence>[];
+    for (final MapEntry(:key, value: ids) in idsByKey.entries) {
+      final flops = flopsByKey[key]!..sort(byPosition);
+      final anchor = registers[flops.first]!;
+      final crossings = <CdcCrossing>[for (final i in ids) found[i].$1];
+      out.add(
+        CdcReconvergence(
+          destRegisterPath: anchor.path,
+          destSpan: anchor.span,
+          destName: _bitsName(anchor.qBits, module, netNames),
+          sourceClock: crossings.first.sourceClock,
+          destClock: crossings.first.destClock,
+          signals: List<String>.unmodifiable(
+            <String>{
+              for (final c in crossings) c.netName ?? c.sourceRegisterPath,
+            }.toList()..sort(),
+          ),
+          relatedSpans: List<CdcSourceSpan>.unmodifiable(<CdcSourceSpan>[
+            for (final c in crossings)
+              if (c.destSpan case final CdcSourceSpan s) s,
+            for (final flop in flops.skip(1))
+              if (registers[flop]?.span case final CdcSourceSpan s) s,
+          ]),
+          otherRegisterPaths: List<String>.unmodifiable(flops.skip(1)),
+        ),
+      );
+    }
+    out.sort((a, b) => byPosition(a.destRegisterPath, b.destRegisterPath));
+    return out;
+  }
+
+  /// The name a reader would give [bits]: the name of the net carrying the
+  /// first of them, with the positions of [bits] in that net when they are
+  /// not all of it (`q[2]`, `q[3:0]`), counted from its least significant
+  /// bit. `null` when the net has only a generated name.
+  static String? _bitsName(
+    Iterable<int> bits,
+    Module module,
+    Map<int, String> netNames,
+  ) {
+    final wanted = bits.toSet();
+    if (wanted.isEmpty) return null;
+    final name = netNames[wanted.first];
+    if (name == null || name.startsWith(r'$')) return null;
+    final netBits = module.nets[name]?.bits ?? module.ports[name]?.bits;
+    if (netBits == null) return name;
+    final positions = <int>[
+      for (var i = 0; i < netBits.length; i++)
+        if (netBits[i] case NetBit(:final netId) when wanted.contains(netId)) i,
+    ];
+    if (positions.isEmpty || positions.length == netBits.length) return name;
+    final lo = positions.first;
+    final hi = positions.last;
+    if (hi - lo + 1 == positions.length) {
+      return lo == hi ? '$name[$lo]' : '$name[$hi:$lo]';
+    }
+    return '$name[${positions.reversed.join(',')}]';
   }
 
   /// How many reset and enable multiplexers in front of one register bit
@@ -1242,6 +1755,29 @@ class CdcDomainAnalysis {
     for (final entry in module.ports.entries) {
       for (final bit in entry.value.bits) {
         if (bit is NetBit) out[bit.netId] = entry.key;
+      }
+    }
+    return out;
+  }
+
+  /// Net bit id → the name a flop driving it is known by: the declared net
+  /// rather than a port it also reaches (`r4`, not the output `q` that `r4`
+  /// drives), a top-level name before a hierarchical alias, and a generated
+  /// name only when there is nothing else.
+  static Map<int, String> _flopNamesByBit(Module module) {
+    final out = <int, String>{};
+    final rankOf = <int, int>{};
+    for (final entry in module.nets.entries) {
+      final name = entry.key;
+      final rank =
+          _nameRank(name) * 2 + (module.ports.containsKey(name) ? 1 : 0);
+      for (final bit in entry.value.bits) {
+        if (bit is! NetBit) continue;
+        final existing = rankOf[bit.netId];
+        if (existing == null || rank < existing) {
+          rankOf[bit.netId] = rank;
+          out[bit.netId] = name;
+        }
       }
     }
     return out;

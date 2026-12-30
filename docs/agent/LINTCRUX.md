@@ -139,7 +139,12 @@ with `offset` set to `offset + returned`; the next page comes from the same
 run, without running the engines again, as long as no file changed. A finding
 with `suppressed: true` is waived and is not counted by severity. `raw`
 carries an engine's own facts, such as a CDC crossing's clock domains and
-registers. When several engines report the same thing, the finding appears
+registers (`dst_register` is the flop the crossing lands in; a
+`cdc/mixed-domain-logic` finding lists every source in `src_registers` and
+`mixed_domains`, a `cdc/reconvergence` finding names the combined signals in
+`signals`). The CDC engine's strict mode (`perEngineOptions.cdc.strict` in the
+project, `--cdc-strict` on the command line) adds `cdc/missing-async-reg`; a
+person turns it on, not the agent. When several engines report the same thing, the finding appears
 once: `engineId` is the engine whose finding was kept, `raw.also_reported_by`
 lists the others, and their locations are in `relatedLocations`. Counts,
 `total` and paging count it once. Cite every engine that reported it.

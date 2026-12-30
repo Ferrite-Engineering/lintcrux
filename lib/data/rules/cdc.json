@@ -44,6 +44,44 @@
       ]
     },
     {
+      "id": "mixed-domain-logic",
+      "defaultSeverity": "error",
+      "summary": "Combinational logic in front of a flop takes inputs from clock domains that are asynchronous to each other, so it can glitch and the flop can capture a value no domain drove.",
+      "tags": [
+        "cdc",
+        "glitch"
+      ]
+    },
+    {
+      "id": "logic-before-sync",
+      "defaultSeverity": "error",
+      "summary": "A crossing reaches the first stage of its synchronizer through combinational logic, which can glitch into a pulse the source never sent. A lone inverter is a warning, and an error in strict mode.",
+      "tags": [
+        "cdc",
+        "synchronizer",
+        "glitch"
+      ]
+    },
+    {
+      "id": "missing-async-reg",
+      "defaultSeverity": "warning",
+      "summary": "Strict mode only: a synchronizer stage does not carry the ASYNC_REG attribute, so nothing marks the chain as a synchronizer for synthesis and timing.",
+      "tags": [
+        "cdc",
+        "synchronizer",
+        "strict"
+      ]
+    },
+    {
+      "id": "reconvergence",
+      "defaultSeverity": "warning",
+      "summary": "Signals synchronized separately from one clock domain are combined in the other, so they can arrive in different cycles and the combination can take a value the source never had.",
+      "tags": [
+        "cdc",
+        "reconvergence"
+      ]
+    },
+    {
       "id": "reviewed-crossing",
       "defaultSeverity": "note",
       "summary": "An unprotected crossing that a cdc.yaml waive rule covers, reported as a note that carries the rule's reason.",
