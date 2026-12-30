@@ -175,7 +175,11 @@ void main() {
         tester,
         () =>
             tab
-                .read(sourcePreviewWindowProvider(selectedViolation))
+                .read(
+                  sourcePreviewWindowProvider(
+                    SourcePreviewRequest.of(selectedViolation),
+                  ),
+                )
                 .value
                 ?.file ==
             topSv,
@@ -235,7 +239,14 @@ void main() {
       final secondWindow = await pumpUntil(
         tester,
         () =>
-            tab.read(sourcePreviewWindowProvider(secondSelected)).value?.file ==
+            tab
+                .read(
+                  sourcePreviewWindowProvider(
+                    SourcePreviewRequest.of(secondSelected),
+                  ),
+                )
+                .value
+                ?.file ==
             utilSv,
       );
       expect(

@@ -31,7 +31,9 @@ class SourcePreviewPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10N.of(context);
     final selected = ref.watch(selectedViolationProvider);
-    final asyncWindow = ref.watch(sourcePreviewWindowProvider(selected));
+    final asyncWindow = ref.watch(
+      sourcePreviewWindowProvider(SourcePreviewRequest.of(selected)),
+    );
     return asyncWindow.when(
       loading: () => const Center(
         child: SizedBox(

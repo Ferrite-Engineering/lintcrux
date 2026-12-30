@@ -27,7 +27,10 @@ import 'package:path/path.dart' as p;
 /// URIs are decoded (`my%20top.sv` is `my top.sv`), `file:` URIs become
 /// paths (`file:///C:/work/top.sv` is `C:\work\top.sv` on Windows), and a
 /// relative reference spelled with `\` (written by some Windows tools,
-/// though not a valid URI) is read as `/`.
+/// though not a valid URI) is read as `/`. In a location's relative `uri`,
+/// `?` and `#` are part of the file name, and a `%` is tried both as an
+/// escape and as itself: LintCrux's own writer puts the relative path into
+/// the uri unencoded (so imported findings keep the path waivers match on).
 class SarifUriResolver {
   /// Creates a resolver for paths in [context]'s style (the host's by
   /// default).
@@ -46,9 +49,9 @@ class SarifUriResolver {
   ///
   /// [file] is `artifactLocation.uri` as written and [uriBaseId] its base.
   /// [sourceContext] is the run's base table and report directory; `null`
-  /// for a finding no report produced, whose [file] is then also tried as
-  /// written (an engine path, already absolute). [sourceRoot] is a folder the
-  /// user chose for relative paths.
+  /// for a finding no report produced, whose [file] is then tried as written
+  /// (an engine path, already absolute). [sourceRoot] is a folder the user
+  /// chose for relative paths, tried last.
   ///
   /// An absolute path or `file:` URI yields just that path. A URI of any
   /// other scheme (`https:`) yields nothing local.
@@ -67,21 +70,40 @@ class SarifUriResolver {
       if (path != null && !out.contains(path)) out.add(path);
     }
 
+    // The uri decoded, as RFC 3986 reads it, then with every `%` taken
+    // literally: LintCrux writes a relative path into the uri as it is, so
+    // its report names a file called `100%25.sv` as `100%25.sv`.
+    final readings = <String>[
+      file,
+      if (file.contains('%')) file.replaceAll('%', '%25'),
+    ];
+    void addUnder(String directory) {
+      for (final reading in readings) {
+        final path = relativePath(reading);
+        if (path != null) add(_ctx.normalize(_ctx.join(directory, path)));
+      }
+    }
+
     if (relative != null) {
       final bases =
           sourceContext?.originalUriBaseIds ??
           const <String, SarifArtifactBase>{};
-      if (uriBaseId != null) add(resolveThroughBase(file, uriBaseId, bases));
+      if (uriBaseId != null) {
+        for (final reading in readings) {
+          add(resolveThroughBase(reading, uriBaseId, bases));
+        }
+      }
       final reportDirectory = sourceContext?.reportDirectory;
       if (reportDirectory != null && reportDirectory.isNotEmpty) {
-        add(_ctx.normalize(_ctx.join(reportDirectory, relative)));
-      }
-      if (sourceRoot != null && sourceRoot.isNotEmpty) {
-        add(_ctx.normalize(_ctx.join(sourceRoot, relative)));
+        addUnder(reportDirectory);
       }
     }
-    // A finding an engine reported: its path is what the engine said.
+    // A finding an engine reported: its path is what the engine said, tried
+    // first, as it always was.
     if (sourceContext == null && !_hasNonFileScheme(file)) add(file);
+    if (relative != null && sourceRoot != null && sourceRoot.isNotEmpty) {
+      addUnder(sourceRoot);
+    }
     return out;
   }
 
@@ -108,7 +130,7 @@ class SarifUriResolver {
   /// `null` when [uri] is absolute or has a scheme.
   String? relativePath(String uri) {
     if (uri.isEmpty || _ctx.isAbsolute(uri)) return null;
-    final parsed = _tryParse(_slashes(uri));
+    final parsed = _tryParse(_reference(uri));
     if (parsed == null) return null;
     if (parsed.hasScheme ||
         parsed.hasAuthority ||
@@ -130,7 +152,7 @@ class SarifUriResolver {
   ) {
     final base = _baseUri(uriBaseId, bases, 0);
     if (base == null) return null;
-    final reference = _tryParse(_slashes(uri));
+    final reference = _tryParse(_reference(uri));
     if (reference == null || reference.hasScheme) return null;
     final resolved = base.resolveUri(reference);
     if (resolved.scheme != 'file') return null;
@@ -188,6 +210,15 @@ class SarifUriResolver {
   }
 
   static String _slashes(String value) => value.replaceAll(r'\', '/');
+
+  /// A location's relative [uri] made ready to parse: `\` read as `/`, and
+  /// `?` and `#` read as part of the file name. A URI would read them as a
+  /// query and a fragment (RFC 3986 §3.4, §3.5), but a file has neither, and
+  /// LintCrux writes a relative path into the uri as it is, so its report
+  /// names `rtl/a#b.sv` as `rtl/a#b.sv`, which would otherwise lose
+  /// everything from the `#` on.
+  static String _reference(String uri) =>
+      _slashes(uri).replaceAll('?', '%3F').replaceAll('#', '%23');
 
   static bool _looksLikeFileUri(String value) =>
       value.toLowerCase().startsWith('file:');

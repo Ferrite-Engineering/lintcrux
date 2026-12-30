@@ -142,7 +142,9 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    return await container.read(sourcePreviewWindowProvider(v).future);
+    return await container.read(
+      sourcePreviewWindowProvider(SourcePreviewRequest(v)).future,
+    );
   }
 
   test('the report names the file relative to %SRCROOT%', () {
@@ -222,4 +224,65 @@ void main() {
       expect(window.lines[12 - window.startLine], '  logic line_12;');
     },
   );
+
+  // `%`, `#` and `?` are URI delimiters (RFC 3986 §2.1, §3.4, §3.5). The
+  // writer puts the relative path into `artifactLocation.uri` as it is, so
+  // the path an imported finding carries (and waivers match on) is the
+  // file's own; the reader must still find the file. A space is the common
+  // case of a character a URI may not hold.
+  group('file names holding URI delimiters', () {
+    for (final name in <String>[
+      'my top.sv',
+      'a#b.sv',
+      '100%25.sv',
+      // `?` cannot be in a Windows file name.
+      if (!Platform.isWindows) 'q?.sv',
+    ]) {
+      test('"$name" round-trips to the same file', () async {
+        final dir = p.join(tmp.path, 'odd');
+        final source = p.join(dir, 'rtl', name);
+        File(source)
+          ..createSync(recursive: true)
+          ..writeAsStringSync('${sourceLines.join('\n')}\n');
+        final project = p.join(dir, 'odd.lintcrux');
+        File(project).writeAsStringSync(
+          jsonEncode(<String, Object?>{
+            'version': 1,
+            'name': 'odd',
+            'rootPath': '.',
+            'sourceFiles': <String>['rtl/$name'],
+            'language': 'systemverilog',
+          }),
+        );
+        final report = p.join(tmp.path, 'odd-reports', 'lint.sarif');
+        final result =
+            await HeadlessRunner(
+              registry: EngineRegistry([_OneFindingEngine(source, 12)]),
+            ).run(
+              CliArgs(
+                paths: <String>[project],
+                exportFormat: 'sarif',
+                exportOutputPath: report,
+              ),
+            );
+        expect(result.exportPath, report, reason: result.diagnostics.join());
+
+        final doc = jsonDecode(File(report).readAsStringSync()) as Map;
+        final run = (doc['runs'] as List).single as Map;
+        final written =
+            ((((run['results'] as List).single as Map)['locations'] as List)
+                        .single
+                    as Map)['physicalLocation']
+                as Map;
+        expect((written['artifactLocation'] as Map)['uri'], 'rtl/$name');
+
+        final imported = await importOnly(report);
+        expect(imported.location.file, 'rtl/$name');
+        final window = await preview(imported);
+        expect(window!.fromReport, isFalse);
+        expect(window.file, source);
+        expect(window.lines, contains('  logic line_12;'));
+      });
+    }
+  });
 }

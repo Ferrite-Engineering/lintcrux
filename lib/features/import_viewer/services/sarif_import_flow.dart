@@ -13,6 +13,7 @@ import 'package:lintcrux/features/project/providers/project_picker_provider.dart
 import 'package:lintcrux/features/web_viewer/providers/sarif_file_loader_provider.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
+import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
 import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -70,6 +71,9 @@ Future<void> runSarifImportFlow(
   // A source folder chosen for the previous report says nothing about where
   // this one's sources are.
   final sourceRoot = ref.read(sourcePreviewRootProvider.notifier);
+  // A preview computed for the previous report, or for this report before
+  // its sources came back, says nothing about this load.
+  final previews = ref.read(sourcePreviewReportGenerationProvider.notifier);
 
   final String? picked;
   try {
@@ -105,5 +109,6 @@ Future<void> runSarifImportFlow(
   // would put the whole path in the viewer's title.
   source.record(p.basename(picked));
   sourceRoot.choose(null);
+  previews.reportLoaded();
   router.go(importedSarifViewerRoute);
 }

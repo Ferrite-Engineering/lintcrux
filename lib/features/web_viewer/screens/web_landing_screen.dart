@@ -12,6 +12,7 @@ import 'package:lintcrux/features/web_viewer/providers/sarif_file_loader_provide
 import 'package:lintcrux/features/web_viewer/providers/web_sarif_source_provider.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
+import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
 
 /// Landing screen for the web read-only mode.
@@ -64,6 +65,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
     final loader = ref.read(sarifFileLoaderProvider);
     final store = ref.read(violationStoreProvider);
     final notifier = ref.read(webSarifSourceProvider.notifier);
+    final previews = ref.read(sourcePreviewReportGenerationProvider.notifier);
     final router = GoRouter.of(context);
     notifier.markLoading();
     try {
@@ -72,6 +74,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
         0,
         (sum, r) => sum + r.violations.length,
       );
+      previews.reportLoaded();
       notifier.markLoaded(
         WebSarifSourceUrl(url),
         violationCount: count,
@@ -87,6 +90,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
     final loader = ref.read(sarifFileLoaderProvider);
     final store = ref.read(violationStoreProvider);
     final notifier = ref.read(webSarifSourceProvider.notifier);
+    final previews = ref.read(sourcePreviewReportGenerationProvider.notifier);
     final router = GoRouter.of(context);
     final file = await openFile(
       acceptedTypeGroups: const <XTypeGroup>[
@@ -105,6 +109,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
         0,
         (sum, r) => sum + r.violations.length,
       );
+      previews.reportLoaded();
       notifier.markLoaded(
         WebSarifSourceFile(file.name),
         violationCount: count,

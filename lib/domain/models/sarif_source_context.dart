@@ -65,6 +65,30 @@ class SarifSourceContext {
         reportDirectory: reportDirectory,
       );
 
+  /// Value equality, for the source preview's cache key. Not part of a
+  /// finding's identity: `Violation` equality leaves the context out.
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SarifSourceContext) return false;
+    if (other.reportDirectory != reportDirectory) return false;
+    if (other.originalUriBaseIds.length != originalUriBaseIds.length) {
+      return false;
+    }
+    for (final entry in originalUriBaseIds.entries) {
+      if (other.originalUriBaseIds[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    reportDirectory,
+    Object.hashAllUnordered(
+      originalUriBaseIds.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
+
   @override
   String toString() =>
       'SarifSourceContext(${originalUriBaseIds.keys.join(', ')}'

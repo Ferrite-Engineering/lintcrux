@@ -199,12 +199,13 @@ void main() {
       );
     });
 
-    test('a finding no report produced is tried as the engine wrote it', () {
+    test('a finding no report produced is tried as the engine wrote it, '
+        'before a chosen source folder', () {
       expect(posix.candidatePaths(file: '/p/a.sv'), <String>['/p/a.sv']);
       expect(posix.candidatePaths(file: 'a.sv'), <String>['a.sv']);
       expect(
         posix.candidatePaths(file: 'a.sv', sourceRoot: '/src'),
-        <String>['/src/a.sv', 'a.sv'],
+        <String>['a.sv', '/src/a.sv'],
       );
     });
 
@@ -333,6 +334,90 @@ void main() {
           'ROOT': SarifArtifactBase(uri: 'file://server/share/design/'),
         }),
         isNull,
+      );
+    });
+  });
+
+  // RFC 3986: `%` starts a percent-encoding (§2.1), `?` a query (§3.4) and
+  // `#` a fragment (§3.5). LintCrux writes a relative path into the uri as
+  // it is, so its reports carry such names raw. A location's uri names a
+  // file, which has no query and no fragment, so `#` and `?` there are part
+  // of the name; a `%` is tried decoded first (RFC 3986 §2.1, as another
+  // tool would mean it), then as itself.
+  group('file names with %, # and ?', () {
+    for (final name in const ['a#b.sv', 'q?.sv', 'my top.sv']) {
+      test('"$name" written raw still resolves to itself', () {
+        expect(
+          posix.resolveThroughBase('rtl/$name', '%SRCROOT%', srcRoot),
+          '/home/ada/design/rtl/$name',
+        );
+        expect(
+          posix.candidatePaths(
+            file: 'rtl/$name',
+            sourceContext: const SarifSourceContext(
+              reportDirectory: '/srv/ci/reports',
+            ),
+          ),
+          <String>['/srv/ci/reports/rtl/$name'],
+        );
+      });
+    }
+
+    test('a % is tried as an escape, then as itself, at each place', () {
+      expect(
+        posix.candidatePaths(
+          file: 'rtl/100%25.sv',
+          uriBaseId: '%SRCROOT%',
+          sourceContext: const SarifSourceContext(
+            originalUriBaseIds: srcRoot,
+            reportDirectory: '/srv/ci/reports',
+          ),
+          sourceRoot: '/src',
+        ),
+        <String>[
+          '/home/ada/design/rtl/100%.sv',
+          '/home/ada/design/rtl/100%25.sv',
+          '/srv/ci/reports/rtl/100%.sv',
+          '/srv/ci/reports/rtl/100%25.sv',
+          '/src/rtl/100%.sv',
+          '/src/rtl/100%25.sv',
+        ],
+      );
+    });
+
+    test('an encoded name from another tool still decodes first', () {
+      expect(
+        posix
+            .candidatePaths(
+              file: 'rtl/my%20top.sv',
+              uriBaseId: '%SRCROOT%',
+              sourceContext: const SarifSourceContext(
+                originalUriBaseIds: srcRoot,
+              ),
+            )
+            .first,
+        '/home/ada/design/rtl/my top.sv',
+      );
+    });
+
+    test('a % that starts no escape is read once, as itself', () {
+      expect(
+        posix.candidatePaths(
+          file: 'rtl/100%.sv',
+          sourceContext: const SarifSourceContext(
+            reportDirectory: '/srv/ci/reports',
+          ),
+        ),
+        <String>['/srv/ci/reports/rtl/100%.sv'],
+      );
+    });
+
+    test('a raw # resolves on Windows too', () {
+      expect(
+        windows.resolveThroughBase('rtl/a#b.sv', 'ROOT', const {
+          'ROOT': SarifArtifactBase(uri: 'file:///C:/work/design/'),
+        }),
+        r'C:\work\design\rtl\a#b.sv',
       );
     });
   });
