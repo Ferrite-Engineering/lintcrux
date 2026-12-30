@@ -44,6 +44,8 @@ From LintCrux 2.1, two more things are reported about that logic:
 - **Logic that mixes clock domains** (`cdc/mixed-domain-logic`). `r <= a_clk_a & c_clk_c;` in a `clk_b` flop, or `r <= a_clk_a ^ b_clk_b;`, is one finding at the flop, naming each source and its clock. A synchronizer after the flop would not help: the glitch happens before it. Synchronize each signal into one domain first, then combine them.
 - **Logic before a synchronizer** (`cdc/logic-before-sync`). `s1 <= a & b; s2 <= s1;` is a synchronizer that captures the output of a gate rather than a flop of the source domain. Register the value in its own domain first. `s1 <= ~a;` is reported as a warning: an inverter cannot glitch, but the synchronizer still no longer samples a flop.
 
+**Upgrading from LintCrux 2.0.** Mixed-domain logic is reported in place of the finding 2.0 gave the same flop. A crossing through logic that also reads another clock domain, the flop's own included (`r <= foreign & local_state;`, `cnt <= cnt + foreign_inc;`), was `cdc/unsync-single-bit` (or another `cdc/unsync-*` rule) in 2.0 and is `cdc/mixed-domain-logic` from 2.1, with a new message. On unchanged code, a baseline set with 2.0 then shows one new finding and one fixed finding for that flop, and a waiver written for the `cdc/unsync-*` rule no longer covers it, so a run with `--fail-on-new-violations` fails after the upgrade. Review those flops, then refresh the baseline and move the waivers to `cdc/mixed-domain-logic`.
+
 ## Strict mode {#strict}
 
 Strict mode asks every synchronizer to say it is one. Turn it on for a run with `--cdc-strict`, or for the project:
@@ -56,7 +58,7 @@ Strict mode asks every synchronizer to say it is one. Turn it on for a run with 
 
 In strict mode:
 
-- every synchronizer whose first two stages do not both carry `ASYNC_REG` (`(* ASYNC_REG = "TRUE" *)` on the declaration) is a `cdc/missing-async-reg` warning naming the unmarked stages;
+- every synchronizer with a stage that does not carry `ASYNC_REG` (`(* ASYNC_REG = "TRUE" *)` on the declaration) is a `cdc/missing-async-reg` warning naming the unmarked stages. The stages are the ones the synchronizer is recognized by: the two flops of a two-flop chain, and in Pro every flop of a longer chain;
 - an inverter before a synchronizer is an error, like any other logic.
 
 In Pro, a crossing named in a `cdc.yaml` handshake (its `request`, `acknowledge` or `data` net) counts as marked: the declaration already says it is intended. The summary note says when a run was strict.
@@ -70,7 +72,7 @@ always_ff @(posedge clk_b) begin xm <= x_a; xs <= xm; ym <= y_a; ys <= ym; end
 always_ff @(posedge clk_b) both <= xs & ys;
 ```
 
-Each synchronizer is correct on its own. But if `x_a` and `y_a` change on the same `clk_a` edge, one can arrive a `clk_b` cycle before the other, and for that cycle `both` holds a combination `clk_a` never had. LintCrux follows the output of each synchronizer through combinational logic to the next flops of the destination domain, and reports `cdc/reconvergence` at a flop that combines two or more signals synchronized from the same source domain, naming them. The bits of one gray-coded pointer count as one signal. Synchronize the signals together (as one bus through a handshake or a FIFO), or qualify one with the other.
+Each synchronizer is correct on its own. But if `x_a` and `y_a` change on the same `clk_a` edge, one can arrive a `clk_b` cycle before the other, and for that cycle `both` holds a combination `clk_a` never had. LintCrux follows the output of each synchronizer through combinational logic to the next flops of the destination domain, and reports `cdc/reconvergence` at a flop that combines two or more signals synchronized from the same source domain, naming them. The bits of one gray-coded pointer count as one signal. The walk follows at most eight stages of a chain and 4096 net bits of logic after it; when it stops there rather than at a flop, a `cdc/analysis-note` names the synchronizer. Synchronize the signals together (as one bus through a handshake or a FIFO), or qualify one with the other.
 
 ## What open core does, and what Pro adds {#tiers}
 
