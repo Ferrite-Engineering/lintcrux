@@ -15,8 +15,9 @@ enum NetlistStage {
   /// on, which later passes (`opt_dff`, `flatten`) move or drop.
   proc,
 
-  /// After `proc; flatten; opt_dff`: one module, flip-flops in their final
-  /// shape. For rules about registers, resets and enables.
+  /// After `proc; flatten; opt_expr; opt_clean; opt_dff`: one module,
+  /// flip-flops in their final shape, a hold turned into an enable. For
+  /// rules about registers, resets and enables.
   flattened,
 }
 
@@ -65,8 +66,19 @@ abstract final class NetlistRules {
     NetlistStage.proc,
   );
 
+  /// `netlist/unreset-control`: a flop with no reset whose value reaches a
+  /// control input through combinational logic, unless a flop with a reset
+  /// masks it out of reset (lintcrux#58).
+  static const NetlistRule unresetControl = NetlistRule._(
+    'unreset-control',
+    NetlistStage.flattened,
+  );
+
   /// Every rule, in the order findings are reported.
-  static const List<NetlistRule> all = <NetlistRule>[initialValue];
+  static const List<NetlistRule> all = <NetlistRule>[
+    initialValue,
+    unresetControl,
+  ];
 
   /// The rule called [name] (`initial-value` or `netlist/initial-value`), or
   /// `null` for a name no rule has.

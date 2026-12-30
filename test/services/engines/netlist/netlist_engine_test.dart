@@ -26,15 +26,25 @@ import 'package:path/path.dart' as p;
 // `plant` (test/fixtures/systemverilog/netlist_initial_value/).
 
 const _fixture = 'test/fixtures/systemverilog/netlist_initial_value';
+const _unresetFixture = 'test/fixtures/systemverilog/netlist_unreset_control';
 
 /// A Yosys stand-in: answers the version and slang probes, records the
 /// script and the slang command file, and either writes [json] where the
 /// script asks or fails with [stderr].
 class _FakeYosys implements ProcessRunner {
-  _FakeYosys({this.slang = true, this.json, this.stderr = ''});
+  _FakeYosys({
+    this.slang = true,
+    this.json,
+    this.intermediateJson,
+    this.stderr = '',
+  });
 
   final bool slang;
   final String? json;
+
+  /// Written where an unquoted `write_json <path>` (the engine's
+  /// intermediate snapshot) asks.
+  final String? intermediateJson;
   final String stderr;
 
   String? script;
@@ -73,6 +83,10 @@ class _FakeYosys implements ProcessRunner {
     script = s;
     final f = RegExp(r'read_slang -f ([^\s;]+)').firstMatch(s);
     if (f != null) commandFile = File(f.group(1)!).readAsStringSync();
+    final mid = RegExp(r'write_json ([^\s";]+)').firstMatch(s);
+    if (intermediateJson != null && mid != null) {
+      File(mid.group(1)!).writeAsStringSync(intermediateJson!);
+    }
     final out = RegExp('write_json "([^"]+)"').firstMatch(s);
     if (json != null && out != null) {
       File(out.group(1)!).writeAsStringSync(json!);
@@ -201,6 +215,115 @@ void main() {
     });
   });
 
+  group('netlist/unreset-control', () {
+    String flat(String design) => File(
+      p.join(_unresetFixture, '$design.flat.json'),
+    ).readAsStringSync();
+    LintRunRequest unresetRequest(String design) {
+      final source = p.join(root, '$design.sv');
+      File(p.join(_unresetFixture, '$design.sv')).copySync(source);
+      return request(
+        sources: <String>[source],
+        options: const <String, Object?>{
+          'rules': <String>['unreset-control'],
+        },
+      );
+    }
+
+    test('stall: one warning on vld, at the block that writes it, naming '
+        'its own enable and where it is', () async {
+      final yosys = _FakeYosys(json: flat('stall'));
+      final v = (await run(yosys, unresetRequest('stall'))).single;
+      expect(v.ruleId, 'netlist/unreset-control');
+      expect(v.severity, Severity.warning);
+      expect(v.isAnalysisFailure, isFalse);
+      expect(v.location.file, p.join(root, 'stall.sv'));
+      expect(v.location.line, 5);
+      expect(v.message, startsWith('`vld` in module `stall` has no reset'));
+      expect(v.message, contains('its own enable'));
+      expect(v.message, contains('stall.sv:5'));
+      expect(v.message, isNot(contains('—')), reason: 'no em dashes');
+      expect(v.raw['register'], 'vld');
+      expect(v.raw['control_port'], 'EN');
+      expect(v.raw['path'], isA<List<Object?>>());
+      expect(v.raw['path'] as List<Object?>, isNotEmpty);
+      expect(v.raw[MergeKey.rawKey], 'unreset/reg:stall.vld');
+    });
+
+    test('reads the netlist after flatten; opt_expr; opt_clean; opt_dff, in '
+        'one run', () async {
+      final yosys = _FakeYosys(json: flat('stall'));
+      await run(yosys, unresetRequest('stall'));
+      expect(
+        yosys.script,
+        contains('; proc; flatten; opt_expr; opt_clean; opt_dff; write_json'),
+      );
+      expect(yosys.runs, 1);
+    });
+
+    test(
+      "the issue's module t is silent; without ~vld it reports data",
+      () async {
+        expect(
+          await run(_FakeYosys(json: flat('t')), unresetRequest('t')),
+          isEmpty,
+        );
+        final v = (await run(
+          _FakeYosys(json: flat('t_unmasked')),
+          unresetRequest('t_unmasked'),
+        )).single;
+        expect(v.raw['register'], 'data');
+        expect(v.location.line, 11);
+        expect(v.raw[MergeKey.rawKey], 'unreset/reg:t.data');
+      },
+    );
+
+    test('noreset_ctrl: c1, c2 and c3 reported, c4 silent; the control a '
+        'flop reaches is named with its register', () async {
+      final violations = await run(
+        _FakeYosys(json: flat('noreset_ctrl')),
+        unresetRequest('noreset_ctrl'),
+      );
+      final byRegister = {for (final v in violations) v.raw['register']: v};
+      expect(byRegister.keys.toSet(), <String>{'vld', 'mode', 'clr'});
+      expect(byRegister['mode']!.message, contains('the enable of `cnt`'));
+      expect(byRegister['mode']!.location.line, 25);
+      expect(byRegister['vld']!.location.line, 20);
+      expect(byRegister['clr']!.location.line, 31);
+    });
+
+    test('both rules: one Yosys run writes the proc netlist first', () async {
+      final yosys = _FakeYosys(
+        json: flat('stall'),
+        intermediateJson: recorded,
+      );
+      final r = unresetRequest('stall');
+      final violations = await run(
+        yosys,
+        LintRunRequest(
+          sourceFiles: r.sourceFiles,
+          sourceLanguages: r.sourceLanguages,
+          binary: r.binary,
+          language: r.language,
+          projectRoot: r.projectRoot,
+          options: const <String, Object?>{
+            'rules': <String>['unreset-control', 'initial-value'],
+          },
+        ),
+      );
+      expect(yosys.runs, 1);
+      expect(
+        violations.map((v) => v.ruleId),
+        <String>[
+          'netlist/initial-value',
+          'netlist/initial-value',
+          'netlist/initial-value',
+          'netlist/unreset-control',
+        ],
+      );
+    });
+  });
+
   group('when nothing can be checked', () {
     test('no rule enabled is one analysis failure that says how to turn one '
         'on, and Yosys is never started', () async {
@@ -304,11 +427,17 @@ void main() {
       expect(plan.intermediate, isNull);
     });
 
-    test('a flattened-stage rule alone runs flatten and opt_dff', () {
+    test('a flattened-stage rule alone runs flatten; opt_expr; opt_clean; '
+        'opt_dff, the passes lintcrux#58 names', () {
       final plan = NetlistEngine.yosysPlan(<NetlistStage>[
         NetlistStage.flattened,
       ], intermediatePath: '/tmp/a.json');
-      expect(plan.extraCommands, <String>['flatten', 'opt_dff']);
+      expect(plan.extraCommands, <String>[
+        'flatten',
+        'opt_expr',
+        'opt_clean',
+        'opt_dff',
+      ]);
       expect(plan.intermediate, isNull);
     });
 
@@ -321,6 +450,8 @@ void main() {
       expect(plan.extraCommands, <String>[
         'write_json /tmp/a.json',
         'flatten',
+        'opt_expr',
+        'opt_clean',
         'opt_dff',
       ]);
       expect(plan.intermediate, NetlistStage.proc);

@@ -595,6 +595,10 @@
   "@engineConfigRuleInitialValueHelp": {
     "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
   },
+  "engineConfigRuleUnresetControlHelp": "リセットのないフリップフロップのうち、その値がイネーブル、リセット、マルチプレクサのセレクト、メモリのイネーブルに届き、リセット解除後に X になるものをそれぞれ報告します。リセットを持つフリップフロップがリセット値を保持している間に決める使い方は報告しません。",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
   "engineConfigOverrideBadge": "上書き済み",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."

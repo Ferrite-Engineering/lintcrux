@@ -15,6 +15,16 @@
       ]
     },
     {
+      "id": "unreset-control",
+      "defaultSeverity": "warning",
+      "summary": "A flop with no reset whose value reaches a control input (a flop's enable, reset, set or clear, a multiplexer select or a memory enable) through combinational logic, so the control input is X out of reset. Not reported when a flop that has a reset decides that control input while it holds its reset value. Off by default.",
+      "tags": [
+        "netlist",
+        "reset",
+        "x-propagation"
+      ]
+    },
+    {
       "id": "no-rules-enabled",
       "defaultSeverity": "error",
       "summary": "The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.",

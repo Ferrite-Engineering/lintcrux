@@ -64,6 +64,7 @@ class ProjectRuleToggles extends ConsumerWidget {
 
   static String _helpFor(L10N l10n, NetlistRule rule) => switch (rule.name) {
     'initial-value' => l10n.engineConfigRuleInitialValueHelp,
+    'unreset-control' => l10n.engineConfigRuleUnresetControlHelp,
     _ => '',
   };
 }

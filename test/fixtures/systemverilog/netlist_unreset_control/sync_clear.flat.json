@@ -1,0 +1,458 @@
+{
+  "creator": "Yosys 0.69+286 (git sha1 37f25dae9, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "modules": {
+    "sync_clear": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "sync_clear.sv:2.8"
+      },
+      "ports": {
+        "a": {
+          "direction": "input",
+          "bits": [ 2, 3, 4, 5 ]
+        },
+        "b": {
+          "direction": "input",
+          "bits": [ 6, 7, 8, 9 ]
+        },
+        "clk": {
+          "direction": "input",
+          "bits": [ 10 ]
+        },
+        "rst": {
+          "direction": "input",
+          "bits": [ 11 ]
+        },
+        "clr": {
+          "direction": "input",
+          "bits": [ 12 ]
+        },
+        "go_in": {
+          "direction": "input",
+          "bits": [ 13 ]
+        },
+        "y_rst": {
+          "direction": "output",
+          "bits": [ 14, 15, 16, 17 ]
+        },
+        "y_clr": {
+          "direction": "output",
+          "bits": [ 18, 19, 20, 21 ]
+        },
+        "m0": {
+          "direction": "output",
+          "bits": [ 22, 23, 24, 25 ]
+        }
+      },
+      "cells": {
+        "$11": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:28.40-28.56"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ "0", "0", "0", "0" ],
+            "B": [ "1", "1", "1", "1" ],
+            "S": [ 26 ],
+            "Y": [ 27, 28, 29, 30 ]
+          }
+        },
+        "$12": {
+          "hide_name": 1,
+          "type": "$memwr_v2",
+          "parameters": {
+            "ABITS": "00000000000000000000000000000010",
+            "CLK_ENABLE": "00000000000000000000000000000001",
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "MEMID": "\\mem",
+            "PORTID": "00000000000000000000000000000000",
+            "PRIORITY_MASK": "",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:28.40-28.56"
+          },
+          "port_directions": {
+            "ADDR": "input",
+            "CLK": "input",
+            "DATA": "input",
+            "EN": "input"
+          },
+          "connections": {
+            "ADDR": [ 2, 3 ],
+            "CLK": [ 10 ],
+            "DATA": [ 6, 7, 8, 9 ],
+            "EN": [ 27, 28, 29, 30 ]
+          }
+        },
+        "$14": {
+          "hide_name": 1,
+          "type": "$memrd_v2",
+          "parameters": {
+            "ABITS": "00000000000000000000000000100000",
+            "ARST_VALUE": "xxxx",
+            "CE_OVER_SRST": "00000000000000000000000000000000",
+            "CLK_ENABLE": "00000000000000000000000000000000",
+            "CLK_POLARITY": "00000000000000000000000000000000",
+            "COLLISION_X_MASK": "",
+            "INIT_VALUE": "xxxx",
+            "MEMID": "\\mem",
+            "SRST_VALUE": "xxxx",
+            "TRANSPARENCY_MASK": "",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:29.15-29.21"
+          },
+          "port_directions": {
+            "ADDR": "input",
+            "ARST": "input",
+            "CLK": "input",
+            "DATA": "output",
+            "EN": "input",
+            "SRST": "input"
+          },
+          "connections": {
+            "ADDR": [ "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0" ],
+            "ARST": [ "0" ],
+            "CLK": [ "x" ],
+            "DATA": [ 22, 23, 24, 25 ],
+            "EN": [ "1" ],
+            "SRST": [ "0" ]
+          }
+        },
+        "$2": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:16.18-16.30"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 6, 7, 8, 9 ],
+            "B": [ 2, 3, 4, 5 ],
+            "S": [ 31 ],
+            "Y": [ 14, 15, 16, 17 ]
+          }
+        },
+        "$6": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:21.18-21.30"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 6, 7, 8, 9 ],
+            "B": [ 2, 3, 4, 5 ],
+            "S": [ 32 ],
+            "Y": [ 18, 19, 20, 21 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$10": {
+          "hide_name": 1,
+          "type": "$sdff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "SRST_POLARITY": "00000000000000000000000000000001",
+            "SRST_VALUE": "0",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:20.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output",
+            "SRST": "input"
+          },
+          "connections": {
+            "CLK": [ 10 ],
+            "D": [ 13 ],
+            "Q": [ 32 ],
+            "SRST": [ 12 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$9": {
+          "hide_name": 1,
+          "type": "$sdff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "SRST_POLARITY": "00000000000000000000000000000001",
+            "SRST_VALUE": "0",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:15.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output",
+            "SRST": "input"
+          },
+          "connections": {
+            "CLK": [ 10 ],
+            "D": [ 13 ],
+            "Q": [ 31 ],
+            "SRST": [ 11 ]
+          }
+        },
+        "$driver$init_q": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:27.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 10 ],
+            "D": [ 13 ],
+            "Q": [ 33 ]
+          }
+        },
+        "$procmux$1": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "sync_clear.sv:28.40-28.57|sync_clear.sv:28.28-28.57"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ "0" ],
+            "B": [ "1" ],
+            "S": [ 33 ],
+            "Y": [ 26 ]
+          }
+        },
+        "$procmux$4": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "full_case": "00000000000000000000000000000001",
+            "src": "sync_clear.sv:20.37-20.50|sync_clear.sv:20.28-20.70"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 13 ],
+            "B": [ "0" ],
+            "S": [ 12 ],
+            "Y": [ 34 ]
+          }
+        },
+        "$procmux$7": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "full_case": "00000000000000000000000000000001",
+            "src": "sync_clear.sv:15.37-15.50|sync_clear.sv:15.28-15.70"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 13 ],
+            "B": [ "0" ],
+            "S": [ 11 ],
+            "Y": [ 35 ]
+          }
+        }
+      },
+      "memories": {
+        "mem": {
+          "hide_name": 0,
+          "attributes": {
+            "hdlname": "mem",
+            "src": "sync_clear.sv:26.15"
+          },
+          "width": 4,
+          "start_offset": 0,
+          "size": 4
+        }
+      },
+      "netnames": {
+        "$10": {
+          "hide_name": 1,
+          "bits": [ 26 ],
+          "attributes": {
+            "src": "sync_clear.sv:28.40-28.56"
+          }
+        },
+        "$11y": {
+          "hide_name": 1,
+          "bits": [ 27, 28, 29, 30 ],
+          "attributes": {
+          }
+        },
+        "$go_c$5": {
+          "hide_name": 1,
+          "bits": [ 34 ],
+          "attributes": {
+            "src": "sync_clear.sv:20.28-20.70"
+          }
+        },
+        "$go_r$1": {
+          "hide_name": 1,
+          "bits": [ 35 ],
+          "attributes": {
+            "src": "sync_clear.sv:15.28-15.70"
+          }
+        },
+        "a": {
+          "hide_name": 0,
+          "bits": [ 2, 3, 4, 5 ],
+          "attributes": {
+            "hdlname": "a",
+            "src": "sync_clear.sv:7.24"
+          }
+        },
+        "b": {
+          "hide_name": 0,
+          "bits": [ 6, 7, 8, 9 ],
+          "attributes": {
+            "hdlname": "b",
+            "src": "sync_clear.sv:8.24"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "hdlname": "clk",
+            "src": "sync_clear.sv:3.24"
+          }
+        },
+        "clr": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "hdlname": "clr",
+            "src": "sync_clear.sv:5.24"
+          }
+        },
+        "go_c": {
+          "hide_name": 0,
+          "bits": [ 32 ],
+          "attributes": {
+            "hdlname": "go_c",
+            "src": "sync_clear.sv:19.9"
+          }
+        },
+        "go_in": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "hdlname": "go_in",
+            "src": "sync_clear.sv:6.24"
+          }
+        },
+        "go_r": {
+          "hide_name": 0,
+          "bits": [ 31 ],
+          "attributes": {
+            "hdlname": "go_r",
+            "src": "sync_clear.sv:14.9"
+          }
+        },
+        "init_q": {
+          "hide_name": 0,
+          "bits": [ 33 ],
+          "attributes": {
+            "hdlname": "init_q",
+            "init": "0",
+            "src": "sync_clear.sv:25.9"
+          }
+        },
+        "m0": {
+          "hide_name": 0,
+          "bits": [ 22, 23, 24, 25 ],
+          "attributes": {
+            "hdlname": "m0",
+            "src": "sync_clear.sv:11.24"
+          }
+        },
+        "rst": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "hdlname": "rst",
+            "src": "sync_clear.sv:4.24"
+          }
+        },
+        "y_clr": {
+          "hide_name": 0,
+          "bits": [ 18, 19, 20, 21 ],
+          "attributes": {
+            "hdlname": "y_clr",
+            "src": "sync_clear.sv:10.24"
+          }
+        },
+        "y_rst": {
+          "hide_name": 0,
+          "bits": [ 14, 15, 16, 17 ],
+          "attributes": {
+            "hdlname": "y_rst",
+            "src": "sync_clear.sv:9.24"
+          }
+        }
+      }
+    }
+  }
+}

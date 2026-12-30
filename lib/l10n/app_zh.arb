@@ -595,6 +595,10 @@
   "@engineConfigRuleInitialValueHelp": {
     "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
   },
+  "engineConfigRuleUnresetControlHelp": "报告每个没有复位、其值到达使能、复位、多路选择器选择端或存储器使能的触发器，这些控制输入在复位释放后为 X。由带复位的触发器在保持复位值期间决定的使用不会被报告。",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
   "engineConfigOverrideBadge": "已覆盖",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."

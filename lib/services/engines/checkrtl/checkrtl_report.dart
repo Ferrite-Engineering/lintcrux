@@ -313,7 +313,10 @@ abstract final class CheckrtlFindingMapper {
   /// finding for the same register. An asynchronous reset computed from
   /// logic (`rstglitch`, `computed` or `gated`) is keyed
   /// `reset/reg:<module>.<register>`, the key of the CDC engine's
-  /// `cdc/async-reset-from-logic`. The register is
+  /// `cdc/async-reset-from-logic`. A register with no reset that decides what
+  /// registers capture (`xctrl`, both its kinds) is keyed
+  /// `unreset/reg:<module>.<register>`, the key the netlist engine's
+  /// `netlist/unreset-control` puts on the same register. The register is
   /// [CheckrtlFinding.registerName]: the bits are named when they are part
   /// of a wider wire (`q[1]`), as the CDC engine names them. A clock of the
   /// top module [topModule] that the `-sdc` file does not declare (`sdc`,
@@ -351,6 +354,7 @@ abstract final class CheckrtlFindingMapper {
     final topic = switch (finding.rule) {
       'cdc' => 'crossing',
       'rstglitch' => 'reset',
+      'xctrl' => 'unreset',
       _ => null,
     };
     if (topic == null || finding.module.isEmpty || finding.wire.isEmpty) {

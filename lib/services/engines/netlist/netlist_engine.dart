@@ -11,9 +11,12 @@ import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
 import 'package:lintcrux/services/engines/cdc/sv_package_use.dart';
+import 'package:lintcrux/services/engines/netlist/flat_netlist_reader.dart';
 import 'package:lintcrux/services/engines/netlist/initial_value_rule.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
+import 'package:lintcrux/services/engines/netlist/unreset_control_rule.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
 import 'package:lintcrux/services/violations/finding_merge.dart';
@@ -33,7 +36,8 @@ import 'package:path/path.dart' as p;
 /// One Yosys run serves every enabled rule. The design is read the way the
 /// CDC engine reads it (yosys-slang when the Yosys has it, else
 /// `read_verilog -sv`), elaborated, and written at each [NetlistStage] an
-/// enabled rule needs: straight after `proc`, and after `flatten; opt_dff`.
+/// enabled rule needs: straight after `proc`, and after
+/// `flatten; opt_expr; opt_clean; opt_dff` ([flattenedPasses]).
 /// Findings are ordinary [Violation]s with the declaration as their
 /// location, so waivers, baselines, SARIF and cross-probe need nothing
 /// specific to this engine.
@@ -45,6 +49,7 @@ class NetlistEngine implements LintEngine {
     this.tempDirectory,
     this.bundledBinaryResolver = const BundledBinaryResolver(),
     this.initialValueReader = const InitialValueReader(),
+    this.flatNetlistReader = const FlatNetlistReader(),
   });
 
   /// Spawns Yosys and its probes.
@@ -59,6 +64,9 @@ class NetlistEngine implements LintEngine {
 
   /// Reads the `proc` netlist for `netlist/initial-value`.
   final InitialValueReader initialValueReader;
+
+  /// Reads the flattened netlist for `netlist/unreset-control`.
+  final FlatNetlistReader flatNetlistReader;
 
   @override
   String get id => NetlistRules.engineId;
@@ -143,12 +151,25 @@ class NetlistEngine implements LintEngine {
     return (
       extraCommands: <String>[
         if (wantsProc) 'write_json $intermediatePath',
-        'flatten',
-        'opt_dff',
+        ...flattenedPasses,
       ],
       intermediate: wantsProc ? NetlistStage.proc : null,
     );
   }
+
+  /// The passes after `proc` that give [NetlistStage.flattened]: the flow
+  /// lintcrux#58 asked for. `opt_expr` and `opt_clean` simplify the logic
+  /// and drop what nothing reads, so `opt_dff` can turn a hold (a flop fed
+  /// back through a multiplexer) into an enable and a clear into a
+  /// synchronous reset. `opt_dff` runs last, so a multiplexer it folded
+  /// into a flop stays in the netlist with nothing reading it; the rules
+  /// that read this stage leave such cells out.
+  static const List<String> flattenedPasses = <String>[
+    'flatten',
+    'opt_expr',
+    'opt_clean',
+    'opt_dff',
+  ];
 
   bool _cancelRequested = false;
 
@@ -355,7 +376,126 @@ class NetlistEngine implements LintEngine {
           initialValueViolation(f, paths, fallback),
       ];
     }
+    if (rule == NetlistRules.unresetControl) {
+      final model = flatNetlistReader.readFile(
+        netlist,
+        topModule: request.topModule,
+      );
+      return <Violation>[
+        for (final f in UnresetControlRule.findings(model))
+          unresetControlViolation(f, paths, fallback),
+      ];
+    }
     return const <Violation>[];
+  }
+
+  /// The [Violation] for one `netlist/unreset-control` finding, at the block
+  /// that writes the register (its flop's `src`), else its declaration.
+  @visibleForTesting
+  Violation unresetControlViolation(
+    UnresetControlFinding finding,
+    YosysSpanPathResolver paths,
+    SourceLocation fallback,
+  ) {
+    SourceLocation? locate(String? src) {
+      final span = CdcSourceSpan.parse(src);
+      return span == null
+          ? null
+          : SourceLocation(
+              file: paths.resolve(span.file),
+              line: span.line,
+              column: span.column,
+            );
+    }
+
+    String? at(String? src) {
+      final span = CdcSourceSpan.parse(src);
+      return span == null ? null : '${p.basename(span.file)}:${span.line}';
+    }
+
+    final hit = finding.control;
+    final location =
+        locate(finding.flop.src) ?? locate(finding.registerSrc) ?? fallback;
+    final controlAt = at(hit.cell.src);
+    final control = describeControl(hit, finding.register);
+    final others = finding.otherControls;
+    final related = <SourceLocation>[
+      for (final src in <String?>[hit.cell.src, finding.registerSrc])
+        if (locate(src) case final SourceLocation l when l != location) l,
+    ];
+    return Violation(
+      engineId: id,
+      ruleId: NetlistRules.unresetControl.id,
+      severity: Severity.warning,
+      message:
+          '`${finding.register}` in module `${finding.module}` has no reset, '
+          '${hit.path.isEmpty ? 'and it drives $control directly' : 'and '
+                    'its value reaches $control through combinational '
+                    'logic'}'
+          '${controlAt == null ? '' : ' ($controlAt)'}. Out of reset it '
+          'holds X, so that control input is X too: a 4-state simulation '
+          'can lock up, and a 2-state one hides it. '
+          '${others == 0 ? '' : 'It reaches $others other control '
+                    'input${others == 1 ? '' : 's'} as well. '}'
+          'Give it a reset, or mask the control input with a flop that has '
+          'a reset and holds its reset value out of reset.',
+      location: location,
+      relatedLocations: List<SourceLocation>.unmodifiable(
+        related.toSet().toList(),
+      ),
+      raw: <String, dynamic>{
+        'module': finding.module,
+        'register': finding.register,
+        'control': control,
+        'control_cell': hit.cell.name,
+        'control_type': hit.cell.type,
+        'control_port': hit.port,
+        'path': <String>[
+          finding.register,
+          for (final cell in hit.path)
+            switch (at(cell.src)) {
+              final String where => '${cell.type} ($where)',
+              null => cell.type,
+            },
+          if (controlAt == null)
+            '${hit.port} of ${hit.cell.type}'
+          else
+            '${hit.port} of ${hit.cell.type} ($controlAt)',
+        ],
+        'other_controls': others,
+        'masked_controls': finding.maskedControls,
+        if (finding.mergeKey case final String key) MergeKey.rawKey: key,
+      },
+    );
+  }
+
+  /// The control input [hit] names, as a phrase: "its own enable", "the
+  /// enable of `cnt`", "the select of a multiplexer (`$mux`)", "the write
+  /// enable of memory `mem`". [register] is the unreset register.
+  @visibleForTesting
+  static String describeControl(UnresetControlHit hit, String register) {
+    final target = hit.targetRegister;
+    if (target != null) {
+      final pin = switch (hit.port) {
+        'EN' => 'enable',
+        'SRST' => 'synchronous reset',
+        'ARST' => 'asynchronous reset',
+        'SET' => 'asynchronous set',
+        'CLR' => 'asynchronous clear',
+        final other => '$other input',
+      };
+      return target == register ? 'its own $pin' : 'the $pin of `$target`';
+    }
+    if (UnresetControlRule.muxCells.contains(hit.cell.type)) {
+      return 'the select of a multiplexer (`${hit.cell.type}`)';
+    }
+    final memory = (hit.cell.parameters['MEMID'] ?? '').replaceFirst(
+      RegExp(r'^\\'),
+      '',
+    );
+    final write = hit.port == 'WR_EN' || hit.cell.type.startsWith(r'$memwr');
+    final kind = write ? 'write enable' : 'read enable';
+    return memory.isEmpty ? 'a memory $kind' : 'the $kind of memory `$memory`';
   }
 
   /// The [Violation] for one `netlist/initial-value` finding, at the

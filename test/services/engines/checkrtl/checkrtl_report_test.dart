@@ -238,6 +238,12 @@ void main() {
     test('opt-in rules keep their own grade (xctrl is a warning)', () {
       final all = _violations('clocks_mix_optin', <String>['clocks_mix.v']);
       expect(_one(all, 'xctrl', 'unreset_control').severity, Severity.warning);
+      // Keyed on the register with no reset, as netlist/unreset-control
+      // keys the same register.
+      expect(
+        _one(all, 'xctrl', 'unreset_control').raw[MergeKey.rawKey],
+        'unreset/reg:clocks_mix.req_h',
+      );
     });
 
     test('a yosys-slang location has no range and resolves to the source', () {

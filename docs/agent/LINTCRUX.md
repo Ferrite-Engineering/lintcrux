@@ -204,6 +204,13 @@ project that turns the rule on (`perEngineOptions.netlist.rules` in its
 run, not that the design passed it. `netlist/initial-value` reports a signal
 that starts from an initial value rather than a reset; Verilator's
 `PROCASSINIT` on the same signal is the same finding and is shown once.
+`netlist/unreset-control` reports a flop with no reset whose value reaches a
+control input (an enable, a reset, a multiplexer select, a memory enable),
+at the block that writes it; `raw.control` names the control input and
+`raw.path` the cells between. A flop it does not report may still reach a
+control input that a flop with a reset decides out of reset (the qualified
+case). checkrtl's `xctrl` on the same register is the same finding and is
+shown once.
 
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,

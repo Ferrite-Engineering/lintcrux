@@ -114,12 +114,17 @@ void main() {
   final toggle = find.byKey(
     const ValueKey('projectRule-netlist/initial-value'),
   );
+  final unresetToggle = find.byKey(
+    const ValueKey('projectRule-netlist/unreset-control'),
+  );
+  Finder switchIn(Finder row) =>
+      find.descendant(of: row, matching: find.byType(Switch));
 
   testWidgets('the rule starts off, and its switch writes it to the project '
       'file and back', (tester) async {
     final container = await pump(tester);
     expect(find.text('netlist/initial-value'), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(tester.widget<Switch>(switchIn(toggle)).value, isFalse);
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -136,7 +141,8 @@ void main() {
         'rules': <String>['initial-value'],
       },
     });
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<Switch>(switchIn(toggle)).value, isTrue);
+    expect(tester.widget<Switch>(switchIn(unresetToggle)).value, isFalse);
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -151,16 +157,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('without a project the switch is disabled and says why', (
+  testWidgets('netlist/unreset-control has its own switch, and both rules '
+      'are written to the list in the order they were turned on', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    expect(find.text('netlist/unreset-control'), findsOneWidget);
+    expect(tester.widget<Switch>(switchIn(unresetToggle)).value, isFalse);
+
+    await tester.tap(unresetToggle);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(onDisk()['perEngineOptions'], <String, Object?>{
+      'verilator': <String, Object?>{'wall': true},
+      'netlist': <String, Object?>{
+        'rules': <String>['unreset-control', 'initial-value'],
+      },
+    });
+    expect(tester.widget<Switch>(switchIn(unresetToggle)).value, isTrue);
+    expect(tester.widget<Switch>(switchIn(toggle)).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('without a project the switches are disabled and say why', (
     tester,
   ) async {
     await pump(tester, withProject: false);
     final l10n = L10N.of(tester.element(find.byType(ProjectRuleToggles)));
     expect(find.text(l10n.engineConfigProjectRulesNoProject), findsOneWidget);
-    expect(
-      tester.widget<Switch>(find.byType(Switch)).onChanged,
-      isNull,
-    );
+    for (final s in tester.widgetList<Switch>(find.byType(Switch))) {
+      expect(s.onChanged, isNull);
+    }
+    expect(find.byType(Switch), findsNWidgets(2));
   });
 
   group('locale sweep', () {
@@ -178,6 +209,7 @@ void main() {
           l10n.engineConfigProjectRulesHeader,
           l10n.engineConfigProjectRulesHelp,
           l10n.engineConfigRuleInitialValueHelp,
+          l10n.engineConfigRuleUnresetControlHelp,
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
         }

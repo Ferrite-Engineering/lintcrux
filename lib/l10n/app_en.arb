@@ -634,6 +634,10 @@
   "@engineConfigRuleInitialValueHelp": {
     "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
   },
+  "engineConfigRuleUnresetControlHelp": "Reports each flop with no reset whose value reaches an enable, a reset, a multiplexer select or a memory enable, which is then X out of reset. A use that a flop with a reset decides while it holds its reset value is not reported.",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
   "engineConfigOverrideBadge": "overridden",
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."

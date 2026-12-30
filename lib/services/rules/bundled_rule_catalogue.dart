@@ -136,6 +136,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'ghdl/useless': 'warning',
   'ghdl/vital-generic': 'warning',
   'netlist/initial-value': 'warning',
+  'netlist/unreset-control': 'warning',
   'netlist/no-rules-enabled': 'error',
   'netlist/unknown-rule': 'error',
   'netlist/unsupported-sources': 'error',
@@ -831,6 +832,8 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.',
   'netlist/initial-value':
       'A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.',
+  'netlist/unreset-control':
+      "A flop with no reset whose value reaches a control input (a flop's enable, reset, set or clear, a multiplexer select or a memory enable) through combinational logic, so the control input is X out of reset. Not reported when a flop that has a reset decides that control input while it holds its reset value. Off by default.",
   'netlist/no-rules-enabled':
       'The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.',
   'netlist/unknown-rule':
