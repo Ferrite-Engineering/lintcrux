@@ -6,11 +6,14 @@ import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:http/http.dart' as http;
+import 'package:lintcrux/core/platform/web_mode.dart';
 import 'package:lintcrux/domain/interfaces/violation_store.dart';
 import 'package:lintcrux/domain/models/run.dart';
 import 'package:lintcrux/domain/models/sarif_report.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/sarif/streaming_sarif_reader.dart';
+import 'package:path/path.dart' as p;
 
 /// Loads a SARIF document into a [ViolationStore] from either a local
 /// file (web upload / desktop file picker) or a remote URL (web
@@ -80,6 +83,7 @@ class SarifFileLoader {
         file.openRead().cast<List<int>>(),
         store: store,
         source: file.name,
+        reportDirectory: reportDirectoryOf(file),
       );
     } on SarifLoadException {
       rethrow;
@@ -149,10 +153,19 @@ class SarifFileLoader {
     );
   }
 
+  /// The absolute directory [file] was read from, which a relative path in
+  /// the report falls back to when its `uriBaseId` does not resolve on this
+  /// machine; `null` in the browser, where an upload has no directory.
+  static String? reportDirectoryOf(XFile file) {
+    if (isWebMode || file.path.isEmpty) return null;
+    return p.dirname(p.normalize(p.absolute(file.path)));
+  }
+
   Future<SarifReport> _ingest(
     Stream<List<int>> bytes, {
     required ViolationStore store,
     required String source,
+    String? reportDirectory,
   }) async {
     _cancelled = false;
     const reader = StreamingSarifReader();
@@ -186,7 +199,13 @@ class SarifFileLoader {
                 runs.last.violations.add(event.violation);
               case StreamingSarifRunEnd():
                 if (runs.isEmpty) return;
-                final acc = runs.last;
+                final acc = runs.last
+                  ..attachSourceContext(
+                    SarifSourceContext(
+                      originalUriBaseIds: event.originalUriBaseIds,
+                      reportDirectory: reportDirectory,
+                    ),
+                  );
                 store.replaceFromEngine(
                   acc.start.engineId,
                   List<Violation>.unmodifiable(acc.violations),
@@ -252,6 +271,16 @@ class _RunAccumulator {
 
   final StreamingSarifRunStart start;
   final List<Violation> violations = <Violation>[];
+
+  /// Gives every violation of the run [context], so the source preview can
+  /// resolve their relative paths. Every finding of an imported report gets
+  /// one, even with no base table, so none is ever opened against the
+  /// working directory.
+  void attachSourceContext(SarifSourceContext context) {
+    for (var i = 0; i < violations.length; i++) {
+      violations[i] = violations[i].copyWith(sourceContext: context);
+    }
+  }
 
   Run toRun() {
     return Run(

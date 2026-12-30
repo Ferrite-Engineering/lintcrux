@@ -510,6 +510,18 @@
       }
     }
   },
+  "sourcePreviewFromReport": "Excerpt from the report. The source file could not be read.",
+  "@sourcePreviewFromReport": {
+    "description": "Label above the source preview listing when the lines shown are the excerpt the SARIF report carries (region.snippet or contextRegion) because the source file could not be read, as always in the browser."
+  },
+  "sourcePreviewChooseSourceRoot": "Choose Source Folder…",
+  "@sourcePreviewChooseSourceRoot": {
+    "description": "Button in the source preview pane that opens a folder picker to choose where an imported report's relative source paths are found. Shown on the desktop when the file is neither where the report says nor beside the report."
+  },
+  "sourcePreviewChooseSourceRootConfirm": "Use Folder",
+  "@sourcePreviewChooseSourceRootConfirm": {
+    "description": "Confirm button label of the folder picker opened by sourcePreviewChooseSourceRoot."
+  },
   "editorLaunchFailed": "Could not launch editor ({command}). Set the full editor path in Settings > Editors.",
   "@editorLaunchFailed": {
     "description": "Snackbar text shown when click-to-source fails because the configured editor binary is not on PATH or could not be started.",
@@ -913,7 +925,7 @@
   "@webModeHeadline": {
     "description": "Hero headline on the web read-only landing screen — sets the expectation that this is a viewer, not a runner."
   },
-  "webModeBody": "Upload a SARIF report or paste a URL to a hosted report. The browser viewer renders the violation table, filter chips, inspector, and source preview just like the desktop dashboard, but cannot run lint engines or modify project settings.",
+  "webModeBody": "Upload a SARIF report or paste a URL to a hosted report. The browser viewer shows the violation table, filter chips, inspector, and the source excerpts included in the report. It cannot read source files, run lint engines, or modify project settings.",
   "@webModeBody": {
     "description": "Body text on the web read-only landing screen explaining the two ingestion paths and the read-only limitation."
   },

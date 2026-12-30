@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/models/run.dart';
 import 'package:lintcrux/domain/models/sarif_report.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/domain/models/waiver.dart';
@@ -38,6 +39,11 @@ import 'package:lintcrux/services/sarif/sarif_writer.dart';
 /// | `results[*].level` (§3.27.10)                       | [Violation.severity]    |
 /// | `results[*].message.text` (§3.27.11)                | [Violation.message]     |
 /// | `results[*].locations[0].physicalLocation`          | [Violation.location]    |
+/// | `...artifactLocation.uri` (§3.4.3), as written      | [SourceLocation.file]   |
+/// | `...artifactLocation.uriBaseId` (§3.4.4)            | [SourceLocation.uriBaseId] |
+/// | `...region.snippet.text` (§3.30.13)                 | [SourceLocation.snippet] |
+/// | `...physicalLocation.contextRegion` (§3.29.5)       | [SourceLocation.contextRegion] |
+/// | `runs[*].originalUriBaseIds` (§3.14.14)             | [Violation.sourceContext] |
 /// | `results[*].relatedLocations[]` (§3.27.22)          | [Violation.relatedLocations] |
 /// | `results[*].suppressions[]` (§3.27.23)              | [Violation.suppression] (the first accepted entry) |
 ///
@@ -152,6 +158,12 @@ class SarifReader {
       finishedAt = startedAt;
     }
 
+    final bases = parseOriginalUriBaseIds(json['originalUriBaseIds']);
+    // One context per run, shared by its findings, so the preview can
+    // resolve their relative paths (see [SarifSourceContext]).
+    final sourceContext = bases.isEmpty
+        ? null
+        : SarifSourceContext(originalUriBaseIds: bases);
     final resultsRaw = json['results'];
     final violations = <Violation>[];
     if (resultsRaw is List) {
@@ -162,7 +174,10 @@ class SarifReader {
             '`runs[$index].results[$i]` must be a JSON object',
           );
         }
-        violations.add(_readResult(r, engineId, index, i));
+        final v = _readResult(r, engineId, index, i);
+        violations.add(
+          sourceContext == null ? v : v.copyWith(sourceContext: sourceContext),
+        );
       }
     }
 
@@ -328,6 +343,17 @@ class SarifReader {
     return null;
   }
 
+  /// The location a SARIF `location` object names.
+  ///
+  /// `file` is `artifactLocation.uri` exactly as written, relative or not;
+  /// its `uriBaseId` rides along and the source preview resolves the pair
+  /// through the run's `originalUriBaseIds` (see `SarifUriResolver`).
+  /// Resolving here instead would make the finding's identity depend on the
+  /// machine that opens the report, and the waivers, baselines and
+  /// signatures keyed on the path would stop matching.
+  ///
+  /// `region.snippet.text` and `contextRegion` (with its snippet) are kept so
+  /// the preview can show the report's excerpt when the file cannot be read.
   static SourceLocation? _readPhysicalLocation(dynamic node, String? path) {
     if (node is! Map<String, dynamic>) return null;
     final phys = node['physicalLocation'];
@@ -335,11 +361,13 @@ class SarifReader {
     final art = phys['artifactLocation'];
     final uri = (art is Map<String, dynamic>) ? art['uri'] as String? : null;
     if (uri == null) return null;
+    final baseId = (art as Map<String, dynamic>)['uriBaseId'];
     final region = phys['region'];
     var line = 1;
     var column = 1;
     int? endLine;
     int? endColumn;
+    String? snippet;
     if (region is Map<String, dynamic>) {
       final sl = region['startLine'];
       if (sl is int && sl >= 1) line = sl;
@@ -349,6 +377,7 @@ class SarifReader {
       if (el is int && el >= 1) endLine = el;
       final ec = region['endColumn'];
       if (ec is int && ec >= 1) endColumn = ec;
+      snippet = _snippetText(region['snippet']);
     }
     return SourceLocation(
       file: uri,
@@ -356,7 +385,52 @@ class SarifReader {
       column: column,
       endLine: endLine,
       endColumn: endColumn,
+      uriBaseId: baseId is String && baseId.isNotEmpty ? baseId : null,
+      snippet: snippet,
+      contextRegion: _readContextRegion(phys['contextRegion']),
     );
+  }
+
+  /// A `contextRegion` given by lines (SARIF §3.29.5), or `null` when it
+  /// has no usable `startLine`.
+  static SourceContextRegion? _readContextRegion(Object? node) {
+    if (node is! Map<String, dynamic>) return null;
+    final start = node['startLine'];
+    if (start is! int || start < 1) return null;
+    final end = node['endLine'];
+    return SourceContextRegion(
+      startLine: start,
+      endLine: end is int && end >= start ? end : null,
+      snippet: _snippetText(node['snippet']),
+    );
+  }
+
+  /// The `text` of an `artifactContent` object (SARIF §3.3), when it has one.
+  static String? _snippetText(Object? node) {
+    if (node is! Map<String, dynamic>) return null;
+    final text = node['text'];
+    return text is String && text.isNotEmpty ? text : null;
+  }
+
+  /// A run's `originalUriBaseIds` (SARIF §3.14.14): base id to the location
+  /// it stood for. An entry without a `uri` (the spec's "location unknown") is
+  /// left out, so a path relative to it falls back to the report's
+  /// directory.
+  static Map<String, SarifArtifactBase> parseOriginalUriBaseIds(Object? node) {
+    if (node is! Map) return const <String, SarifArtifactBase>{};
+    final out = <String, SarifArtifactBase>{};
+    for (final entry in node.entries) {
+      final value = entry.value;
+      if (entry.key is! String || value is! Map) continue;
+      final uri = value['uri'];
+      if (uri is! String || uri.isEmpty) continue;
+      final parent = value['uriBaseId'];
+      out[entry.key as String] = SarifArtifactBase(
+        uri: uri,
+        uriBaseId: parent is String && parent.isNotEmpty ? parent : null,
+      );
+    }
+    return Map<String, SarifArtifactBase>.unmodifiable(out);
   }
 
   static SourceLocation _placeholderLocation() {

@@ -482,6 +482,18 @@
       }
     }
   },
+  "sourcePreviewFromReport": "보고서에 포함된 발췌입니다. 소스 파일을 읽을 수 없습니다.",
+  "@sourcePreviewFromReport": {
+    "description": "Label above the source preview listing when the lines shown are the excerpt the SARIF report carries (region.snippet or contextRegion) because the source file could not be read, as always in the browser."
+  },
+  "sourcePreviewChooseSourceRoot": "소스 폴더 선택…",
+  "@sourcePreviewChooseSourceRoot": {
+    "description": "Button in the source preview pane that opens a folder picker to choose where an imported report's relative source paths are found. Shown on the desktop when the file is neither where the report says nor beside the report."
+  },
+  "sourcePreviewChooseSourceRootConfirm": "이 폴더 사용",
+  "@sourcePreviewChooseSourceRootConfirm": {
+    "description": "Confirm button label of the folder picker opened by sourcePreviewChooseSourceRoot."
+  },
   "editorLaunchFailed": "에디터를 시작할 수 없습니다 ({command}).",
   "@editorLaunchFailed": {
     "description": "Snackbar text shown when click-to-source fails because the configured editor binary is not on PATH or could not be started.",
@@ -878,7 +890,7 @@
   "@webModeHeadline": {
     "description": "Hero headline on the web read-only landing screen — sets the expectation that this is a viewer, not a runner."
   },
-  "webModeBody": "SARIF 보고서를 업로드하거나 호스팅된 보고서의 URL을 붙여넣으세요. 브라우저 뷰어는 데스크톱 대시보드와 동일하게 위반 테이블, 필터 칩, 검사기, 소스 미리보기를 렌더링하지만 린트 엔진을 실행하거나 프로젝트 설정을 수정할 수는 없습니다.",
+  "webModeBody": "SARIF 보고서를 업로드하거나 호스팅된 보고서의 URL을 붙여넣으세요. 브라우저 뷰어는 위반 테이블, 필터 칩, 검사기와 보고서에 포함된 소스 발췌를 표시하지만 소스 파일을 읽거나 린트 엔진을 실행하거나 프로젝트 설정을 수정할 수는 없습니다.",
   "@webModeBody": {
     "description": "Body text on the web read-only landing screen explaining the two ingestion paths and the read-only limitation."
   },

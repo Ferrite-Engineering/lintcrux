@@ -9,6 +9,7 @@ import 'package:lintcrux/features/violations/providers/selected_violation_provid
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
 import 'package:lintcrux/services/source_preview/source_preview_service.dart';
+import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 
 /// Read-only source preview that shows the lines surrounding the
 /// currently inspected violation.
@@ -55,10 +56,71 @@ class SourcePreviewPane extends ConsumerWidget {
         if (window.isEmpty) {
           return CruxPanelEmptyState(
             message: l10n.sourcePreviewFileMissing(window.file),
+            action: window.canChooseSourceRoot
+                ? const _ChooseSourceRootButton()
+                : null,
           );
         }
         return _SourceListing(window: window);
       },
+    );
+  }
+}
+
+/// Says the listing below is the excerpt the SARIF report carries, not the
+/// file: the file could not be read (always so in the browser). On the
+/// desktop, when the path is relative, offers to choose the source folder.
+class _ReportExcerptBanner extends StatelessWidget {
+  const _ReportExcerptBanner({required this.window});
+
+  final SourceWindow window;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10N.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      color: scheme.secondaryContainer.withAlpha(96),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.sourcePreviewFromReport,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (window.canChooseSourceRoot) const _ChooseSourceRootButton(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lets the user choose the folder an imported report's relative paths are
+/// resolved against, when the file is neither where the report says nor
+/// beside the report. Desktop only: the provider never offers it in the
+/// browser.
+class _ChooseSourceRootButton extends ConsumerWidget {
+  const _ChooseSourceRootButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10N.of(context);
+    return TextButton(
+      onPressed: () async {
+        // Read through `ref` before the await: the pane can be rebuilt or
+        // gone by the time the picker returns.
+        final picker = ref.read(sourceRootPickerProvider);
+        final root = ref.read(sourcePreviewRootProvider.notifier);
+        final picked = await picker.pickDirectory(
+          confirmButtonText: l10n.sourcePreviewChooseSourceRootConfirm,
+        );
+        if (picked != null) root.choose(picked);
+      },
+      child: Text(l10n.sourcePreviewChooseSourceRoot),
     );
   }
 }
@@ -137,6 +199,7 @@ class _SourceListingState extends State<_SourceListing> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        if (window.fromReport) _ReportExcerptBanner(window: window),
         Expanded(
           child: Scrollbar(
             controller: _scrollController,

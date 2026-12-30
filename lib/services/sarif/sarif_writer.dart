@@ -48,6 +48,14 @@ typedef RuleDescriber = Rule? Function(String engineId, String localRuleId);
 /// GitHub code scanning titles an alert `<tool> / <rule name>` from the
 /// descriptor; without one the header read `verilator /` and the alert
 /// page had no rule description or help link.
+///
+/// A location that carries source text gets it back in the document: its
+/// `snippet` as `region.snippet.text` and its `contextRegion` as
+/// `physicalLocation.contextRegion` with its own snippet (SARIF §3.29.5,
+/// §3.30.13). The writer reads no files; `HeadlessExportWriter` fills the
+/// text from the sources at export, within `SarifSnippetLimits`, and a
+/// finding read from a report keeps the text it was read with. The browser
+/// viewer shows it when it cannot read the file.
 class SarifWriter {
   /// Creates a writer. The writer is stateless; the same instance can
   /// be reused across files.
@@ -337,19 +345,32 @@ class SarifWriter {
   static const String inSourceWaiverAuthor = 'source';
 
   Map<String, dynamic> _locationToMap(SourceLocation loc) {
+    final snippet = loc.snippet;
     final region = <String, dynamic>{
       'startLine': loc.line,
       'startColumn': loc.column,
       if (loc.endLine != null) 'endLine': loc.endLine,
       if (loc.endColumn != null) 'endColumn': loc.endColumn,
+      if (snippet != null) 'snippet': <String, dynamic>{'text': snippet},
     };
+    final context = loc.contextRegion;
+    // The writer's own base wins: the CLI relativizes every path against it.
+    // A location read from another report keeps the base it was read with.
+    final base = uriBaseId ?? loc.uriBaseId;
     return <String, dynamic>{
       'physicalLocation': <String, dynamic>{
         'artifactLocation': <String, dynamic>{
           'uri': loc.file,
-          if (uriBaseId != null) 'uriBaseId': uriBaseId,
+          'uriBaseId': ?base,
         },
         'region': region,
+        if (context != null)
+          'contextRegion': <String, dynamic>{
+            'startLine': context.startLine,
+            if (context.endLine != null) 'endLine': context.endLine,
+            if (context.snippet != null)
+              'snippet': <String, dynamic>{'text': context.snippet},
+          },
       },
     };
   }

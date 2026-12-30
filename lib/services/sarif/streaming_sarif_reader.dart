@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:lintcrux/domain/models/run.dart';
 import 'package:lintcrux/domain/models/sarif_report.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/sarif/sarif_reader.dart';
 
@@ -86,7 +87,7 @@ class StreamingSarifReader {
         case StreamingSarifViolation():
           report.addViolation(event.violation);
         case StreamingSarifRunEnd():
-          report.endRun();
+          report.endRun(event.originalUriBaseIds);
       }
     }
     return report.build();
@@ -191,10 +192,20 @@ class StreamingSarifViolation extends StreamingSarifEvent {
 /// corresponding [StreamingSarifRunStart].
 class StreamingSarifRunEnd extends StreamingSarifEvent {
   /// Creates a run-end event.
-  const StreamingSarifRunEnd({required this.runIndex});
+  const StreamingSarifRunEnd({
+    required this.runIndex,
+    this.originalUriBaseIds = const <String, SarifArtifactBase>{},
+  });
 
   /// Which run just ended.
   final int runIndex;
+
+  /// The run's `originalUriBaseIds` (SARIF §3.14.14). Carried on the end
+  /// event rather than the start because a run may list it after `results`;
+  /// only once the run is read is it certain. The violations of the run were
+  /// emitted without it; the consumer attaches it (as a
+  /// [SarifSourceContext]) before it commits them.
+  final Map<String, SarifArtifactBase> originalUriBaseIds;
 }
 
 // ─── Internal builders & scanner ──────────────────────────────────────
@@ -217,9 +228,14 @@ class _ReportBuilder {
     _violations.add(v);
   }
 
-  void endRun() {
+  void endRun([
+    Map<String, SarifArtifactBase> bases = const <String, SarifArtifactBase>{},
+  ]) {
     final c = _current;
     if (c == null) return;
+    final context = bases.isEmpty
+        ? null
+        : SarifSourceContext(originalUriBaseIds: bases);
     _runs.add(
       Run(
         id: c.runId,
@@ -227,7 +243,11 @@ class _ReportBuilder {
         engineVersion: c.engineVersion,
         startedAt: c.startedAt,
         finishedAt: c.finishedAt,
-        violations: List<Violation>.unmodifiable(_violations),
+        violations: List<Violation>.unmodifiable(
+          context == null
+              ? _violations
+              : _violations.map((v) => v.copyWith(sourceContext: context)),
+        ),
         success: c.success,
         exitCode: c.exitCode,
         errorMessage: c.errorMessage,
@@ -394,7 +414,12 @@ class _SarifScanner {
       runStart ??= _buildRunStart(metadata, runIndex);
       yield runStart;
     }
-    yield StreamingSarifRunEnd(runIndex: runIndex);
+    yield StreamingSarifRunEnd(
+      runIndex: runIndex,
+      originalUriBaseIds: SarifReader.parseOriginalUriBaseIds(
+        metadata['originalUriBaseIds'],
+      ),
+    );
   }
 
   StreamingSarifRunStart _buildRunStart(

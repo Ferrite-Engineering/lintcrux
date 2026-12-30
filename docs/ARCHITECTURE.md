@@ -39,6 +39,12 @@ The layout survives a relaunch. `panelLayoutProvider` is root-scoped (it is not 
 
 GitHub Actions for CI/CD, GitHub Releases for distribution. Match WaveCrux when the build matures.
 
+### 2.6 SARIF import and export
+
+`SarifWriter` (`lib/services/sarif/sarif_writer.dart`) serializes the `Violation` model; `SarifReader` and `StreamingSarifReader` read it back through one field mapper, `SarifReader.parseResult`. `HeadlessExportWriter.renderSarif` (`lib/services/headless/headless_export_writer.dart`) is the export both `lintcrux --sarif` and the desktop app use: it writes every path relative to the repository root, declares that root as `%SRCROOT%` in `run.originalUriBaseIds`, and attaches each finding's source text from the file, `region.snippet` and a `contextRegion` of whole lines with its own snippet, within the caps of `SarifSnippetLimits` (`lib/services/sarif/sarif_snippets.dart`: five lines either side, a region of at most 20 lines and 2 KiB, a context of at most 4 KiB, 8 MiB per report; a region text over its cap is omitted, never cut short, and a region that no longer fits the file gets no text).
+
+On import, a finding keeps `location.file` exactly as the report wrote it, with its `uriBaseId`, snippet and context region on the `SourceLocation` (none of them part of its equality), and the run's base table and the report's directory ride on `Violation.sourceContext` (`SarifSourceContext`, `lib/domain/models/sarif_source_context.dart`; `SarifFileLoader` attaches it when a run ends, since a run may list `originalUriBaseIds` after its results). Waivers, baselines and signatures therefore match what they matched before. The source preview resolves the path when it opens the file: `SarifUriResolver.candidatePaths` (`lib/services/sarif/sarif_uri_resolver.dart`, pure, tested with `p.posix` and `p.windows`) lists the path through the location's base (SARIF §3.4.4, following a base relative to another base), then beside the report, then under a source folder the user chose (`sourcePreviewRootProvider`); `sourcePreviewWindowProvider` shows the first that reads. An imported relative path is never opened against the working directory. When none reads, as always in the browser, the preview shows the report's excerpt (`SourceWindow.reportExcerpt`, labelled as coming from the report), and on the desktop offers to choose the source folder.
+
 ---
 
 ## 3. Target Platforms
@@ -48,7 +54,7 @@ GitHub Actions for CI/CD, GitHub Releases for distribution. Match WaveCrux when 
 | **Linux** | First | Primary target |
 | **macOS** | First | Universal binary |
 | **Windows** | First | x86_64 |
-| **Web** | Read-only viewer | Static SARIF viewer (shipped). Renders a SARIF 2.1.0 report supplied by URL (`?sarif=<url>`) or file upload, reusing the desktop dashboard layout. No engine subprocesses — browsers can't spawn linters — so running engines, file watching, `.lintcrux` project files, and disk persistence stay desktop-only. Built from the open-core package; hosted at `app.lintcrux.app` (Worker `lintcrux-app`, `wrangler.jsonc`, deployed by `.github/workflows/web-deploy.yml`). |
+| **Web** | Read-only viewer | Static SARIF viewer (shipped). Renders a SARIF 2.1.0 report supplied by URL (`?sarif=<url>`) or file upload, reusing the desktop dashboard layout. The browser cannot read source files, so the source preview shows only the excerpts the report carries (§2.6). No engine subprocesses — browsers can't spawn linters — so running engines, file watching, `.lintcrux` project files, and disk persistence stay desktop-only. Built from the open-core package; hosted at `app.lintcrux.app` (Worker `lintcrux-app`, `wrangler.jsonc`, deployed by `.github/workflows/web-deploy.yml`). |
 
 **Mobile** is out of scope. **Web is a read-only viewer, not out of scope** (see the table). The web viewer targets desktop-class browser viewports, so the `DeviceClass` system, `MobileMetrics`, and §3.1.x mobile rules from WaveCrux still do not apply to lintcrux — the `panes` `IdeLayout` is the only layout on every platform, browser included.
 

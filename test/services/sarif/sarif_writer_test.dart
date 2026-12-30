@@ -611,5 +611,162 @@ void main() {
       expect(read.isSuppressed, isTrue);
       expect(read.suppression, waived.suppression);
     });
+
+    // SARIF 2.1.0 schema: `physicalLocation` and `region` are
+    // `additionalProperties: false`; `region.snippet` and
+    // `contextRegion.snippet` are `artifactContent` objects (SARIF §3.3),
+    // and `contextRegion` is a `region` (SARIF §3.29.5).
+    const physicalLocationKeys = <String>{
+      'address',
+      'artifactLocation',
+      'region',
+      'contextRegion',
+      'properties',
+    };
+    const regionKeys = <String>{
+      'startLine',
+      'startColumn',
+      'endLine',
+      'endColumn',
+      'charOffset',
+      'charLength',
+      'byteOffset',
+      'byteLength',
+      'snippet',
+      'message',
+      'sourceLanguage',
+      'properties',
+    };
+    void expectRegionShape(Map<String, dynamic> region) {
+      expect(region.keys.toSet().difference(regionKeys), isEmpty);
+      final snippet = region['snippet'];
+      if (snippet != null) {
+        expect(snippet, isA<Map<String, dynamic>>());
+        expect((snippet as Map<String, dynamic>)['text'], isA<String>());
+      }
+    }
+
+    test('a location with source text writes a schema-valid snippet and '
+        'contextRegion', () {
+      final result = resultFor(
+        const Violation(
+          engineId: 'verilator',
+          ruleId: 'verilator/WIDTH',
+          severity: Severity.warning,
+          message: 'width mismatch',
+          location: SourceLocation(
+            file: 'rtl/top.sv',
+            line: 9,
+            column: 3,
+            uriBaseId: '%SRCROOT%',
+            snippet: 'assign y = x;',
+            contextRegion: SourceContextRegion(
+              startLine: 8,
+              endLine: 10,
+              snippet: 'wire y;\n  assign y = x;\nendmodule',
+            ),
+          ),
+        ),
+      );
+      expectSchemaShape(result);
+      final physical =
+          ((result['locations'] as List).single
+                  as Map<String, dynamic>)['physicalLocation']
+              as Map<String, dynamic>;
+      expect(physical.keys.toSet().difference(physicalLocationKeys), isEmpty);
+      final region = physical['region'] as Map<String, dynamic>;
+      expectRegionShape(region);
+      expect(region['snippet'], <String, dynamic>{'text': 'assign y = x;'});
+      final context = physical['contextRegion'] as Map<String, dynamic>;
+      expectRegionShape(context);
+      expect(context, <String, dynamic>{
+        'startLine': 8,
+        'endLine': 10,
+        'snippet': <String, dynamic>{
+          'text': 'wire y;\n  assign y = x;\nendmodule',
+        },
+      });
+      // A writer with no base of its own keeps the base the location was
+      // read with.
+      expect(
+        (physical['artifactLocation'] as Map<String, dynamic>)['uriBaseId'],
+        '%SRCROOT%',
+      );
+    });
+
+    test('a location without source text writes neither', () {
+      final result = resultFor(
+        const Violation(
+          engineId: 'verilator',
+          ruleId: 'verilator/WIDTH',
+          severity: Severity.warning,
+          message: 'width mismatch',
+          location: SourceLocation(file: 'top.sv', line: 9, column: 1),
+        ),
+      );
+      final physical =
+          ((result['locations'] as List).single
+                  as Map<String, dynamic>)['physicalLocation']
+              as Map<String, dynamic>;
+      expect(physical.containsKey('contextRegion'), isFalse);
+      expect(
+        (physical['region'] as Map<String, dynamic>).containsKey('snippet'),
+        isFalse,
+      );
+      expect(
+        (physical['artifactLocation'] as Map<String, dynamic>).containsKey(
+          'uriBaseId',
+        ),
+        isFalse,
+      );
+    });
+
+    test('source text survives a write and a read', () {
+      const location = SourceLocation(
+        file: 'rtl/top.sv',
+        line: 9,
+        column: 3,
+        uriBaseId: '%SRCROOT%',
+        snippet: 'assign y = x;',
+        contextRegion: SourceContextRegion(
+          startLine: 8,
+          endLine: 10,
+          snippet: 'wire y;\n  assign y = x;\nendmodule',
+        ),
+      );
+      final json = writer.write(
+        SarifReport(
+          runs: [
+            Run(
+              id: 'r',
+              engineId: 'verilator',
+              engineVersion: '',
+              startedAt: DateTime.utc(2026),
+              finishedAt: DateTime.utc(2026),
+              violations: const [
+                Violation(
+                  engineId: 'verilator',
+                  ruleId: 'verilator/WIDTH',
+                  severity: Severity.warning,
+                  message: 'width mismatch',
+                  location: location,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      final read = const SarifReader()
+          .read(json)
+          .runs
+          .single
+          .violations
+          .single
+          .location;
+      expect(read.file, 'rtl/top.sv');
+      expect(read.uriBaseId, '%SRCROOT%');
+      expect(read.snippet, location.snippet);
+      expect(read.contextRegion, location.contextRegion);
+    });
   });
 }

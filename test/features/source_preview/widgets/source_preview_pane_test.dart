@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/features/source_preview/widgets/source_preview_pane.dart';
@@ -16,8 +17,10 @@ import 'package:lintcrux/features/violations/providers/selected_violation_provid
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
 import 'package:lintcrux/services/source_preview/source_preview_service.dart';
+import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
+import 'package:path/path.dart' as p;
 
 /// [SourceReader] test double serving canned in-memory file content, or
 /// simulating a missing file / a thrown read failure.
@@ -355,6 +358,189 @@ void main() {
     });
   });
 
+  group('SourcePreviewPane with an imported report', () {
+    // Lines 3 to 7 as the report carries them (`contextRegion`), the
+    // finding on line 5.
+    const excerpt = SourceContextRegion(
+      startLine: 3,
+      endLine: 7,
+      snippet: 'line 3\nline 4\nline 5\nline 6\nline 7',
+    );
+    final imported = violation.copyWith(
+      location: const SourceLocation(
+        file: 'rtl/top.sv',
+        line: 5,
+        column: 3,
+        uriBaseId: '%SRCROOT%',
+        snippet: 'ne 5',
+        contextRegion: excerpt,
+      ),
+      sourceContext: const SarifSourceContext(
+        originalUriBaseIds: {
+          '%SRCROOT%': SarifArtifactBase(uri: 'file:///gone/design/'),
+        },
+        reportDirectory: '/reports',
+      ),
+    );
+    final chosenPath = p.normalize(p.join('/chosen', 'rtl', 'top.sv'));
+
+    testWidgets('in the browser the excerpt from the report is shown and '
+        'labelled', (tester) async {
+      final absolute = violation.copyWith(
+        location: const SourceLocation(
+          file: '/p/a.sv',
+          line: 5,
+          column: 3,
+          contextRegion: excerpt,
+        ),
+      );
+      await tester.pumpWidget(
+        wrap(
+          const SourcePreviewPane(),
+          overrides: [
+            sourcePreviewServiceProvider.overrideWithValue(
+              const SourcePreviewService(
+                reader: DartIoSourceReader(webMode: true),
+              ),
+            ),
+          ],
+          storeViolations: [absolute],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await selectViolation(tester, absolute);
+      await tester.pumpAndSettle();
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.sourcePreviewFromReport), findsOneWidget);
+      expect(find.text('line 3'), findsOneWidget);
+      expect(find.text('line 5'), findsOneWidget);
+      expect(find.text('line 7'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget, reason: 'gutter numbering');
+      // An absolute path: no folder would help.
+      expect(find.text(l10n.sourcePreviewChooseSourceRoot), findsNothing);
+    });
+
+    testWidgets('a file that reads is shown, not the excerpt', (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          const SourcePreviewPane(),
+          overrides: [
+            readerOverride({
+              p.normalize(p.join('/reports', 'rtl', 'top.sv')): List.generate(
+                20,
+                (i) => 'disk ${i + 1}',
+              ),
+            }),
+          ],
+          storeViolations: [imported],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await selectViolation(tester, imported);
+      await tester.pumpAndSettle();
+
+      expect(find.text('disk 5'), findsOneWidget);
+      expect(find.text('line 5'), findsNothing);
+      expect(find.text(l10nOf(tester).sourcePreviewFromReport), findsNothing);
+    });
+
+    testWidgets('choosing a source folder shows the file from it', (
+      tester,
+    ) async {
+      final picker = _FakeRootPicker('/chosen');
+      final noExcerpt = imported.copyWith(
+        location: const SourceLocation(
+          file: 'rtl/top.sv',
+          line: 5,
+          column: 3,
+          uriBaseId: '%SRCROOT%',
+        ),
+      );
+      await tester.pumpWidget(
+        wrap(
+          const SourcePreviewPane(),
+          overrides: [
+            readerOverride({
+              chosenPath: List.generate(20, (i) => 'chosen ${i + 1}'),
+            }),
+            sourceRootPickerProvider.overrideWithValue(picker),
+          ],
+          storeViolations: [noExcerpt],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await selectViolation(tester, noExcerpt);
+      await tester.pumpAndSettle();
+
+      final l10n = l10nOf(tester);
+      expect(
+        find.text(l10n.sourcePreviewFileMissing('rtl/top.sv')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l10n.sourcePreviewChooseSourceRoot));
+      await tester.pumpAndSettle();
+
+      expect(picker.confirmLabels, [l10n.sourcePreviewChooseSourceRootConfirm]);
+      expect(find.text('chosen 5'), findsOneWidget);
+      expect(find.text(chosenPath), findsOneWidget, reason: 'header path');
+    });
+
+    testWidgets('the excerpt offers the folder choice for a relative path', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          const SourcePreviewPane(),
+          overrides: [
+            readerOverride({}),
+            sourceRootPickerProvider.overrideWithValue(_FakeRootPicker(null)),
+          ],
+          storeViolations: [imported],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await selectViolation(tester, imported);
+      await tester.pumpAndSettle();
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.sourcePreviewFromReport), findsOneWidget);
+      expect(find.text('line 5'), findsOneWidget);
+      // Cancelling the picker leaves the excerpt in place.
+      await tester.tap(find.text(l10n.sourcePreviewChooseSourceRoot));
+      await tester.pumpAndSettle();
+      expect(find.text('line 5'), findsOneWidget);
+    });
+
+    for (final locale in const [
+      Locale('en'),
+      Locale('zh', 'CN'),
+      Locale('zh'),
+      Locale('ja'),
+      Locale('ko'),
+    ]) {
+      testWidgets('renders the excerpt and the folder choice in $locale', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrap(
+            const SourcePreviewPane(),
+            locale: locale,
+            overrides: [readerOverride({})],
+            storeViolations: [imported],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await selectViolation(tester, imported);
+        await tester.pumpAndSettle();
+        final l10n = l10nOf(tester);
+        expect(find.text(l10n.sourcePreviewFromReport), findsOneWidget);
+        expect(find.text(l10n.sourcePreviewChooseSourceRoot), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'failed for $locale');
+      });
+    }
+  });
+
   group('SourcePreviewPane locale sweep', () {
     for (final locale in const [
       Locale('en'),
@@ -386,6 +572,21 @@ void main() {
       });
     }
   });
+}
+
+/// Returns [result] from the folder picker and records the confirm labels it
+/// was opened with.
+class _FakeRootPicker implements SourceRootPicker {
+  _FakeRootPicker(this.result);
+
+  final String? result;
+  final List<String> confirmLabels = <String>[];
+
+  @override
+  Future<String?> pickDirectory({required String confirmButtonText}) async {
+    confirmLabels.add(confirmButtonText);
+    return result;
+  }
 }
 
 /// [SourcePreviewService] double whose [windowAround] always throws a
