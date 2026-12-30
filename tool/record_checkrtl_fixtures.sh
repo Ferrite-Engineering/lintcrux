@@ -19,8 +19,8 @@
 #
 # Writes <case>.json (the -json document) and <case>.stderr (what Yosys
 # printed on stderr under -q) for every case, and cdc_two_flop.yosys-log.txt
-# (the full log, where the tests read the end-of-report marker; `*.log` is
-# ignored by git). Record with the Yosys the
+# (the Yosys version line and the report from that case's log, where the
+# tests read the end-of-report marker; `*.log` is ignored by git). Record with the Yosys the
 # plugin was built for; tool/build_checkrtl_plugin.sh builds one.
 set -euo pipefail
 
@@ -78,7 +78,12 @@ if [[ -n "${OTHER_YOSYS}" ]]; then
     2> version_mismatch.stderr || echo "    (exit $?)"
 fi
 
-# Logs are only needed for the marker; keep the one the tests read, under a
-# name git does not ignore.
-mv cdc_two_flop.log cdc_two_flop.yosys-log.txt
+# Logs are only needed for the Yosys version line and the report between its
+# two marker lines; keep those of the one the tests read, under a name git
+# does not ignore.
+{
+  grep -m 1 '^ Yosys ' cdc_two_flop.log
+  sed -n '/^==== checkrtl report ====/,/^==== end of checkrtl report ====/p' \
+    cdc_two_flop.log
+} > cdc_two_flop.yosys-log.txt
 rm -f ./*.log

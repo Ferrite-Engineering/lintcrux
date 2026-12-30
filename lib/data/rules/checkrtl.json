@@ -52,6 +52,6 @@
     {"id": "unsupported-sources", "defaultSeverity": "error", "tags": ["tooling"]},
     {"id": "bad-option", "defaultSeverity": "error", "tags": ["tooling"]},
     {"id": "elaboration-failed", "defaultSeverity": "error", "tags": ["tooling"]},
-    {"id": "summary", "defaultSeverity": "note", "tags": ["tooling"]}
+    {"id": "summary", "defaultSeverity": "note", "tags": ["info"]}
   ]
 }

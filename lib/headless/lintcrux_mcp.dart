@@ -50,9 +50,9 @@ final McpTool kLintTool = McpTool(
   name: kLintCommand,
   description:
       'Lint a design with its configured engines (Verilator, Verible, Slang, '
-      'Yosys, GHDL, svlint, CDC, checkrtl). Returns findings with rule, '
-      'severity and file:line. A failed or missing engine fails the run; '
-      'never reported clean.',
+      'Yosys, GHDL, svlint, CDC, checkrtl). Returns findings: rule, '
+      'severity, file:line. A failed or missing engine fails the run; never '
+      'reported clean.',
   fields: const <McpField>[
     McpField(
       'project',
