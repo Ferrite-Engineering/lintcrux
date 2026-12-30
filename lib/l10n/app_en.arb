@@ -100,7 +100,7 @@
   "@settingsShortcutExportSuccess": {
     "description": "Snackbar after a successful keymap export"
   },
-  "settingsShortcutExportFailure": "Couldn’t export shortcuts: {error}",
+  "settingsShortcutExportFailure": "Could not export shortcuts: {error}",
   "@settingsShortcutExportFailure": {
     "description": "Snackbar when keymap export fails",
     "placeholders": {
@@ -122,7 +122,7 @@
       }
     }
   },
-  "settingsShortcutImportFailure": "Couldn’t import shortcuts: {error}",
+  "settingsShortcutImportFailure": "Could not import shortcuts: {error}",
   "@settingsShortcutImportFailure": {
     "description": "Snackbar when keymap import fails",
     "placeholders": {
@@ -965,7 +965,7 @@
   "@webViewerOpenAnotherButton": {
     "description": "App bar action label on the web viewer screen — returns the user to the landing screen to upload a different SARIF report."
   },
-  "importSarifFailed": "Couldn't import SARIF report: {error}",
+  "importSarifFailed": "Could not import SARIF report: {error}",
   "@importSarifFailed": {
     "description": "Snackbar shown on the desktop when importing a SARIF report fails (malformed / truncated / unreadable file). The previously-loaded report, if any, is left intact.",
     "placeholders": {
@@ -1169,7 +1169,7 @@
   "@actionPreviousTab": {
     "description": "Menu / command palette label for the action that activates the previous tab in the active pane."
   },
-  "workspaceLoadFailed": "Failed to load workspace: {message}",
+  "workspaceLoadFailed": "Could not load workspace: {message}",
   "@workspaceLoadFailed": {
     "description": "Snackbar message shown when loading a `.lintcrux-workspace` file fails.",
     "placeholders": {
@@ -1268,7 +1268,7 @@
       }
     }
   },
-  "saveWorkspaceFailed": "Failed to save workspace: {message}",
+  "saveWorkspaceFailed": "Could not save workspace: {message}",
   "@saveWorkspaceFailed": {
     "description": "Snackbar shown when saving the workspace via `LintcruxAction.saveWorkspaceAs` fails.",
     "placeholders": {
@@ -1277,7 +1277,7 @@
       }
     }
   },
-  "saveSessionFailed": "Failed to export session: {message}",
+  "saveSessionFailed": "Could not export session: {message}",
   "@saveSessionFailed": {
     "description": "Snackbar shown when exporting the active tab as a .lintcrux-session via `LintcruxAction.exportTabAsSession` fails.",
     "placeholders": {
@@ -1445,7 +1445,7 @@
   "@actionSearchAcrossProjects": {
     "description": "Menu / command palette label for the Pro-tier action that opens the cross-project violation-search dialog (Cmd/Ctrl+Shift+F)."
   },
-  "configLoadFailedTitle": "Couldn't load this project",
+  "configLoadFailedTitle": "Could not load this project",
   "@configLoadFailedTitle": {
     "description": "Title of the empty-state error surface rendered inside a project tab when its .lintcrux file could not be loaded (file missing, permission denied, schema invalid, …)."
   },
@@ -1659,7 +1659,7 @@
       }
     }
   },
-  "updateCheckFailed": "Couldn't check for updates.",
+  "updateCheckFailed": "Could not check for updates.",
   "@updateCheckFailed": {
     "description": "Snackbar shown when a manual update check could not reach the version manifest."
   },
@@ -2595,7 +2595,7 @@
   "@appearanceConfirmUninstallConfirmLabel": {
     "description": "Destructive confirm action on the uninstall confirmation dialog"
   },
-  "appearanceImportFailedMessage": "Failed to import theme pack: {reason}",
+  "appearanceImportFailedMessage": "Could not import theme pack: {reason}",
   "@appearanceImportFailedMessage": {
     "description": "Snackbar shown when importing a theme pack fails",
     "placeholders": {
@@ -2622,7 +2622,7 @@
       }
     }
   },
-  "appearanceExportFailedMessage": "Failed to export theme: {reason}",
+  "appearanceExportFailedMessage": "Could not export theme: {reason}",
   "@appearanceExportFailedMessage": {
     "description": "Snackbar shown when exporting the active theme fails",
     "placeholders": {

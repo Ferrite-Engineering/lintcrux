@@ -196,7 +196,7 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
       // failure here is always a silently auto-reopened recent project.
       // When its `.lintcrux` file has since vanished (a deleted temp dir, a
       // moved checkout) we must not slam the user into the full-screen
-      // "Couldn't load this project" surface — that hard error is reserved
+      // "Could not load this project" surface — that hard error is reserved
       // for a file the user explicitly asked to open. Instead we drop the
       // dead tab, which falls back to the empty landing state and, because
       // the workspace auto-saves, evicts the stale entry so it is not

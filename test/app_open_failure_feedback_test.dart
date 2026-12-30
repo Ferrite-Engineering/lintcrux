@@ -107,7 +107,7 @@ void main() {
     await boot(tester);
     picker.workspacePath = writeGarbage('broken.lintcrux-workspace');
 
-    final feedback = find.textContaining('Failed to load workspace');
+    final feedback = find.textContaining('Could not load workspace');
     await dispatchAndSettle(tester, LintcruxAction.openWorkspace, feedback);
 
     expect(feedback, findsOneWidget);

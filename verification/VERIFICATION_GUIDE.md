@@ -1681,7 +1681,7 @@ path. The manifest shape (only `version` is required):
 **Manual check — failure**
 
 1. Point the manifest URL at an unreachable host, or serve a 500.
-2. Run the manual check. A single non-fatal *"Couldn't check for updates."*
+2. Run the manual check. A single non-fatal *"Could not check for updates."*
    snackbar appears. No banner. Nothing else in the app is affected — open a
    project and run engines to confirm.
 
