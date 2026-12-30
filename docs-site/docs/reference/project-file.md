@@ -88,6 +88,20 @@ Each engine that elaborates the design receives them:
 
 On the command line, `--param NAME=VALUE` (repeatable) sets a parameter for one run, on top of the project's own. See [Lint every configuration of a parameterized core](../cookbook-parameterised-core.md).
 
+## `testModePins` {#test-mode-pins}
+
+From LintCrux 2.1, a project can name the input ports held at a constant during test, such as the bypass of a reset synchronizer:
+
+```json
+"testModePins": {"test_mode": 0}
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `testModePins` | map | Port name → `0` or `1`, as a JSON number. A name that is not a port name, or another value, is rejected on load with a message naming it. Omitted when empty, so a project file from an earlier release loads and saves unchanged. |
+
+The `cdc` engine treats each held pin as a constant, so logic it decides is not reported as [logic on an asynchronous reset](../cdc.md#async-reset), and the `checkrtl` engine is passed each as `-testmode <port>=<value>`. An SDC or XDC `set_case_analysis 0` or `1` on a port, in a file listed under `constraintFiles`, holds it too; `testModePins` wins over it. On the command line, `--test-mode PORT[=0|1]` (repeatable) holds a pin for one run, on top of the project's own.
+
 ## `constraintFiles` {#constraint-files}
 
 From LintCrux 1.2, a project can list FPGA pin-constraint files:

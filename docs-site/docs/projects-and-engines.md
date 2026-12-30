@@ -198,6 +198,8 @@ The engine runs the clock and reset rules (`-rule clocks`) and reports what chec
 
 `structure` (signals and logic) and `dft` (scan and testability) are checkrtl's rule groups; any single rule id, such as `xctrl` (registers without reset that decide what reset registers capture), works too. The rules and their severities are in the [rule database](reference/rule-database.md), with links to checkrtl's own rule table.
 
+From LintCrux 2.1 the project's [held test pins](cdc.md#held-test-pins) (`testModePins`, `--test-mode`, or an SDC `set_case_analysis` on a port) are passed to checkrtl as `-testmode <port>=<value>`. checkrtl's `rstglitch` rule reports an asynchronous reset computed from two registers (`computed`) and, since the engine passes `-all`, one computed from a register and a port (`gated`), the shape of a reset synchronizer with a test bypass. A held pin is a constant to it, as it is to the CDC engine's [`cdc/async-reset-from-logic`](cdc.md#async-reset), so the bypass stops being reported by both. A reset both engines report on the same flop is one row, naming both.
+
 ### Version drift
 
 Engines rename and retire rules between releases. LintCrux carries a rule-alias table mapping retired rule ids to their current names (for example `verilator/UNUSED` → `verilator/UNUSEDSIGNAL`); the Pro managed-waiver matcher consults it so a waiver written against an old id still matches. Inline source pragmas and severity overrides match the id exactly. Pin the engine versions your CI image installs and use the same versions locally.

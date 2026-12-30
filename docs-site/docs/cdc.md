@@ -18,6 +18,7 @@ LintCrux analyzes crossings **structurally**, from the elaborated netlist, and r
 | `cdc/mixed-domain-logic` | Error | Open core | From LintCrux 2.1. Combinational logic in front of a flop takes inputs from clock domains that are asynchronous to each other (the flop's own domain counts). It can glitch, and the flop can capture a value no domain drove, whatever follows it. One finding per flop, naming every source and clock. See [below](#pins). |
 | `cdc/logic-before-sync` | Error, or Warning for a lone inverter | Open core | From LintCrux 2.1. A crossing reaches the first stage of its synchronizer through combinational logic, which can glitch into a pulse the source never sent. A lone inverter cannot glitch and is a warning; in [strict mode](#strict) it is an error too. |
 | `cdc/reconvergence` | Warning | Open core | From LintCrux 2.1. Signals synchronized separately from one clock domain are combined in the other. Each synchronizer settles on its own, so they can arrive in different cycles. See [below](#reconvergence). |
+| `cdc/async-reset-from-logic` | Warning | Open core | From LintCrux 2.1. A flop's asynchronous set, reset or clear is driven through logic rather than straight by a flop or a port, so a glitch on that logic sets or clears the flop at a time no clock edge decides. An inverter or a buffer is allowed; a [held test pin](#held-test-pins) counts as a constant. See [below](#async-reset). |
 | `cdc/missing-async-reg` | Warning | Open core | From LintCrux 2.1, [strict mode](#strict) only. A synchronizer stage does not carry the `ASYNC_REG` attribute. |
 | `cdc/reviewed-crossing` | Note | <span class="tier tier-pro">Pro</span> | An unprotected crossing that a `cdc.yaml` `waive:` rule covers. Reported as a note carrying the rule's `reason`, in place of the error or warning, so an accepted crossing stays visible rather than vanishing. See [below](#cdc-yaml). |
 | `cdc/elaboration-failed` | Error | Open core | Yosys could not elaborate the design, so nothing was analyzed. The headless binary exits `3` on it. |
@@ -74,6 +75,33 @@ always_ff @(posedge clk_b) both <= xs & ys;
 
 Each synchronizer is correct on its own. But if `x_a` and `y_a` change on the same `clk_a` edge, one can arrive a `clk_b` cycle before the other, and for that cycle `both` holds a combination `clk_a` never had. LintCrux follows the output of each synchronizer through combinational logic to the next flops of the destination domain, and reports `cdc/reconvergence` at a flop that combines two or more signals synchronized from the same source domain, naming them. The bits of one gray-coded pointer count as one signal. The walk follows at most eight stages of a chain and 4096 net bits of logic after it; when it stops there rather than at a flop, a `cdc/analysis-note` names the synchronizer. Synchronize the signals together (as one bus through a handshake or a FIFO), or qualify one with the other.
 
+## Asynchronous resets driven by logic {#async-reset}
+
+From LintCrux 2.1, LintCrux follows every asynchronous set, reset and clear pin back through combinational logic to the first flop or port, and reports `cdc/async-reset-from-logic` at a flop whose pin is driven by logic that can glitch: logic with two or more inputs that change. Nothing filters a glitch on an asynchronous pin, so two inputs changing in the same cycle can clear the flop at a moment no clock edge chose. The check runs on a design with one clock too.
+
+```systemverilog
+assign clr1_n = ~(fa & fb);          // reported: logic of two flops
+always_ff @(posedge clk or negedge clr1_n) ...
+
+assign rst5 = ~rst_n_sync;           // not reported: an inverter
+always_ff @(posedge clk or posedge rst5) ...
+
+assign clr3_n = rst_n_sync | test_mode;   // reported unless test_mode is held
+always_ff @(posedge clk or negedge clr3_n) ...
+```
+
+The finding names the net on the pin and the flops and ports it is computed from. An inverter or a buffer cannot glitch and is allowed, as Vivado's `report_methodology` check LUTAR-1 allows it, and so is a gate whose other inputs are constants. A pin driven straight by a flop, a port or a reset synchronizer's output is not reported.
+
+### Held test pins {#held-test-pins}
+
+A reset synchronizer with a test bypass (`rst_n_sync | test_mode`) combines a flop and a port, so it is reported until LintCrux is told the port is held during test. Declare it in the project:
+
+```json
+"testModePins": { "test_mode": 0 }
+```
+
+or for one run with `--test-mode test_mode=0` (`--test-mode test_mode` holds it at 1), or with `set_case_analysis 0 [get_ports test_mode]` in an SDC or XDC file the project lists under `constraintFiles`. A held pin is a constant, so the logic it decides is no longer logic, and the summary note lists the pins held. A held pin that is not an input port of the top module is said in a `cdc/analysis-note`. The [checkrtl engine](projects-and-engines.md#checkrtl) is passed the same pins as `-testmode`, so both engines report the same flops, and when both report one it is one row.
+
 ## What open core does, and what Pro adds {#tiers}
 
 Open core resolves each register's clock to the literal net driving it, and treats every distinct clock net as asynchronous to every other. That is the safe setting: it cannot miss a crossing. It also means a clock that passes through a buffer, an enable gate or a divider looks like a *different* clock on the far side, so every register behind it lands in a domain that does not really exist. On a design with one gated clock, a handful of real crossings can become hundreds of reported ones. In open core, protection is a two-flop chain, in the same destination domain, whose first flop feeds nothing else; a gray-coded pointer through such chains is recognized too, and so is the per-bit bus above.
@@ -91,6 +119,7 @@ Open core resolves each register's clock to the literal net driving it, and trea
 | Gray-coded pointers recognized by name (from 2.0) | ✓ | ✓ |
 | `cdc/per-bit-sync-bus` (from 2.0) | ✓ | ✓ |
 | Mixed-domain logic, logic before a synchronizer, reconvergence (from 2.1) | ✓ | ✓ |
+| Asynchronous set, reset and clear driven by logic; held test pins (from 2.1) | ✓ | ✓ |
 | Strict mode: `ASYNC_REG` on every synchronizer (from 2.1) | ✓ | ✓ |
 | Strict mode: a declared handshake counts as marked (from 2.1) | – | ✓ |
 | N-flop chains (three or more stages) | – | ✓ |
