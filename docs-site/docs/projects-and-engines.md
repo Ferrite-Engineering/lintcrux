@@ -36,6 +36,8 @@ A file of any other type is refused with a message naming it. (macOS types `.f` 
 
 On Linux the AppImage's desktop entry claims the same file types, so a file manager offers LintCrux for them, with one exception: `.f`, which every Linux desktop reads as Fortran source. Open a filelist from inside LintCrux (`File → Import Vivado Filelist…` or `lintcrux --import-filelist`); a double-clicked `.f` goes to your Fortran editor.
 
+**On Windows and Linux, into the window already open.** From LintCrux 2.1, when LintCrux is running, a file you open with it from the file manager, or name on the command line (`lintcrux top.lintcrux`, `lintcrux rtl/top.sv`), opens in the running window, which comes to the front, exactly as the table above describes; no second window appears. A command line that carries any option (`lintcrux --no-restore top.lintcrux`), names no file, or names a `.f` filelist opens a window of its own, as before. The Open Core and Pro builds each keep their own window.
+
 ## Opening a design with `<design>.crux-project` {#crux-project}
 
 A design usually spans more than one EDACrux product: the dump in WaveCrux, the RTL in NetCrux, the lint project in LintCrux, the regression suite in SimCrux. A design manifest (a file named after the design, like `uart_tx.crux-project`, at the root of your design) names all of them. It is a small YAML file you write once and check in alongside the RTL:
