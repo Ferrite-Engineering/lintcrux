@@ -49,6 +49,7 @@ import 'package:lintcrux/core/theme/lintcrux_theme.dart';
 import 'package:lintcrux/core/theme/lintcrux_theme_tokens.dart';
 import 'package:lintcrux/core/theme/theme_brightness_toggle.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
+import 'package:lintcrux/domain/models/panel_layout_state.dart';
 import 'package:lintcrux/domain/models/rule.dart';
 import 'package:lintcrux/domain/models/session/lintcrux_session.dart';
 import 'package:lintcrux/domain/models/violation.dart';
@@ -269,6 +270,37 @@ void attachDiagnosticSinks({SevereLogStderrSink? stderrSink}) {
   if (!isWebMode) (stderrSink ?? SevereLogStderrSink.instance).attach();
 }
 
+/// The web viewer's root provider overrides, in the order `bootstrap` layers
+/// them. [panelLayout] is the layout read from browser storage before
+/// `runApp`; [extraOverrides] (the Pro overlay) go last so they win.
+@visibleForTesting
+List<Override> lintcruxWebScopeOverrides({
+  required PanelLayoutState panelLayout,
+  List<Override> extraOverrides = const [],
+}) => <Override>[
+  cliArgsProvider.overrideWithValue(CliArgs.empty),
+  launchPanelLayoutProvider.overrideWithValue(panelLayout),
+  ...lintcruxPhase5Overrides(),
+  // Bind the telemetry pipeline: the product slug, the file-backed
+  // consent store the headless binary also reads, the localized consent
+  // copy, build info, the form-factor derivation and the locale.
+  // Spread BEFORE extraOverrides so the Pro overlay can layer the
+  // Enterprise policy-file decision on top per the open-core conflict
+  // semantics. Inert for the whole beta — nothing here constructs the
+  // live service while `kBetaPeriod` is on.
+  // Bind the EULA gate's persistence and quit path. Acceptance is
+  // required at every edition, Open Core included (EULA 2.1).
+  ...lintcruxEulaOverrides,
+  ...lintcruxTelemetryOverrides,
+  // Bridge LintCrux persistence (AppSettings.core.activeThemeName
+  // + themeOverrides) into crux_theme's cruxColorThemeProvider,
+  // exactly as WaveCrux / NetCrux do. Spread before
+  // extraOverrides so the Pro overlay can layer its own
+  // override on top per the open-core conflict semantics.
+  lintcruxCruxColorThemeOverride,
+  ...extraOverrides,
+];
+
 /// Entry-point body shared by the open-core `lib/main.dart` and the
 /// Pro overlay's entry point, both through [runLintcrux].
 /// Open core passes only `args`; the Pro overlay adds
@@ -360,30 +392,16 @@ Future<bool> bootstrap({
   // parameter (see [WebLandingScreen]). The desktop bootstrap below
   // is unchanged.
   if (isWebMode) {
+    // Web persists settings through SharedPreferences (localStorage), so the
+    // panel layout is read here exactly as on desktop. See
+    // [launchPanelLayoutProvider].
+    final webPanelLayout = await loadPanelLayout();
     launch(
       ProviderScope(
-        overrides: <Override>[
-          cliArgsProvider.overrideWithValue(CliArgs.empty),
-          ...lintcruxPhase5Overrides(),
-          // Bind the telemetry pipeline: the product slug, the file-backed
-          // consent store the headless binary also reads, the localized consent
-          // copy, build info, the form-factor derivation and the locale.
-          // Spread BEFORE extraOverrides so the Pro overlay can layer the
-          // Enterprise policy-file decision on top per the open-core conflict
-          // semantics. Inert for the whole beta — nothing here constructs the
-          // live service while `kBetaPeriod` is on.
-          // Bind the EULA gate's persistence and quit path. Acceptance is
-          // required at every edition, Open Core included (EULA 2.1).
-          ...lintcruxEulaOverrides,
-          ...lintcruxTelemetryOverrides,
-          // Bridge LintCrux persistence (AppSettings.core.activeThemeName
-          // + themeOverrides) into crux_theme's cruxColorThemeProvider,
-          // exactly as WaveCrux / NetCrux do. Spread before
-          // extraOverrides so the Pro overlay can layer its own
-          // override on top per the open-core conflict semantics.
-          lintcruxCruxColorThemeOverride,
-          ...extraOverrides,
-        ],
+        overrides: lintcruxWebScopeOverrides(
+          panelLayout: webPanelLayout,
+          extraOverrides: extraOverrides,
+        ),
         child: const LintcruxApp(),
       ),
     );
@@ -520,7 +538,7 @@ Future<bool> bootstrap({
   final violationColumnLayout = await loadViolationColumnLayout();
   // The panes' visibility and sizes, so the first frame of the first tab draws
   // them as the user left them. See [launchPanelLayoutProvider]. The web
-  // viewer loads no settings and opens at the defaults.
+  // scope above reads it the same way.
   final panelLayout = await loadPanelLayout();
 
   // Windows/Linux only: switch the window to frameless (TitleBarStyle.hidden)

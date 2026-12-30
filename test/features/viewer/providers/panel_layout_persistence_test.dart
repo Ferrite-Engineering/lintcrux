@@ -45,7 +45,8 @@ void main() {
         ..setRunLogHeight(145)
         ..setRunLogVisible(visible: false)
         ..setViolationDetailsVisible(visible: false);
-      // The quit path: disposing the container writes what is pending.
+      // Disposing the container flushes the pending write (tests and tab
+      // teardown); a real quit relies on the debounce having fired.
       first.dispose();
       await Future<void>.delayed(Duration.zero);
 

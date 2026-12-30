@@ -55,7 +55,8 @@ Widget _harness(SharedPreferences prefs, {PanelLayoutState? launched}) {
 }
 
 Future<PanelLayoutState> _stored(SharedPreferences prefs) =>
-    // Decode through the codec itself; the codec's own tests pin the format.
+    // Decode through the codec itself; the codec test that loads a
+    // hand-written literal pins the format.
     const PanelLayoutSettingsCodec().load(prefs);
 
 void main() {

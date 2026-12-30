@@ -25,8 +25,8 @@ panelLayoutSettingsServiceProvider =
 /// `PanelLayoutNotifier.build` reads it **synchronously**, so the first frame
 /// of the first tab draws its panes at the saved sizes rather than jumping to
 /// them a moment later. `bootstrap` resolves [loadPanelLayout] once, before
-/// `runApp`, and overrides this; tests, and the web viewer, which loads no
-/// settings, get the defaults with no storage call at all. The reasons the
+/// `runApp`, and overrides this, in the web scope as well (browser storage
+/// holds it); tests get the defaults with no storage call at all. The reasons the
 /// value is a plain one rather than a future are in
 /// `launchRestoreDecisionProvider`.
 final Provider<PanelLayoutState> launchPanelLayoutProvider =

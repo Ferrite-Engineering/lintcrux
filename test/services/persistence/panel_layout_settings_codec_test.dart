@@ -1,6 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:convert';
+
 import 'package:crux_settings/crux_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/panel_layout_state.dart';
@@ -39,6 +41,53 @@ void main() {
       );
       await codec.save(prefs, layout);
       expect(await codec.load(prefs), layout);
+    });
+
+    test('reads the stored format, written out by hand', () async {
+      // A literal written outside the codec: renaming a key in the codec
+      // would silently orphan every layout saved by an earlier release.
+      final loaded = await _loadStored(
+        '{"ruleBrowserVisible":false,"violationDetailsVisible":false,'
+        '"runLogVisible":false,"ruleBrowserWidth":301,'
+        '"violationDetailsWidth":302,"runLogHeight":303}',
+      );
+      expect(
+        loaded,
+        const PanelLayoutState(
+          ruleBrowserVisible: false,
+          violationDetailsVisible: false,
+          runLogVisible: false,
+          ruleBrowserWidth: 301,
+          violationDetailsWidth: 302,
+          runLogHeight: 303,
+        ),
+      );
+    });
+
+    test('writes the keys the stored format names', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await const PanelLayoutSettingsCodec().save(
+        prefs,
+        const PanelLayoutState(
+          ruleBrowserVisible: false,
+          violationDetailsVisible: false,
+          runLogVisible: false,
+          ruleBrowserWidth: 301,
+          violationDetailsWidth: 302,
+          runLogHeight: 303,
+        ),
+      );
+      final decoded =
+          jsonDecode(prefs.getString(PanelLayoutSettingsCodec.prefsKey)!)
+              as Map<String, Object?>;
+      expect(decoded, <String, Object?>{
+        'ruleBrowserVisible': false,
+        'violationDetailsVisible': false,
+        'runLogVisible': false,
+        'ruleBrowserWidth': 301,
+        'violationDetailsWidth': 302,
+        'runLogHeight': 303,
+      });
     });
 
     test('an unset size stays unset across a round trip', () async {
