@@ -159,6 +159,12 @@ Not checked:
 - constant and unused bits, and `inout` ports;
 - any pin wired to an I/O primitive in the exemption table: the Xilinx 7-series, UltraScale and UltraScale+ input, output and bidirectional buffers (`IBUF`, `IBUFDS`, `OBUF`, `OBUFT`, `IOBUF` and their variants), DDR registers (`IDDR`, `IDDRE1`, `ODDR`, `ODDRE1`, and Spartan-6 `IDDR2`, `ODDR2`), serializers and delays (`ISERDESE2/3`, `OSERDESE2/3`, `IDELAYE2/3`, `ODELAYE2/3`), clock buffers and generators (`BUFG`, `BUFGCE`, `BUFIO`, `BUFR`, `MMCME2/3/4`, `PLLE2/3/4` and the rest), `STARTUPE2` and `STARTUPE3`, and `PULLUP`, `PULLDOWN`, `KEEPER`.
 
+A Xilinx fabric flop you instantiate by hand to place a register in the I/O tile (`FDRE`, `FDSE`, `FDCE`, `FDPE` and their falling-edge `_1` forms, usually with `IOB = "TRUE"`) is a flop like any other: its D and Q are the data pins, and its clock, `CE` and reset pins are not. It has an enable or synchronous reset in front of D unless `CE` is tied active and `R` or `S` tied inactive (an asynchronous `CLR` or `PRE` puts nothing in front of D):
+
+```systemverilog
+(* IOB = "TRUE" *) FDRE u_in (.C(clk), .CE(1'b1), .R(1'b0), .D(din), .Q(din_q));  // din: fine
+```
+
 Any other black box counts as logic: an input that reaches one reaches something other than a flop, and an output it drives is not driven by a flop. Undefined modules are kept as black boxes only when the design is read with Yosys's built-in reader; yosys-slang stops at an instance of a module no source defines.
 
 ### netlist/sync-in-srl {#sync-in-srl}
@@ -174,7 +180,7 @@ always_ff @(posedge clk_b) begin
 end
 ```
 
-A flop is a synchronizer stage when its net carries `ASYNC_REG`, or when the [CDC analysis](cdc.md) recognizes it as a stage of a synchronizer chain. The rule synthesizes the design for the project's target family, ties each shift-register LUT back to the flops it replaced by the names that survive synthesis (and by `src` where no name does), and reports one error per LUT that holds a synchronizer stage, at the first stage's declaration, naming every stage as your RTL does. A plain shift register packed into a LUT is not a finding. To keep the stages flops, give them a reset (Yosys packs no flop with a reset into a shift register), or synthesize with `synth_xilinx -nosrl`.
+A flop is a synchronizer stage when its net carries `ASYNC_REG`, or when the [CDC analysis](cdc.md) recognizes it as a stage of a synchronizer chain. The rule synthesizes the design for the project's target family and ties each shift-register LUT back to the flops it replaced by the names that survive synthesis: the name on the LUT's output, or, where the last stage is an output port and its name moves to the output buffer, the signal the LUT's data input reads. It reports one error per LUT that holds a synchronizer stage, at the first stage's declaration, naming every stage as your RTL does. Where synthesis keeps no name that ties a LUT back, the LUT is still reported, naming the synchronizer flops that are no longer flops after synthesis and that no other LUT accounts for. A plain shift register packed into a LUT is not a finding. To keep the stages flops, give them a reset (Yosys packs no flop with a reset into a shift register), or synthesize with `synth_xilinx -nosrl`.
 
 The rule needs a target family, because it runs that family's synthesis. Set it in the project file, or pick it under `Settings → Engines → Target family`:
 
