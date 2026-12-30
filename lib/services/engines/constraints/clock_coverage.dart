@@ -170,9 +170,10 @@ const Map<String, ClockPrimitive> kXilinxClockPrimitives =
 /// multiplexer that selects between them, needs nothing more.
 typedef ClockRelation = bool Function(String a, String b);
 
-/// The most net bits the checks visit in one backward or forward walk. A
+/// The most steps one backward or forward walk of the clock tree takes. A
 /// design past it is not judged by clock rather than judged by part of its
-/// clock tree.
+/// clock tree: the checks give only a `clock-coverage-incomplete` note
+/// naming the limit.
 const int kMaxClockWalkSteps = 2000000;
 
 /// The longest list of names one clock message spells out.
@@ -195,40 +196,87 @@ const int kMaxListedClockNames = 6;
 ///   false paths between them, when no multiplexer finding above already
 ///   covers it.
 /// - `clock-coverage-incomplete`: a note naming what the files declare that
-///   LintCrux cannot resolve to objects (a `-filter`, an `-of_objects`);
-///   with it only the checks that need no constraint (the fabric multiplexer
-///   and the undriven clock) are made.
+///   LintCrux cannot resolve. A clock source or target it cannot resolve to
+///   objects (a `-filter`, an `-of_objects`) leaves only the checks that
+///   need no constraint (the fabric multiplexer and the undriven clock); a
+///   clock group or false path it cannot resolve to clocks (the same
+///   queries, a name that matches no clock it knows) leaves out only the
+///   checks that need relations (`multiple-clocks`,
+///   `clock-mux-unconstrained`, and the fabric multiplexer's advice). A
+///   design whose clock tree passes [kMaxClockWalkSteps] gets this note
+///   alone.
 ///
-/// [related] and [propagates] exist for the mutation proof
-/// (`test/services/engines/constraints/clock_coverage_mutation_test.dart`),
-/// which runs a deliberately broken relation and propagation through this
-/// function; every caller leaves them `null`.
+/// Clocks an MMCM or PLL derives are named as Vivado names them, after the
+/// net on the generator's output pin (`clk_out1_clk_wiz_0`), and can also be
+/// written `<cell>/<pin>` (`u_wiz/u_mmcm/CLKOUT0`); `get_clocks
+/// -include_generated_clocks` adds them, and the create_generated_clock
+/// clocks, to the clocks they derive from.
+///
+/// [related], [propagates], [classifyRoot], [isClockMux],
+/// [coverBehindUnclockedMux], [clockAwareCone] and [maxWalkSteps] exist for
+/// the mutation proof
+/// (`test/services/engines/constraints/clock_coverage_mutation_test.dart`)
+/// and the walk limit's test, which run deliberately broken decisions
+/// through this function; every caller leaves them at their defaults.
 List<ConstraintFinding> checkClockCoverage({
   required Module module,
   required List<ParsedConstraintFile> files,
   NameMatcher matcher = matchObjectName,
   @visibleForTesting ClockRelation? related,
   @visibleForTesting bool Function(Cell cell)? propagates,
+  @visibleForTesting ClockRootKind Function(ClockRootKind kind)? classifyRoot,
+  @visibleForTesting bool Function(Cell mux, int clockInputs)? isClockMux,
+  @visibleForTesting bool coverBehindUnclockedMux = true,
+  @visibleForTesting bool clockAwareCone = true,
+  @visibleForTesting int maxWalkSteps = kMaxClockWalkSteps,
 }) {
   final tcl = <ParsedConstraintFile>[
     for (final f in files)
       if (f.format.isTcl) f,
   ];
   if (tcl.isEmpty) return const <ConstraintFinding>[];
-  final graph = _ClockGraph(CdcDomainAnalysis.withoutBuffers(module));
-  final constraints = _ClockConstraints.read(tcl, graph, matcher);
-  final relation = related ?? constraints.related;
+  final graph = _ClockGraph(
+    CdcDomainAnalysis.withoutBuffers(module),
+    maxSteps: maxWalkSteps,
+    classify: classifyRoot ?? _sameKind,
+  );
+  final constraints = _ClockConstraints.readClocks(tcl, graph, matcher);
   final clocks = graph.propagate(
     constraints.declaredAt,
     passes: propagates ?? (_) => true,
   );
-  return _Checker(
+  if (graph.truncated) return [_walkLimitNote(tcl.first, maxWalkSteps)];
+  constraints.readRelations(tcl, graph, clocks, matcher);
+  final findings = _Checker(
     graph: graph,
     constraints: constraints,
     clocks: clocks,
-    related: relation,
+    related: related ?? constraints.related,
+    isClockMux: isClockMux ?? _twoClockInputs,
+    coverBehindUnclockedMux: coverBehindUnclockedMux,
+    clockAwareCone: clockAwareCone,
   ).run();
+  if (graph.truncated) return [_walkLimitNote(tcl.first, maxWalkSteps)];
+  return findings;
 }
+
+ClockRootKind _sameKind(ClockRootKind kind) => kind;
+
+/// A multiplexer in logic on a clock path is a clock multiplexer when two of
+/// its data inputs carry a signal, not a constant.
+bool _twoClockInputs(Cell mux, int clockInputs) => clockInputs >= 2;
+
+ConstraintFinding _walkLimitNote(ParsedConstraintFile file, int limit) =>
+    ConstraintFinding(
+      ruleId: ConstraintRuleIds.clockCoverageIncomplete,
+      severity: Severity.note,
+      file: file.path,
+      message:
+          'Clock coverage was not checked: a walk of the clock tree passed '
+          'its limit of $limit steps, so LintCrux cannot tell which clock '
+          'reaches each register.',
+      extra: <String, Object?>{'walk_limit': limit},
+    );
 
 // ---------------------------------------------------------------------------
 // The netlist as a clock graph
@@ -259,20 +307,33 @@ class _ClockPin {
 
 /// The kinds of source a clock pin's clock can come from, read backward
 /// through logic and clock buffers.
-enum _RootKind {
+enum ClockRootKind {
+  /// A top-level input or inout port.
   port,
+
+  /// A net nothing drives, or an `x` or `z` constant.
   undriven,
+
+  /// A constant 0 or 1.
   constant,
+
+  /// The output of a register or latch (a divided clock).
   register,
+
+  /// An output of a cell no module of the design defines.
   blackBox,
+
+  /// The output of a Yosys cell a clock does not pass through.
   logic,
+
+  /// A clock-buffer multiplexer already reported for an unclocked input.
   coveredMux,
 }
 
 @immutable
 class _Root {
   const _Root(this.kind, this.name, {this.cell, this.pin});
-  final _RootKind kind;
+  final ClockRootKind kind;
   final String name;
   final Cell? cell;
   final String? pin;
@@ -359,7 +420,7 @@ const Set<String> _defaultOutputs = <String>{
 };
 
 class _ClockGraph {
-  _ClockGraph(this.module) {
+  _ClockGraph(this.module, {required this.maxSteps, required this.classify}) {
     for (final port in module.ports.values) {
       if (port.direction == PortDirection.input ||
           port.direction == PortDirection.inout) {
@@ -404,11 +465,24 @@ class _ClockGraph {
         if (current == null || _better(isPort, label, current.$1, current.$2)) {
           _names[bit.netId] = (isPort, label);
         }
+        (allNames[bit.netId] ??= <String>{}).add(label);
       }
     }
   }
 
   final Module module;
+
+  /// The most steps one walk takes.
+  final int maxSteps;
+
+  /// What a source's kind is read as (the mutation proof's seam).
+  final ClockRootKind Function(ClockRootKind kind) classify;
+
+  /// Whether a walk stopped at [maxSteps] with work left.
+  bool truncated = false;
+
+  /// Every RTL name of each net bit, as Yosys writes it (`u_wiz.clk_out1`).
+  final Map<int, Set<String>> allNames = <int, Set<String>>{};
 
   /// The driver of each net bit: a top-level input, or a cell output.
   final Map<int, _Driver> drivers = <int, _Driver>{};
@@ -519,7 +593,11 @@ class _ClockGraph {
         : const <String>{};
 
     var steps = 0;
-    while (work.isNotEmpty && steps++ < kMaxClockWalkSteps) {
+    while (work.isNotEmpty) {
+      if (steps++ >= maxSteps) {
+        truncated = true;
+        break;
+      }
       final cell = work.removeLast();
       queued.remove(cell);
       if (!passes(cell)) continue;
@@ -537,13 +615,18 @@ class _ClockGraph {
         for (final pin in primitive.outputs) {
           final bits = cell.connections[pin];
           if (bits == null || bits.isEmpty) continue;
-          final out = primitive.kind == ClockPrimitiveKind.generator
-              ? <String>{derivedClockName(cell.name, pin)}
-              : incoming;
-          if (primitive.kind == ClockPrimitiveKind.generator) {
-            derivedMasters[derivedClockName(cell.name, pin)] = incoming;
+          final first = bits.first;
+          if (primitive.kind != ClockPrimitiveKind.generator) {
+            outputs.add((first, incoming));
+            continue;
           }
-          outputs.add((bits.first, out));
+          // A clock declared on the output replaces the derived one, as a
+          // create_generated_clock on an MMCM output replaces Vivado's.
+          if (first is! NetBit || declared.containsKey(first.netId)) continue;
+          final name = derivedClockName(cell.name, pin);
+          (derivedMasters[name] ??= <String>{}).addAll(incoming);
+          derivedOutputs[name] = (cell, first);
+          outputs.add((first, <String>{name}));
         }
       } else if (_isCombinational(cell.type)) {
         for (final MapEntry(key: port, value: bits)
@@ -572,28 +655,44 @@ class _ClockGraph {
   /// each derives from. Filled by [propagate].
   final Map<String, Set<String>> derivedMasters = <String, Set<String>>{};
 
+  /// The generator cell and output bit of each derived clock. Filled by
+  /// [propagate].
+  final Map<String, (Cell, NetBit)> derivedOutputs = <String, (Cell, NetBit)>{};
+
   /// The sources the clock on [bit] comes from, read backward through
   /// combinational cells (never a multiplexer's select) and the clock
   /// primitives, stopping at the clock multiplexers in [stopAt].
+  ///
+  /// With [carried] (the clocks on a bit), a combinational cell some of
+  /// whose data inputs carry a clock is followed back through those inputs
+  /// only: the other side of a clock gate is an enable, not a clock. A cell
+  /// none of whose inputs carries a clock is followed through all of them.
   ///
   /// [cells] collects every cell the walk passes.
   Set<_Root> roots(
     BitRef bit, {
     Set<Cell> stopAt = const <Cell>{},
     Set<Cell>? cells,
+    Set<String> Function(BitRef bit)? carried,
   }) {
     final out = <_Root>{};
     final seen = <int>{};
     final stack = <BitRef>[bit];
+    _Root root(ClockRootKind kind, String name, {Cell? cell, String? pin}) =>
+        _Root(classify(kind), name, cell: cell, pin: pin);
     var steps = 0;
-    while (stack.isNotEmpty && steps++ < kMaxClockWalkSteps) {
+    while (stack.isNotEmpty) {
+      if (steps++ >= maxSteps) {
+        truncated = true;
+        break;
+      }
       final b = stack.removeLast();
       switch (b) {
         case ConstantBit(:final value):
           out.add(
             value == ConstantBitValue.x || value == ConstantBitValue.z
-                ? _Root(_RootKind.undriven, 'constant ${value.name}')
-                : _Root(_RootKind.constant, value.name),
+                ? root(ClockRootKind.undriven, 'constant ${value.name}')
+                : root(ClockRootKind.constant, value.name),
           );
           continue;
         case NetBit(:final netId):
@@ -602,26 +701,34 @@ class _ClockGraph {
           final name = labelOf(b);
           switch (driver) {
             case null:
-              out.add(_Root(_RootKind.undriven, name));
+              out.add(root(ClockRootKind.undriven, name));
             case _PortDriver():
-              out.add(_Root(_RootKind.port, name));
+              out.add(root(ClockRootKind.port, name));
             case _CellDriver(:final cell, :final port, :final index):
               cells?.add(cell);
               final primitive = kXilinxClockPrimitives[cell.type];
               if (stopAt.contains(cell)) {
-                out.add(_Root(_RootKind.coveredMux, cell.name, cell: cell));
+                out.add(_Root(ClockRootKind.coveredMux, cell.name, cell: cell));
               } else if (primitive != null || _isCombinational(cell.type)) {
-                for (final (input, select) in feeding(cell, port, index)) {
-                  if (!select) stack.add(input);
-                }
+                final data = <BitRef>[
+                  for (final (input, select) in feeding(cell, port, index))
+                    if (!select) input,
+                ];
+                final clocked = primitive != null || carried == null
+                    ? const <BitRef>[]
+                    : [
+                        for (final input in data)
+                          if (carried(input).isNotEmpty) input,
+                      ];
+                stack.addAll(clocked.isEmpty ? data : clocked);
               } else if (_clockPinOf(cell) != null) {
-                out.add(_Root(_RootKind.register, name, cell: cell));
+                out.add(root(ClockRootKind.register, name, cell: cell));
               } else if (!cell.type.startsWith(r'$')) {
                 out.add(
-                  _Root(_RootKind.blackBox, name, cell: cell, pin: port),
+                  root(ClockRootKind.blackBox, name, cell: cell, pin: port),
                 );
               } else {
-                out.add(_Root(_RootKind.logic, name, cell: cell));
+                out.add(root(ClockRootKind.logic, name, cell: cell));
               }
           }
       }
@@ -630,9 +737,10 @@ class _ClockGraph {
   }
 }
 
-/// The name LintCrux gives the clock a generator derives on [pin] of cell
-/// [cell] (Vivado names it after the net; LintCrux after the pin, so the
-/// name is stable).
+/// The key LintCrux keeps for the clock a generator derives on [pin] of cell
+/// [cell], `<cell>/<pin>`, which the constraints may also write. Messages
+/// name the clock as Vivado does, after the net on that pin, where that name
+/// is not ambiguous.
 String derivedClockName(String cell, String pin) => '${_vivado(cell)}/$pin';
 
 /// A flattened Yosys name as Vivado writes it: hierarchy levels joined by
@@ -661,27 +769,54 @@ class _ClockConstraints {
   /// Each `set_false_path -from <clock> -to <clock>`, as (from, to).
   final Set<(String, String)> falsePaths = <(String, String)>{};
 
-  /// What could not be resolved, for the note.
-  final List<String> unresolved = <String>[];
+  /// Clock sources and generated clock targets that could not be resolved,
+  /// for the note. With one, LintCrux cannot tell which clock reaches a pin.
+  final List<String> unresolvedSources = <String>[];
 
-  /// The file and position of the first of [unresolved].
+  /// Clock groups and clock-to-clock false paths that could not be resolved
+  /// to clocks, for the note. With one, LintCrux cannot tell which clocks
+  /// the constraints relate.
+  final List<String> unresolvedRelations = <String>[];
+
+  /// The file and position of the first thing that could not be resolved.
   (String, ConstraintPosition)? firstUnresolved;
 
-  static _ClockConstraints read(
+  /// Each create_generated_clock with a name: its `-master_clock`, its
+  /// `-source`, and the file it is in.
+  final List<(String, GeneratedClockDefinition, ParsedConstraintFile)>
+  _generatedDefs = <(String, GeneratedClockDefinition, ParsedConstraintFile)>[];
+
+  /// The names each derived clock can be written by, each to the derived
+  /// clocks it names (more than one when two generators' nets share a name).
+  final Map<String, Set<String>> _derivedAliases = <String, Set<String>>{};
+
+  /// The name messages give each derived clock.
+  final Map<String, String> displayNames = <String, String>{};
+
+  /// Every derived clock's key, `<cell>/<pin>`.
+  final Set<String> _derivedKeys = <String>{};
+
+  late final _DesignObjects _objects;
+
+  /// Records where the first unresolved constraint is and returns
+  /// `file:line` for its entry in the note.
+  String _where(ParsedConstraintFile f, ConstraintPosition p) {
+    firstUnresolved ??= (f.path, p);
+    return '${_basename(f.path)}:${p.line}';
+  }
+
+  /// The clocks the files declare, and where: create_clock and
+  /// create_generated_clock. Relations are read by [readRelations], once
+  /// the clocks have been propagated and the derived clocks are known.
+  static _ClockConstraints readClocks(
     List<ParsedConstraintFile> files,
     _ClockGraph graph,
     NameMatcher matcher,
   ) {
-    final out = _ClockConstraints._();
-    final objects = _DesignObjects(graph);
-    // Called only for what cannot be resolved: the first one is where the
-    // note is reported.
-    String where(ParsedConstraintFile f, ConstraintPosition p) {
-      out.firstUnresolved ??= (f.path, p);
-      return '${_basename(f.path)}:${p.line}';
-    }
-
-    // Clocks first, so groups and false paths can match their names.
+    final out = _ClockConstraints._().._objects = _DesignObjects(graph);
+    final objects = out._objects;
+    String where(ParsedConstraintFile f, ConstraintPosition p) =>
+        out._where(f, p);
     for (final file in files) {
       for (final clock in file.result.clocks) {
         final sources = clock.sources;
@@ -690,10 +825,13 @@ class _ClockConstraints {
           if (clock.name != null) out.names.add(clock.name!);
           continue;
         }
-        final bits = objects.resolve(sources, matcher);
-        if (bits == null) {
-          out.unresolved.add(
-            'the source of the create_clock at ${where(file, clock.position)}',
+        final _ResolvedBits bits;
+        try {
+          bits = objects.resolve(sources, matcher);
+        } on _CannotResolve catch (e) {
+          out.unresolvedSources.add(
+            'the source of the create_clock at '
+            '${where(file, clock.position)} (${e.reason})',
           );
           continue;
         }
@@ -707,11 +845,13 @@ class _ClockConstraints {
       for (final clock in file.result.generatedClocks) {
         final targets = clock.targets;
         if (targets == null) continue;
-        final bits = objects.resolve(targets, matcher);
-        if (bits == null) {
-          out.unresolved.add(
+        final _ResolvedBits bits;
+        try {
+          bits = objects.resolve(targets, matcher);
+        } on _CannotResolve catch (e) {
+          out.unresolvedSources.add(
             'the target of the create_generated_clock at '
-            '${where(file, clock.position)}',
+            '${where(file, clock.position)} (${e.reason})',
           );
           continue;
         }
@@ -719,31 +859,38 @@ class _ClockConstraints {
         if (name == null) continue;
         out.names.add(name);
         out.generated.add(name);
+        out._generatedDefs.add((name, clock, file));
         for (final bit in bits.bits) {
           (out.declaredAt[bit] ??= <String>{}).add(name);
         }
       }
     }
+    return out;
+  }
 
+  /// The clock groups and clock-to-clock false paths, read once [clocks]
+  /// (the clocks on each net bit) and the clocks [graph]'s generators derive
+  /// are known, so a group can name a derived clock.
+  void readRelations(
+    List<ParsedConstraintFile> files,
+    _ClockGraph graph,
+    Map<int, Set<String>> clocks,
+    NameMatcher matcher,
+  ) {
+    _nameDerivedClocks(graph);
+    final masters = _generatedMasters(graph, clocks, matcher);
     for (final file in files) {
       for (final g in file.result.clockGroups) {
-        final resolved = <Set<String>>[];
-        var ok = true;
-        for (final group in g.groups) {
-          final names = out._clockNames(group, matcher);
-          if (names == null) {
-            ok = false;
-            break;
-          }
-          resolved.add(names);
-        }
-        if (!ok) {
-          out.unresolved.add(
-            'a group of the set_clock_groups at ${where(file, g.position)}',
+        try {
+          groups.add([
+            for (final group in g.groups) _clockNames(group, matcher, masters),
+          ]);
+        } on _CannotResolve catch (e) {
+          unresolvedRelations.add(
+            'a group of the set_clock_groups at '
+            '${_where(file, g.position)} (${e.reason})',
           );
-          continue;
         }
-        out.groups.add(resolved);
       }
       for (final e in file.result.pathExceptions) {
         if (e.kind != PathExceptionKind.falsePath || e.through.isNotEmpty) {
@@ -753,20 +900,103 @@ class _ClockConstraints {
         final to = e.to;
         if (from == null || to == null) continue;
         if (!_onlyClocks(from) || !_onlyClocks(to)) continue;
-        final a = out._clockNames(from, matcher);
-        final b = out._clockNames(to, matcher);
-        if (a == null || b == null) {
-          out.unresolved.add(
-            'a clock of the set_false_path at ${where(file, e.position)}',
+        final Set<String> a;
+        final Set<String> b;
+        try {
+          a = _clockNames(from, matcher, masters);
+          b = _clockNames(to, matcher, masters);
+        } on _CannotResolve catch (x) {
+          unresolvedRelations.add(
+            'a clock of the set_false_path at '
+            '${_where(file, e.position)} (${x.reason})',
           );
           continue;
         }
         for (final x in a) {
           for (final y in b) {
-            out.falsePaths.add((x, y));
+            falsePaths.add((x, y));
           }
         }
       }
+    }
+  }
+
+  /// Gives each derived clock its names: `<cell>/<pin>`, and every name of
+  /// the net on the generator's output, with its hierarchy (Vivado's
+  /// `u_wiz/clk_out1_clk_wiz_0`) and without (`clk_out1_clk_wiz_0`, the
+  /// name Vivado gives the clock). A name a declared clock already has is
+  /// left to that clock.
+  void _nameDerivedClocks(_ClockGraph graph) {
+    final leafOwners = <String, Set<String>>{};
+    final preferred = <String, String>{};
+    _derivedKeys.addAll(graph.derivedOutputs.keys);
+    for (final MapEntry(key: clock, value: (cell, bit))
+        in graph.derivedOutputs.entries) {
+      void alias(String name) {
+        if (names.contains(name)) return;
+        (_derivedAliases[name] ??= <String>{}).add(clock);
+      }
+
+      alias(clock);
+      final cellPath = _vivado(cell.name);
+      final scope = cellPath.contains('/')
+          ? cellPath.substring(0, cellPath.lastIndexOf('/') + 1)
+          : '';
+      final netNames =
+          (graph.allNames[bit.netId] ?? const <String>{}).map(_vivado).toList()
+            ..sort();
+      for (final full in netNames) {
+        final leaf = full.substring(full.lastIndexOf('/') + 1);
+        alias(full);
+        alias(leaf);
+        (leafOwners[leaf] ??= <String>{}).add(clock);
+        // Vivado names the clock after the net in the generator's own level
+        // of the hierarchy.
+        final local =
+            full.startsWith(scope) &&
+            !full.substring(scope.length).contains('/');
+        if (local && !preferred.containsKey(clock)) preferred[clock] = leaf;
+      }
+    }
+    for (final MapEntry(key: clock, value: leaf) in preferred.entries) {
+      final unique =
+          leafOwners[leaf]?.length == 1 &&
+          (_derivedAliases[leaf]?.length ?? 0) == 1;
+      displayNames[clock] = unique ? leaf : clock;
+    }
+  }
+
+  /// The clocks each generated clock is generated from: a create_generated_
+  /// clock's `-master_clock`, else the clocks on its `-source`; a derived
+  /// clock's input clocks. `null` for a generated clock whose master
+  /// LintCrux cannot resolve.
+  Map<String, Set<String>?> _generatedMasters(
+    _ClockGraph graph,
+    Map<int, Set<String>> clocks,
+    NameMatcher matcher,
+  ) {
+    final out = <String, Set<String>?>{
+      for (final e in graph.derivedMasters.entries) e.key: e.value,
+    };
+    for (final (name, def, _) in _generatedDefs) {
+      Set<String>? masters;
+      try {
+        final master = def.masterClock;
+        final source = def.source;
+        if (master != null) {
+          masters = _clockNames(master, matcher, const {});
+        } else if (source != null) {
+          masters = <String>{
+            for (final bit in _objects.resolve(source, matcher).bits)
+              ...?clocks[bit],
+          };
+        }
+      } on _CannotResolve {
+        masters = null;
+      }
+      out[name] = masters == null || masters.isEmpty
+          ? null
+          : <String>{...?out[name], ...masters};
     }
     return out;
   }
@@ -776,28 +1006,88 @@ class _ClockConstraints {
       list.queries.isNotEmpty &&
       list.queries.every((q) => q.kind == ConstraintObjectKind.clock);
 
-  /// The clock names [list] gives (`get_clocks`, `all_clocks`, a bare name),
-  /// or `null` when one of its queries cannot be resolved by name.
-  Set<String>? _clockNames(ObjectList list, NameMatcher matcher) {
-    Set<String>? namesOf(ObjectQuery q) {
-      if (q.kind != ConstraintObjectKind.clock && q.kind != null) return null;
-      if (q.ofObjects != null || q.filter != null) return null;
-      if (q.patterns.isEmpty) return <String>{...names};
+  /// The clocks [list] names (`get_clocks`, `all_clocks`, a bare name), by
+  /// the key LintCrux keeps for each. Throws [_CannotResolve] for a query
+  /// LintCrux cannot resolve by name, a pattern that matches no clock it
+  /// knows, or a name that two derived clocks share: each of those could
+  /// relate clocks the constraints do not, or miss ones they do, so it is
+  /// never read as an empty set.
+  ///
+  /// [masters] (the clocks each generated clock comes from) expands
+  /// `-include_generated_clocks`.
+  Set<String> _clockNames(
+    ObjectList list,
+    NameMatcher matcher,
+    Map<String, Set<String>?> masters,
+  ) {
+    Set<String> namesOf(ObjectQuery q) {
+      if (q.kind != ConstraintObjectKind.clock && q.kind != null) {
+        throw _CannotResolve('`${q.written}` does not name clocks');
+      }
+      if (q.ofObjects != null) {
+        throw const _CannotResolve('an -of_objects query');
+      }
+      if (q.filter != null) throw const _CannotResolve('a -filter query');
       final found = <String>{};
+      if (q.patterns.isEmpty) {
+        found
+          ..addAll(names)
+          ..addAll(_derivedKeys);
+      }
       for (final pattern in q.patterns) {
-        for (final name in names) {
+        var hit = false;
+        bool matches(String name) {
           try {
-            if (matcher(
+            return matcher(
               pattern,
               name,
               hierarchical: false,
               regexp: q.regexp,
               nocase: q.nocase,
-            )) {
-              found.add(name);
-            }
+            );
           } on FormatException {
-            return null;
+            throw _CannotResolve(
+              '`$pattern` is not a valid regular expression',
+            );
+          }
+        }
+
+        for (final name in names) {
+          if (!matches(name)) continue;
+          found.add(name);
+          hit = true;
+        }
+        for (final MapEntry(key: alias, value: clocks)
+            in _derivedAliases.entries) {
+          if (!matches(alias)) continue;
+          if (clocks.length > 1) {
+            throw _CannotResolve(
+              '`$alias` names more than one clock an MMCM or PLL derives',
+            );
+          }
+          found.addAll(clocks);
+          hit = true;
+        }
+        if (!hit) {
+          throw _CannotResolve('`$pattern` matches no clock LintCrux knows');
+        }
+      }
+      if (q.includeGeneratedClocks) {
+        var grew = true;
+        while (grew) {
+          grew = false;
+          for (final MapEntry(key: g, value: from) in masters.entries) {
+            if (found.contains(g)) continue;
+            if (from == null) {
+              throw _CannotResolve(
+                'an -include_generated_clocks query, and LintCrux cannot '
+                'tell which clock `${displayNames[g] ?? g}` is generated from',
+              );
+            }
+            if (from.any(found.contains)) {
+              found.add(g);
+              grew = true;
+            }
           }
         }
       }
@@ -806,14 +1096,10 @@ class _ClockConstraints {
 
     final out = <String>{};
     for (final q in list.queries) {
-      final n = namesOf(q);
-      if (n == null) return null;
-      out.addAll(n);
+      out.addAll(namesOf(q));
     }
     for (final q in list.removed) {
-      final n = namesOf(q);
-      if (n == null) return null;
-      out.removeAll(n);
+      out.removeAll(namesOf(q));
     }
     return out;
   }
@@ -841,6 +1127,12 @@ class _ClockConstraints {
 String _basename(String path) {
   final i = path.lastIndexOf(RegExp(r'[/\\]'));
   return i < 0 ? path : path.substring(i + 1);
+}
+
+/// A query or name LintCrux cannot resolve, with why, for the note.
+class _CannotResolve implements Exception {
+  const _CannotResolve(this.reason);
+  final String reason;
 }
 
 /// The net bits one object list names.
@@ -917,28 +1209,26 @@ class _DesignObjects {
     }
   }
 
-  /// The bits [list] names, or `null` when one of its queries cannot be
-  /// resolved by name (a `-filter`, an `-of_objects`, a regular expression
-  /// that does not compile).
-  _ResolvedBits? resolve(ObjectList list, NameMatcher matcher) {
+  /// The bits [list] names. Throws [_CannotResolve] when one of its queries
+  /// cannot be resolved by name (a `-filter`, an `-of_objects`, a regular
+  /// expression that does not compile).
+  _ResolvedBits resolve(ObjectList list, NameMatcher matcher) {
     final bits = <int>{};
     String? first;
     for (final q in list.queries) {
       final found = _query(q, matcher);
-      if (found == null) return null;
       bits.addAll(found.bits);
       first ??= found.firstName;
     }
     for (final q in list.removed) {
-      final found = _query(q, matcher);
-      if (found == null) return null;
-      bits.removeAll(found.bits);
+      bits.removeAll(_query(q, matcher).bits);
     }
     return _ResolvedBits(bits, first);
   }
 
-  _ResolvedBits? _query(ObjectQuery q, NameMatcher matcher) {
-    if (q.ofObjects != null || q.filter != null) return null;
+  _ResolvedBits _query(ObjectQuery q, NameMatcher matcher) {
+    if (q.ofObjects != null) throw const _CannotResolve('an -of_objects query');
+    if (q.filter != null) throw const _CannotResolve('a -filter query');
     final List<Map<String, Set<int>>> pools;
     switch (q.kind) {
       case ConstraintObjectKind.port:
@@ -998,7 +1288,9 @@ class _DesignObjects {
               nocase: q.nocase,
             );
           } on FormatException {
-            return null;
+            throw _CannotResolve(
+              '`$pattern` is not a valid regular expression',
+            );
           }
           if (!match) continue;
           bits.addAll(hit);
@@ -1020,64 +1312,97 @@ class _Checker {
     required this.constraints,
     required this.clocks,
     required this.related,
+    required this.isClockMux,
+    required this.coverBehindUnclockedMux,
+    required this.clockAwareCone,
   });
 
   final _ClockGraph graph;
   final _ClockConstraints constraints;
   final Map<int, Set<String>> clocks;
   final ClockRelation related;
+  final bool Function(Cell mux, int clockInputs) isClockMux;
+  final bool coverBehindUnclockedMux;
+  final bool clockAwareCone;
   final List<ConstraintFinding> findings = <ConstraintFinding>[];
 
   Set<String> clocksOf(BitRef bit) =>
       bit is NetBit ? clocks[bit.netId] ?? const <String>{} : const {};
 
-  List<ConstraintFinding> run() {
-    final complete = constraints.unresolved.isEmpty;
+  /// The clocks on a bit for a backward walk along clock paths, or `null`
+  /// to follow every input of a gate (the mutation proof's seam).
+  Set<String> Function(BitRef bit)? get _carried =>
+      clockAwareCone ? clocksOf : null;
 
-    // The bits on a clock path: backward from every clock pin through logic
-    // and the clock primitives, never through a select.
+  /// The name messages give [clock].
+  String _display(String clock) => constraints.displayNames[clock] ?? clock;
+
+  List<ConstraintFinding> run() {
+    // Which clock reaches a pin depends on the clock sources and generated
+    // clock targets only; whether two clocks are related depends on the
+    // groups and false paths too.
+    final sourcesKnown = constraints.unresolvedSources.isEmpty;
+    final relationsKnown =
+        sourcesKnown && constraints.unresolvedRelations.isEmpty;
+
+    // The cells on a clock path: backward from every clock pin through logic
+    // and the clock primitives, never through a select, and never through
+    // the enable side of a clock gate.
     final coneCells = <Cell>{};
     for (final pin in graph.clockPins) {
-      graph.roots(pin.bit, cells: coneCells);
+      graph.roots(pin.bit, cells: coneCells, carried: _carried);
     }
 
-    final fabricMuxes = _fabricMuxes(coneCells);
+    final fabricMuxes = _fabricMuxes(coneCells, relationsKnown: relationsKnown);
     final covered = <Cell>{};
     final reportedMuxes = <Cell>{...fabricMuxes};
-    if (complete) {
-      _primitiveMuxes(coneCells, covered, reportedMuxes);
-    }
-    _unclockedPins(covered, complete: complete);
-    if (complete) _multipleClocks(reportedMuxes);
-    if (!complete) {
-      final shown = constraints.unresolved.take(3).join('; ');
-      final more = constraints.unresolved.length > 3
-          ? '; and ${constraints.unresolved.length - 3} more'
-          : '';
-      final at = constraints.firstUnresolved;
-      findings.add(
-        ConstraintFinding(
-          ruleId: ConstraintRuleIds.clockCoverageIncomplete,
-          severity: Severity.note,
-          file: at?.$1,
-          line: at?.$2.line ?? 1,
-          column: at?.$2.column ?? 1,
-          message:
-              'Clock coverage was checked only for clock multiplexers in '
-              'logic and clocks with no driver: LintCrux cannot resolve '
-              '$shown$more to objects of the design (a -filter or an '
-              '-of_objects query), so it cannot tell which clock reaches '
-              'each register.',
-          extra: <String, Object?>{'unresolved': constraints.unresolved},
-        ),
+    if (sourcesKnown) {
+      _primitiveMuxes(
+        coneCells,
+        covered,
+        reportedMuxes,
+        relationsKnown: relationsKnown,
       );
     }
+    _unclockedPins(covered, complete: sourcesKnown);
+    if (relationsKnown) _multipleClocks(reportedMuxes);
+    if (!relationsKnown) findings.add(_incompleteNote(sourcesKnown));
     return findings;
   }
 
+  ConstraintFinding _incompleteNote(bool sourcesKnown) {
+    final all = [
+      ...constraints.unresolvedSources,
+      ...constraints.unresolvedRelations,
+    ];
+    final shown = all.take(3).join('; ');
+    final more = all.length > 3 ? '; and ${all.length - 3} more' : '';
+    final at = constraints.firstUnresolved;
+    final message = sourcesKnown
+        ? 'Clock relations were not checked: LintCrux cannot resolve '
+              '$shown$more to clocks of the design, so it cannot tell which '
+              'clocks the constraints relate. Registers reached by two clocks '
+              'and clock-buffer multiplexers between two clocks were not '
+              'judged.'
+        : 'Clock coverage was checked only for clock multiplexers in logic '
+              'and clocks with no driver: LintCrux cannot resolve '
+              '$shown$more to objects of the design, so it cannot tell which '
+              'clock reaches each register.';
+    return ConstraintFinding(
+      ruleId: ConstraintRuleIds.clockCoverageIncomplete,
+      severity: Severity.note,
+      file: at?.$1,
+      line: at?.$2.line ?? 1,
+      column: at?.$2.column ?? 1,
+      message: message,
+      extra: <String, Object?>{'unresolved': all},
+    );
+  }
+
   /// Multiplexers in logic on a clock path with two or more data inputs
-  /// that are not constants.
-  Set<Cell> _fabricMuxes(Set<Cell> coneCells) {
+  /// that are not constants. The advice about the constraints is given only
+  /// when [relationsKnown].
+  Set<Cell> _fabricMuxes(Set<Cell> coneCells, {required bool relationsKnown}) {
     final out = <Cell>{};
     final cells = coneCells.where((c) => _muxTypes.contains(c.type)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
@@ -1088,14 +1413,14 @@ class _Checker {
           for (final (b, select) in graph.feeding(cell, 'Y', i))
             if (!select && b is NetBit) b,
         };
-        if (data.length < 2) continue;
+        if (!isClockMux(cell, data.length)) continue;
         final selects = <BitRef>{
           for (final (b, select) in graph.feeding(cell, 'Y', i))
             if (select) b,
         };
         final inputNames = <String>{
           for (final b in data)
-            for (final r in graph.roots(b)) _rootLabel(r),
+            for (final r in graph.roots(b, carried: _carried)) _rootLabel(r),
         }.toList()..sort();
         final selectNames = <String>{
           for (final b in selects)
@@ -1106,6 +1431,7 @@ class _Checker {
           for (final b in data) ...clocksOf(b),
         };
         final missing =
+            relationsKnown &&
             declared.length >= 2 &&
             !_allRelated(declared) &&
             !constraints.generated.any(
@@ -1125,7 +1451,7 @@ class _Checker {
                 'cleanly.'
                 '${missing ? ' The constraints also declare no generated '
                           'clock per input and no set_clock_groups between '
-                          '${_list(declared.toList()..sort())}.' : ''}',
+                          '${_list(declared.map(_display).toList()..sort())}.' : ''}',
             declaration: CdcSourceSpan.parse(cell.attributes['src']),
             extra: <String, Object?>{
               'clock_mux': cell.name,
@@ -1157,8 +1483,9 @@ class _Checker {
   void _primitiveMuxes(
     Set<Cell> coneCells,
     Set<Cell> covered,
-    Set<Cell> reported,
-  ) {
+    Set<Cell> reported, {
+    required bool relationsKnown,
+  }) {
     final muxes =
         coneCells
             .where(
@@ -1171,6 +1498,7 @@ class _Checker {
     // A multiplexer with an unclocked input covers what is downstream of it;
     // decided first for every one, so one behind another stops there.
     for (final cell in muxes) {
+      if (!coverBehindUnclockedMux) break;
       final primitive = kXilinxClockPrimitives[cell.type]!;
       for (final pin in primitive.clockInputs) {
         final bit = cell.connections[pin]?.firstOrNull;
@@ -1192,7 +1520,7 @@ class _Checker {
         }
         unclocked = true;
         final roots = graph.roots(bit, stopAt: covered.difference({cell}));
-        final open = roots.where((r) => r.kind != _RootKind.coveredMux);
+        final open = roots.where((r) => r.kind != ClockRootKind.coveredMux);
         if (open.isEmpty) continue;
         final names = open.map(_rootLabel).toSet().toList()..sort();
         final single = open.length == 1 ? open.single : null;
@@ -1216,7 +1544,7 @@ class _Checker {
         );
         reported.add(cell);
       }
-      if (unclocked) continue;
+      if (unclocked || !relationsKnown) continue;
       final union = <String>{for (final s in inputClocks.values) ...s};
       if (union.length < 2) continue;
       final out = cell.connections[primitive.outputs.first]?.firstOrNull;
@@ -1226,7 +1554,7 @@ class _Checker {
           generatedHere.length >= inputClocks.length &&
           _allRelated(generatedHere);
       if (byGenerated || _allRelated(union)) continue;
-      final names = union.toList()..sort();
+      final names = union.map(_display).toList()..sort();
       findings.add(
         ConstraintFinding(
           ruleId: ConstraintRuleIds.clockMuxUnconstrained,
@@ -1257,9 +1585,11 @@ class _Checker {
     for (final pin in graph.clockPins) {
       if (clocksOf(pin.bit).isNotEmpty) continue;
       final roots = graph.roots(pin.bit, stopAt: covered);
-      final open = roots.where((r) => r.kind != _RootKind.coveredMux).toSet();
+      final open = roots
+          .where((r) => r.kind != ClockRootKind.coveredMux)
+          .toSet();
       if (open.isEmpty) continue;
-      final undriven = open.every((r) => r.kind == _RootKind.undriven);
+      final undriven = open.every((r) => r.kind == ClockRootKind.undriven);
       if (!complete && !undriven) continue;
       final key = (open.map((r) => r.key).toList()..sort()).join('|');
       (groups[key] ??= <_ClockPin>[]).add(pin);
@@ -1275,7 +1605,7 @@ class _Checker {
               case final CdcSourceSpan s)
             s,
       ]..sort(_bySpan);
-      final undriven = roots.every((r) => r.kind == _RootKind.undriven);
+      final undriven = roots.every((r) => r.kind == ClockRootKind.undriven);
       final names = roots.map(_rootLabel).toSet().toList()..sort();
       final count = pins.length;
       final cells = count == 1 ? '1 register' : '$count registers';
@@ -1325,16 +1655,16 @@ class _Checker {
       ];
       if (pairs.isEmpty) continue;
       final passed = <Cell>{};
-      graph.roots(pin.bit, cells: passed);
+      graph.roots(pin.bit, cells: passed, carried: _carried);
       if (passed.any(reportedMuxes.contains)) continue;
       final key = here.join('|');
       (groups[key] ??= <_ClockPin>[]).add(pin);
-      pairsOf[key] = pairs;
+      pairsOf[key] = [for (final (a, b) in pairs) (_display(a), _display(b))];
     }
     final keys = groups.keys.toList()..sort();
     for (final key in keys) {
       final pins = groups[key]!;
-      final names = key.split('|');
+      final names = key.split('|').map(_display).toList()..sort();
       final spans = <CdcSourceSpan>[
         for (final p in pins)
           if (CdcSourceSpan.parse(p.cell.attributes['src'])
@@ -1368,30 +1698,30 @@ class _Checker {
   }
 
   String _rootLabel(_Root r) => switch (r.kind) {
-    _RootKind.blackBox => '`${_vivado(r.cell!.name)}/${r.pin}`',
-    _RootKind.constant => 'a constant ${r.name}',
-    _RootKind.coveredMux => '`${_vivado(r.name)}`',
+    ClockRootKind.blackBox => '`${_vivado(r.cell!.name)}/${r.pin}`',
+    ClockRootKind.constant => 'a constant ${r.name}',
+    ClockRootKind.coveredMux => '`${_vivado(r.name)}`',
     _ => '`${r.name}`',
   };
 
   String _rootPhrase(_Root r) => switch (r.kind) {
-    _RootKind.port => 'port `${r.name}`, which no create_clock declares',
-    _RootKind.undriven => '`${r.name}`, which nothing drives',
-    _RootKind.constant => 'a constant ${r.name}',
-    _RootKind.register => 'the output of register `${r.name}`',
-    _RootKind.blackBox =>
+    ClockRootKind.port => 'port `${r.name}`, which no create_clock declares',
+    ClockRootKind.undriven => '`${r.name}`, which nothing drives',
+    ClockRootKind.constant => 'a constant ${r.name}',
+    ClockRootKind.register => 'the output of register `${r.name}`',
+    ClockRootKind.blackBox =>
       'pin ${r.pin} of `${_vivado(r.cell!.name)}` (${r.cell!.type}), a black '
           'box LintCrux does not see into',
-    _RootKind.logic => '`${r.name}`, the output of a ${r.cell!.type} cell',
-    _RootKind.coveredMux => '`${_vivado(r.name)}`',
+    ClockRootKind.logic => '`${r.name}`, the output of a ${r.cell!.type} cell',
+    ClockRootKind.coveredMux => '`${_vivado(r.name)}`',
   };
 
   static String _advice(Set<_Root> roots) {
-    if (roots.any((r) => r.kind == _RootKind.register)) {
+    if (roots.any((r) => r.kind == ClockRootKind.register)) {
       return 'A clock divided by a register needs a create_generated_clock '
           'on the register output.';
     }
-    if (roots.any((r) => r.kind == _RootKind.blackBox)) {
+    if (roots.any((r) => r.kind == ClockRootKind.blackBox)) {
       return 'A create_clock or create_generated_clock on the black box '
           'output declares it.';
     }
@@ -1403,7 +1733,8 @@ class _Checker {
   /// engine puts on its own finding for the same clock.
   static String? _mergeKeyFor(_Root? root) {
     if (root == null) return null;
-    if (root.kind != _RootKind.port && root.kind != _RootKind.undriven) {
+    if (root.kind != ClockRootKind.port &&
+        root.kind != ClockRootKind.undriven) {
       return null;
     }
     final name = root.name;

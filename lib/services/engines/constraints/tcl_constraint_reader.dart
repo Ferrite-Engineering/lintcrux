@@ -865,6 +865,7 @@ class TclConstraintReader implements ConstraintLineReader {
           ? _objects(a.value('-of_objects')!, null, stage)
           : null,
       scope: _scope,
+      includeGeneratedClocks: a.has('-include_generated_clocks'),
     );
     stage.queries.add(q);
     return ObjectList(queries: [q]);
@@ -1486,5 +1487,6 @@ extension on ObjectQuery {
     ofObjects: ofObjects,
     scope: scope,
     checkedAsEntries: true,
+    includeGeneratedClocks: includeGeneratedClocks,
   );
 }

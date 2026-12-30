@@ -1,0 +1,487 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "BUFG": {
+      "attributes": {
+        "blackbox": "00000000000000000000000000000001",
+        "src": "xilinx_mmcm_bb.v:8.1-9.10"
+      },
+      "ports": {
+        "I": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "O": {
+          "direction": "output",
+          "bits": [ 3 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "I": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:8.20-8.21"
+          }
+        },
+        "O": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:8.30-8.31"
+          }
+        }
+      }
+    },
+    "BUFGMUX": {
+      "attributes": {
+        "blackbox": "00000000000000000000000000000001",
+        "src": "xilinx_mmcm_bb.v:12.1-13.10"
+      },
+      "ports": {
+        "O": {
+          "direction": "output",
+          "bits": [ 2 ]
+        },
+        "I0": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "I1": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "S": {
+          "direction": "input",
+          "bits": [ 5 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "I0": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:12.33-12.35"
+          }
+        },
+        "I1": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:12.43-12.45"
+          }
+        },
+        "O": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:12.24-12.25"
+          }
+        },
+        "S": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:12.53-12.54"
+          }
+        }
+      }
+    },
+    "MMCME2_BASE": {
+      "attributes": {
+        "blackbox": "00000000000000000000000000000001",
+        "src": "xilinx_mmcm_bb.v:4.1-5.10"
+      },
+      "ports": {
+        "CLKIN1": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "CLKFBIN": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "CLKFBOUT": {
+          "direction": "output",
+          "bits": [ 4 ]
+        },
+        "CLKOUT0": {
+          "direction": "output",
+          "bits": [ 5 ]
+        },
+        "CLKOUT1": {
+          "direction": "output",
+          "bits": [ 6 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "CLKFBIN": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:4.41-4.48"
+          }
+        },
+        "CLKFBOUT": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:4.57-4.65"
+          }
+        },
+        "CLKIN1": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:4.27-4.33"
+          }
+        },
+        "CLKOUT0": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:4.74-4.81"
+          }
+        },
+        "CLKOUT1": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "xilinx_mmcm_bb.v:4.90-4.97"
+          }
+        }
+      }
+    },
+    "mmcm_clocks": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "mmcm_clocks.sv:22.1-39.10"
+      },
+      "ports": {
+        "clk_in": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "sel": {
+          "direction": "input",
+          "bits": [ 4, 5 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 6, 7 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 8, 9 ]
+        }
+      },
+      "cells": {
+        "$procdff$3": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:38.3-38.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 10 ],
+            "D": [ 7 ],
+            "Q": [ 9 ]
+          }
+        },
+        "$procdff$4": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:34.3-34.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 11 ],
+            "D": [ 6 ],
+            "Q": [ 8 ]
+          }
+        },
+        "u_mux": {
+          "hide_name": 0,
+          "type": "BUFGMUX",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:33.11-33.61"
+          },
+          "port_directions": {
+            "I0": "input",
+            "I1": "input",
+            "O": "output",
+            "S": "input"
+          },
+          "connections": {
+            "I0": [ 12 ],
+            "I1": [ 13 ],
+            "O": [ 11 ],
+            "S": [ 4 ]
+          }
+        },
+        "u_mux_b": {
+          "hide_name": 0,
+          "type": "BUFGMUX",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:37.11-37.64"
+          },
+          "port_directions": {
+            "I0": "input",
+            "I1": "input",
+            "O": "output",
+            "S": "input"
+          },
+          "connections": {
+            "I0": [ 12 ],
+            "I1": [ 3 ],
+            "O": [ 10 ],
+            "S": [ 5 ]
+          }
+        },
+        "u_wiz": {
+          "hide_name": 0,
+          "type": "$scopeinfo",
+          "parameters": {
+            "TYPE": "module"
+          },
+          "attributes": {
+            "cell_module_not_derived": "00000000000000000000000000000001",
+            "cell_src": "mmcm_clocks.sv:30.13-30.71",
+            "module": "clk_wiz_0",
+            "module_src": "mmcm_clocks.sv:5.1-20.10"
+          },
+          "port_directions": {
+          },
+          "connections": {
+          }
+        },
+        "u_wiz.u_buf1": {
+          "hide_name": 0,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+            "hdlname": "u_wiz u_buf1",
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:18.8-18.53"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 14 ],
+            "O": [ 12 ]
+          }
+        },
+        "u_wiz.u_buf2": {
+          "hide_name": 0,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+            "hdlname": "u_wiz u_buf2",
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:19.8-19.53"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 15 ],
+            "O": [ 13 ]
+          }
+        },
+        "u_wiz.u_mmcm": {
+          "hide_name": 0,
+          "type": "MMCME2_BASE",
+          "parameters": {
+          },
+          "attributes": {
+            "hdlname": "u_wiz u_mmcm",
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "mmcm_clocks.sv:11.15-17.4"
+          },
+          "port_directions": {
+            "CLKFBIN": "input",
+            "CLKFBOUT": "output",
+            "CLKIN1": "input",
+            "CLKOUT0": "output",
+            "CLKOUT1": "output"
+          },
+          "connections": {
+            "CLKFBIN": [ 16 ],
+            "CLKFBOUT": [ 16 ],
+            "CLKIN1": [ 2 ],
+            "CLKOUT0": [ 14 ],
+            "CLKOUT1": [ 15 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\q[0:0]": {
+          "hide_name": 1,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:34.3-34.42"
+          }
+        },
+        "$0\\q[1:1]": {
+          "hide_name": 1,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:38.3-38.42"
+          }
+        },
+        "bclk": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:29.27-29.31"
+          }
+        },
+        "clk1": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:29.9-29.13"
+          }
+        },
+        "clk2": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:29.15-29.19"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:24.24-24.29"
+          }
+        },
+        "clk_in": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:23.24-23.30"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 6, 7 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:26.24-26.25"
+          }
+        },
+        "mclk": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:29.21-29.25"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 8, 9 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:27.24-27.25"
+          }
+        },
+        "sel": {
+          "hide_name": 0,
+          "bits": [ 4, 5 ],
+          "attributes": {
+            "src": "mmcm_clocks.sv:25.24-25.27"
+          }
+        },
+        "u_wiz.clk_in1": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "u_wiz clk_in1",
+            "src": "mmcm_clocks.sv:6.18-6.25"
+          }
+        },
+        "u_wiz.clk_out1": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "hdlname": "u_wiz clk_out1",
+            "src": "mmcm_clocks.sv:7.18-7.26"
+          }
+        },
+        "u_wiz.clk_out1_clk_wiz_0": {
+          "hide_name": 0,
+          "bits": [ 14 ],
+          "attributes": {
+            "hdlname": "u_wiz clk_out1_clk_wiz_0",
+            "src": "mmcm_clocks.sv:10.9-10.27"
+          }
+        },
+        "u_wiz.clk_out2": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "hdlname": "u_wiz clk_out2",
+            "src": "mmcm_clocks.sv:8.18-8.26"
+          }
+        },
+        "u_wiz.clk_out2_clk_wiz_0": {
+          "hide_name": 0,
+          "bits": [ 15 ],
+          "attributes": {
+            "hdlname": "u_wiz clk_out2_clk_wiz_0",
+            "src": "mmcm_clocks.sv:10.29-10.47"
+          }
+        },
+        "u_wiz.clkfbout_clk_wiz_0": {
+          "hide_name": 0,
+          "bits": [ 16 ],
+          "attributes": {
+            "hdlname": "u_wiz clkfbout_clk_wiz_0",
+            "src": "mmcm_clocks.sv:10.49-10.67"
+          }
+        }
+      }
+    }
+  }
+}

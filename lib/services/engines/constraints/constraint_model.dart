@@ -112,6 +112,7 @@ class ObjectQuery {
     this.ofObjects,
     this.scope = '',
     this.checkedAsEntries = false,
+    this.includeGeneratedClocks = false,
   });
 
   /// The command (`get_ports`, `all_inputs`, ...), or the empty string for a
@@ -154,6 +155,10 @@ class ObjectQuery {
   /// [ConstraintEntry] (an XDC `PACKAGE_PIN`), so the pin checks judge those
   /// names and the object check judges only its wildcard patterns.
   final bool checkedAsEntries;
+
+  /// `-include_generated_clocks` on a `get_clocks`: the query also names
+  /// every clock generated from the clocks its patterns match.
+  final bool includeGeneratedClocks;
 
   /// 1-based line of the query command (or the bare name).
   final int line;

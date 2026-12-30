@@ -244,6 +244,33 @@ void main() {
       expect(m2('$oneWay$back'), isEmpty);
     });
 
+    test('m1: a clock group LintCrux cannot resolve still gives one finding '
+        'per pin, with the note', () {
+      final findings = run('mii_clocks', [
+        tclFile(
+          'mii_clocks.xdc',
+          '${fixtureText('mii_clocks.xdc')}'
+              'set_clock_groups -asynchronous '
+              '-group [get_clocks -of_objects [get_pins u_gmux/O]]\n',
+        ),
+      ]);
+      // Which clock reaches a pin does not depend on a clock group; only the
+      // check of m2, which needs the group, is left out.
+      expect(summarize(findings), [
+        'clock-coverage-incomplete|mii_clocks.xdc|4',
+        'clock-mux-unclocked-input|mii_clocks.sv|17',
+        'clock-mux-unclocked-input|mii_clocks.sv|17',
+        'clock-mux-unclocked-input|mii_clocks.sv|18',
+        'clock-mux-unclocked-input|mii_clocks.sv|18',
+      ]);
+      final note = findings.singleWhere(
+        (f) => f.ruleId == ConstraintRuleIds.clockCoverageIncomplete,
+      );
+      expect(note.message, contains('mii_clocks.xdc:4'));
+      expect(note.message, contains('-of_objects'));
+      expect(note.message, isNot(contains('which clock reaches')));
+    });
+
     test('m1: declaring the four pins clears them and leaves the tree '
         'unrelated', () {
       final findings = run('mii_clocks', [
@@ -338,6 +365,114 @@ void main() {
       expect(f.message, contains('port `clk_in`'));
       expect(f.extra[MergeKey.rawKey], 'unconstrained/clock:clk_in');
     });
+  });
+
+  group('gated_clocks.sv: clocks gated through a multiplexed enable', () {
+    test('g1 to g3 silent, g4 a multiplexer between clk_a and div', () {
+      final findings = run('gated_clocks', [
+        tclFile(
+          'gated.sdc',
+          'create_clock -name clk_a -period 10 '
+              '[get_ports clk_a]\n',
+        ),
+      ]);
+      // g4: the `assign dmux = sel ? clk_a : div;` of line 41.
+      expect(summarize(findings), ['clock-mux-in-fabric|gated_clocks.sv|41']);
+      final f = findings.single;
+      expect(f.extra['mux_inputs'], ['`clk_a`', '`div`']);
+      expect(f.extra['mux_select'], ['`sel`']);
+    });
+  });
+
+  group('mmcm_clocks.sv: clocks an MMCM derives', () {
+    const mmcmClocks =
+        'create_clock -name clk_in -period 10 [get_ports clk_in]\n'
+        'create_clock -name clk_b -period 8 [get_ports clk_b]\n';
+    List<ConstraintFinding> mmcm(String extra) =>
+        run('mmcm_clocks', [tclFile('mmcm.xdc', '$mmcmClocks$extra')]);
+    List<String> p(String extra) => summarize(mmcm(extra));
+
+    test('p1 and p2: each BUFGMUX between clocks nothing relates, named as '
+        'Vivado names them', () {
+      final findings = mmcm('');
+      expect(summarize(findings), [
+        'clock-mux-unconstrained|mmcm_clocks.sv|33',
+        'clock-mux-unconstrained|mmcm_clocks.sv|37',
+      ]);
+      final byMux = {
+        for (final f in findings) f.extra['clock_mux']: f.extra['clocks'],
+      };
+      expect(byMux, {
+        'u_mux': ['clk_out1_clk_wiz_0', 'clk_out2_clk_wiz_0'],
+        'u_mux_b': ['clk_b', 'clk_out1_clk_wiz_0'],
+      });
+    });
+
+    test('p1: a clock group in Vivado names for the derived clocks covers '
+        'it', () {
+      expect(
+        p(
+          'set_clock_groups -logically_exclusive '
+          '-group clk_out1_clk_wiz_0 -group clk_out2_clk_wiz_0\n',
+        ),
+        ['clock-mux-unconstrained|mmcm_clocks.sv|37'],
+      );
+      expect(
+        p(
+          'set_clock_groups -logically_exclusive '
+          '-group [get_clocks clk_out1*] -group [get_clocks clk_out2*]\n',
+        ),
+        ['clock-mux-unconstrained|mmcm_clocks.sv|37'],
+      );
+    });
+
+    test('p1: the derived clocks by MMCM pin cover it too', () {
+      expect(
+        p(
+          'set_clock_groups -physically_exclusive '
+          '-group [get_clocks u_wiz/u_mmcm/CLKOUT0] '
+          '-group [get_clocks u_wiz/u_mmcm/CLKOUT1]\n',
+        ),
+        ['clock-mux-unconstrained|mmcm_clocks.sv|37'],
+      );
+    });
+
+    test('p2: -include_generated_clocks brings in the derived clocks', () {
+      expect(
+        p(
+          'set_clock_groups -asynchronous '
+          '-group [get_clocks -include_generated_clocks clk_in] '
+          '-group [get_clocks clk_b]\n',
+        ),
+        ['clock-mux-unconstrained|mmcm_clocks.sv|33'],
+      );
+      // Without it the group holds clk_in alone, which reaches no BUFGMUX.
+      expect(p('set_clock_groups -asynchronous -group clk_in -group clk_b\n'), [
+        'clock-mux-unconstrained|mmcm_clocks.sv|33',
+        'clock-mux-unconstrained|mmcm_clocks.sv|37',
+      ]);
+    });
+
+    test('a group naming no clock LintCrux knows: the note, and no relation '
+        'judged', () {
+      final findings = mmcm(
+        'set_clock_groups -asynchronous -group clk_out9 -group clk_b\n',
+      );
+      expect(summarize(findings), ['clock-coverage-incomplete|mmcm.xdc|3']);
+      expect(findings.single.message, contains('`clk_out9`'));
+    });
+  });
+
+  test('a design past the walk limit gets only the note', () {
+    final findings = checkClockCoverage(
+      module: flatModule('i60_clocks'),
+      files: [tclFile('i60_clocks.sdc', fixtureText('i60_clocks.sdc'))],
+      maxWalkSteps: 3,
+    );
+    expect(summarize(findings), ['clock-coverage-incomplete|i60_clocks.sdc|1']);
+    expect(findings.single.severity, Severity.note);
+    expect(findings.single.message, contains('limit of 3 '));
+    expect(findings.single.extra['walk_limit'], 3);
   });
 
   test('the primitive table covers the clock pins of the primitives it '

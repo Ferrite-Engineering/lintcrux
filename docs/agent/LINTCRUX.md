@@ -189,9 +189,12 @@ a register; the message names where its clock comes from),
 `constraints/undriven-clock`, `constraints/clock-mux-in-fabric`,
 `constraints/clock-mux-unclocked-input`, `constraints/clock-mux-unconstrained`
 and `constraints/multiple-clocks`. A `constraints/clock-coverage-incomplete`
-note means a clock constraint could not be resolved to objects of the design,
-so only the fabric multiplexer and the undriven clock were checked: no
-`no-clock` finding then is not a pass. When the checkrtl engine also runs, it
+note means a constraint could not be resolved. When it is a clock source,
+only the fabric multiplexer and the undriven clock were checked: no
+`no-clock` finding then is not a pass. When it is a clock group or false
+path, `multiple-clocks` and `clock-mux-unconstrained` were not checked, so
+their absence is not a pass. Clocks an MMCM or PLL derives carry Vivado's
+names (`clk_out1_clk_wiz_0`). When the checkrtl engine also runs, it
 reads the project's `.sdc` files (not its `.xdc` files), and a clock both
 engines find undeclared is shown once.
 

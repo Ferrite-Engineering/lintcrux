@@ -2961,9 +2961,15 @@ between two clocks with neither one generated clock per input, related, nor
 a clock group or false paths both ways between the input clocks) and
 `constraints/multiple-clocks` (a clock pin two unrelated clocks reach, when
 no multiplexer finding covers it). `constraints/clock-coverage-incomplete` is
-a note: a clock constraint given by a `-filter` or `-of_objects` LintCrux
-cannot resolve, so only the fabric multiplexer and the undriven clock were
-checked. Vendor primitives are black boxes; the clock checks know the clock
+a note. For a clock source or generated clock target given by a `-filter` or
+`-of_objects` LintCrux cannot resolve, only the fabric multiplexer and the
+undriven clock were checked. For a clock group or clock-to-clock false path
+it cannot resolve to clocks (the same queries, a name that matches no clock
+it knows, or a name two derived clocks share), every check ran except the
+ones that need relations: `multiple-clocks`, `clock-mux-unconstrained` and
+the fabric multiplexer's advice about the constraints. A design whose clock
+tree passes the walk limit (`kMaxClockWalkSteps`) gets the note alone.
+Vendor primitives are black boxes; the clock checks know the clock
 pins of the Xilinx clock buffers, multiplexers, MMCMs and PLLs that
 `kXilinxClockPrimitives` lists, and a clock stops at any other black box.
 When the checkrtl engine runs too, it gets each `.sdc` file of the project as
@@ -3089,8 +3095,16 @@ nextpnr does with the file: error, warning or silence).
   generated clock per BUFGMUX input on its `O` pin, in a
   `set_clock_groups -physically_exclusive`, is all the multiplexer needs.
   False paths relate two clocks only in both directions. An MMCM or PLL
-  output carries a clock derived from its input (named `<cell>/<pin>`); a
-  BUFR, BUFGCE_DIV or any other black box stops a clock.
+  output carries a clock derived from its input, named as Vivado names it,
+  after the net on the output pin (`clk_out1_clk_wiz_0`), which a clock
+  group or false path may also write as `<cell>/<pin>`
+  (`u_wiz/u_mmcm/CLKOUT0`); `get_clocks -include_generated_clocks clk_in`
+  adds the clocks derived and generated from `clk_in`. A BUFR, BUFGCE_DIV or
+  any other black box stops a clock.
+- A clock gated in logic is followed back through the input that carries a
+  clock only, so a multiplexer on the enable side
+  (`clk & (mode ? en_a : en_b)`) is not a clock multiplexer. When no input
+  of the gate carries a declared clock, every input is followed.
 - A multiplexer behind one with an unclocked input is not reported again,
   and neither is a register behind it.
 
@@ -3117,8 +3131,8 @@ Open Core, no gating: these are correctness checks. Identical under both
 | Design object names, name matching, filters, the loop finder | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_design_test.dart` |
 | Object matching, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_object_matching_mutation_test.dart` |
 | An XDC over a real netlist: missing net, I/O delay summary, loop | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_tcl_live_test.dart` |
-| Clock coverage over recorded netlists: every case of the clock fixtures, groups, generated clocks, false paths, the unresolved note | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_test.dart` |
-| Clock propagation and clock relation, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_mutation_test.dart` |
+| Clock coverage over recorded netlists: every case of the clock fixtures, groups, generated clocks, MMCM-derived clocks by Vivado name, by pin and with `-include_generated_clocks`, false paths, gated clocks, the unresolved note for sources and for relations, the walk limit | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_test.dart` |
+| Clock propagation, clock relation, the source kind (undriven or port), the clock multiplexer test, the clock path through a gate and the suppression behind an unclocked multiplexer, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_mutation_test.dart` |
 | The flattened second elaboration, at the RTL lines | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_engine_test.dart` |
 | The clock fixtures over a real Yosys | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_clocks_live_test.dart` |
 | checkrtl gets the project SDC as `-sdc`; the unconstrained-clock merge key, mutation proof | `[Coverage: UNIT]` | `test/services/engines/checkrtl/checkrtl_engine_test.dart`, `test/services/engines/checkrtl/checkrtl_mapping_mutation_test.dart` |

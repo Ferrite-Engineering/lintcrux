@@ -818,7 +818,7 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'constraints/multiple-clocks':
       "A register's clock pin is reached by two clocks with no set_clock_groups or set_false_path in both directions between them.",
   'constraints/clock-coverage-incomplete':
-      'A clock, generated clock, clock group or false path is given by a query LintCrux cannot resolve (a -filter or an -of_objects), so only the clock checks that need no constraint were made.',
+      'A clock constraint LintCrux cannot resolve (a -filter or -of_objects query, a clock name that matches no clock it knows) or a clock tree past its walk limit left some clock checks unmade; the note says which.',
   'constraints/no-top-module':
       'Constraint files are listed but no top module is set, so there are no ports to check them against.',
   'constraints/unsupported-sources':

@@ -108,6 +108,20 @@ void main() {
       expect(g.groups.first.queries.single.patterns, ['clk_a', 'clk_b']);
       expect(g.groups.first.queries.single.kind, ConstraintObjectKind.clock);
       expect(g.groups[1].queries.single.command, 'get_clocks');
+      expect(g.groups[1].queries.single.includeGeneratedClocks, isFalse);
+    });
+
+    test('get_clocks keeps -include_generated_clocks', () {
+      final r = _sdc(
+        'set_clock_groups -asynchronous '
+        '-group [get_clocks -include_generated_clocks clk_in] '
+        '-group [get_clocks clk_b]\n',
+      );
+      expect(r.unparsed, isEmpty);
+      final g = r.clockGroups.single;
+      expect(g.groups.first.queries.single.includeGeneratedClocks, isTrue);
+      expect(g.groups.first.queries.single.patterns, ['clk_in']);
+      expect(g.groups[1].queries.single.includeGeneratedClocks, isFalse);
     });
 
     test('set_false_path: -from, -to and each -through in order', () {

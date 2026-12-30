@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Mutation proof for the clock coverage checks (standing rule 8): which clock
-// reaches a clock pin (propagation through logic and clock primitives), and
-// whether two clocks are related (clock groups, false paths both ways).
+// reaches a clock pin (propagation through logic and clock primitives),
+// whether two clocks are related (clock groups, false paths both ways), what
+// a clock pin's source is (an undriven net or a port), which multiplexer in
+// logic is a clock multiplexer, which cells are on a clock path, and the
+// suppression behind a clock-buffer multiplexer with an unclocked input.
 //
 // Each oracle states the right answer for one recorded netlist and one
 // constraint text, read off the fixture's RTL and the constraint text by
@@ -86,8 +89,46 @@ List<String> _oracle(_Check check) {
     'multiple-clocks|more_clocks.sv|13',
     'no-clock|more_clocks.sv|18',
   ]);
+  expectFindings(
+    'gated clocks: only g4 is a clock multiplexer',
+    'gated_clocks',
+    tclFile(
+      'gated.sdc',
+      'create_clock -name clk_a -period 10 [get_ports clk_a]\n',
+    ),
+    ['clock-mux-in-fabric|gated_clocks.sv|41'],
+  );
+  expectFindings(
+    'mmcm outputs related by their Vivado names',
+    'mmcm_clocks',
+    tclFile('mmcm.xdc', _mmcmGrouped),
+    ['clock-mux-unconstrained|mmcm_clocks.sv|37'],
+  );
+  expectFindings(
+    'mii with a clock group LintCrux cannot resolve',
+    'mii_clocks',
+    tclFile(
+      'mii_clocks.xdc',
+      '${fixtureText('mii_clocks.xdc')}'
+          'set_clock_groups -asynchronous '
+          '-group [get_clocks -of_objects [get_pins u_gmux/O]]\n',
+    ),
+    [
+      'clock-coverage-incomplete|mii_clocks.xdc|4',
+      'clock-mux-unclocked-input|mii_clocks.sv|17',
+      'clock-mux-unclocked-input|mii_clocks.sv|17',
+      'clock-mux-unclocked-input|mii_clocks.sv|18',
+      'clock-mux-unclocked-input|mii_clocks.sv|18',
+    ],
+  );
   return problems;
 }
+
+const _mmcmGrouped =
+    'create_clock -name clk_in -period 10 [get_ports clk_in]\n'
+    'create_clock -name clk_b -period 8 [get_ports clk_b]\n'
+    'set_clock_groups -logically_exclusive '
+    '-group clk_out1_clk_wiz_0 -group clk_out2_clk_wiz_0\n';
 
 List<ConstraintFinding> _real(Module m, List<ParsedConstraintFile> f) =>
     checkClockCoverage(module: m, files: f);
@@ -115,6 +156,28 @@ void main() {
       files: f,
       propagates: (c) => !c.type.startsWith(r'$'),
     ),
+    'an undriven clock read as a port': (m, f) => checkClockCoverage(
+      module: m,
+      files: f,
+      classifyRoot: (k) => k == ClockRootKind.undriven ? ClockRootKind.port : k,
+    ),
+    'a port read as an undriven clock': (m, f) => checkClockCoverage(
+      module: m,
+      files: f,
+      classifyRoot: (k) => k == ClockRootKind.port ? ClockRootKind.undriven : k,
+    ),
+    'every multiplexer on a clock path is a clock multiplexer': (m, f) =>
+        checkClockCoverage(module: m, files: f, isClockMux: (_, _) => true),
+    'no multiplexer in logic is a clock multiplexer': (m, f) =>
+        checkClockCoverage(module: m, files: f, isClockMux: (_, _) => false),
+    'nothing behind an unclocked multiplexer is covered': (m, f) =>
+        checkClockCoverage(
+          module: m,
+          files: f,
+          coverBehindUnclockedMux: false,
+        ),
+    'the clock path follows every input of a gate': (m, f) =>
+        checkClockCoverage(module: m, files: f, clockAwareCone: false),
   };
   for (final MapEntry(key: name, value: mutant) in mutants.entries) {
     test('the oracle rejects: $name', () {
