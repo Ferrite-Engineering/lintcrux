@@ -197,7 +197,7 @@ void main() {
     await pump(tester, withProject: false);
     final l10n = L10N.of(tester.element(find.byType(ProjectRuleToggles)));
     expect(find.text(l10n.engineConfigProjectRulesNoProject), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(4));
+    expect(find.byType(Switch), findsNWidgets(6));
     for (final s in tester.widgetList<Switch>(find.byType(Switch))) {
       expect(s.onChanged, isNull);
     }
@@ -328,6 +328,49 @@ void main() {
     });
   });
 
+  testWidgets('a switch per netlist rule, lintcrux#63 rules included', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.byType(Switch), findsNWidgets(6));
+    expect(find.text('netlist/iob-flop'), findsOneWidget);
+    expect(find.text('netlist/sync-in-srl'), findsOneWidget);
+  });
+
+  testWidgets('the target family pop-up writes the netlist targetFamily '
+      'option and removes it again', (tester) async {
+    final container = await pump(tester);
+    final l10n = L10N.of(tester.element(find.byType(ProjectRuleToggles)));
+    final picker = find.byKey(const ValueKey('projectRule-targetFamily'));
+    expect(
+      find.descendant(
+        of: picker,
+        matching: find.text(l10n.engineConfigTargetFamilyNone),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.engineConfigTargetFamilyXilinx).last);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(onDisk()['perEngineOptions'], <String, Object?>{
+      'verilator': <String, Object?>{'wall': true},
+      'netlist': <String, Object?>{'targetFamily': 'xilinx'},
+    });
+
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.engineConfigTargetFamilyNone).last);
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(onDisk()['perEngineOptions'], <String, Object?>{
+      'verilator': <String, Object?>{'wall': true},
+    });
+    expect(tester.takeException(), isNull);
+  });
+
   group('locale sweep', () {
     for (final locale in const [
       Locale('en'),
@@ -350,6 +393,10 @@ void main() {
           l10n.engineConfigStrobeNamesHelp,
           l10n.engineConfigEnableFanOutLabel,
           l10n.engineConfigEnableFanOutHelp(4),
+          l10n.engineConfigRuleIobFlopHelp,
+          l10n.engineConfigRuleSyncInSrlHelp,
+          l10n.engineConfigTargetFamilyLabel,
+          l10n.engineConfigTargetFamilyHelp,
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
           expect(text, isNot(contains('—')), reason: 'no em dashes');

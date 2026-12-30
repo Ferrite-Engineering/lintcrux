@@ -36,7 +36,14 @@ import 'package:lintcrux/services/engines/yosys/yosys_json_pull_reader.dart';
 /// Malformed or truncated input throws [FormatException].
 class CdcNetlistReader {
   /// Creates a reader. No state; instances are interchangeable.
-  const CdcNetlistReader();
+  ///
+  /// [keepNetSource] also keeps each net's `src` attribute, where the RTL
+  /// declares it: what the netlist engine's rules locate a port or a flop's
+  /// declaration by. The CDC analysis does not read it.
+  const CdcNetlistReader({this.keepNetSource = false});
+
+  /// Whether each net's `src` attribute is kept as well as `ASYNC_REG`.
+  final bool keepNetSource;
 
   /// Reads the netlist in [file].
   NetlistModel readFile(File file, {String? topModule}) {
@@ -45,6 +52,7 @@ class CdcNetlistReader {
       return _NetlistBuilder(
         JsonPullReader(FileJsonChunks(handle)),
         topModule,
+        keepNetSource: keepNetSource,
       ).read();
     } finally {
       handle.closeSync();
@@ -55,16 +63,20 @@ class CdcNetlistReader {
   ///
   /// Used when Yosys's output reached the engine as a string; the string is
   /// encoded a slice at a time, so no second full-size copy is made.
-  NetlistModel readString(String json, {String? topModule}) =>
-      _NetlistBuilder(JsonPullReader(StringJsonChunks(json)), topModule).read();
+  NetlistModel readString(String json, {String? topModule}) => _NetlistBuilder(
+    JsonPullReader(StringJsonChunks(json)),
+    topModule,
+    keepNetSource: keepNetSource,
+  ).read();
 }
 
 /// Builds the [NetlistModel] from the token stream.
 class _NetlistBuilder {
-  _NetlistBuilder(this._json, this._topModule);
+  _NetlistBuilder(this._json, this._topModule, {required this.keepNetSource});
 
   final JsonPullReader _json;
   final String? _topModule;
+  final bool keepNetSource;
 
   /// One [NetBit] per net id, shared by every reference to that id.
   final List<NetBit?> _netBits = <NetBit?>[];
@@ -252,11 +264,12 @@ class _NetlistBuilder {
 
   /// A net's attributes, keeping `ASYNC_REG` (in any case) only: the one
   /// the analysis reads, to tell a marked synchronizer stage. Yosys keeps it
-  /// on the net the RTL declared rather than on the flop.
+  /// on the net the RTL declared rather than on the flop. With
+  /// [keepNetSource], `src` too.
   Map<String, String> _readAsyncRegOnly() {
     Map<String, String>? kept;
     _json.readObject((key) {
-      if (key.toLowerCase() == 'async_reg') {
+      if (key.toLowerCase() == 'async_reg' || (keepNetSource && key == 'src')) {
         (kept ??= <String, String>{})[key] = _json.readScalarAsString();
       } else {
         _json.skipValue();

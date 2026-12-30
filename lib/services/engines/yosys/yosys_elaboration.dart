@@ -85,6 +85,11 @@ final class DesignElaborationFailed extends DesignElaboration {
 /// [DesignElaborated.netlistFile] is that file and [DesignElaborated.rawJson]
 /// is empty. The caller removes the file. A run that fails leaves none.
 ///
+/// [allowUndefinedModules] keeps an instance of a module no source defines
+/// (a vendor primitive such as `ODDR`) as a black-box cell of its own type
+/// instead of failing (`YosysRunRequest.allowUndefinedModules`). The
+/// built-in reader honours it; yosys-slang still refuses an unknown module.
+///
 /// Throws the engine exception [yosysRunException] builds for every outcome
 /// that says nothing about the design.
 Future<DesignElaboration> elaborateDesign(
@@ -97,6 +102,7 @@ Future<DesignElaboration> elaborateDesign(
   YosysFrontend frontend = YosysFrontend.verilog,
   List<String> slangOptions = const <String>[],
   bool keepNetlist = false,
+  bool allowUndefinedModules = false,
 }) async {
   final executable = yosysExecutableFor(
     request.binary,
@@ -119,6 +125,7 @@ Future<DesignElaboration> elaborateDesign(
     frontend: frontend,
     slangOptions: slangOptions,
     parameters: request.parameters,
+    allowUndefinedModules: allowUndefinedModules,
   );
   final result = keepNetlist
       ? await runner.runKeepingJson(yosysRequest)

@@ -1,7 +1,11 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:lintcrux/services/engines/netlist/sync_in_srl_rule.dart';
 import 'package:meta/meta.dart';
+
+export 'package:lintcrux/services/engines/netlist/sync_in_srl_rule.dart'
+    show NetlistTargetFamily;
 
 /// Which netlist a rule reads.
 ///
@@ -20,12 +24,21 @@ enum NetlistStage {
   /// the flip-flop's EN pin. For rules about registers, resets and enables.
   /// No `opt_merge`: two equal expressions stay two nets, as written.
   flattened,
+
+  /// After the project's target family's synthesis (`synth_xilinx
+  /// -flatten`) on top of [flattened]: the design mapped to the family's
+  /// cells. Slow, so only a rule that needs mapped cells reads it.
+  mapped,
 }
 
 /// A rule of the `netlist` engine.
 @immutable
 class NetlistRule {
-  const NetlistRule._(this.name, this.stage);
+  const NetlistRule._(
+    this.name,
+    this.stage, {
+    this.alsoReads = const <NetlistStage>[],
+  });
 
   /// The rule's name after the `netlist/` prefix, as the project config and
   /// the rule database spell it.
@@ -33,6 +46,13 @@ class NetlistRule {
 
   /// The netlist it reads.
   final NetlistStage stage;
+
+  /// Earlier netlists of the same run it reads as well (`sync-in-srl`
+  /// reads the design before mapping beside the mapped one).
+  final List<NetlistStage> alsoReads;
+
+  /// Every netlist it reads.
+  List<NetlistStage> get reads => <NetlistStage>[...alsoReads, stage];
 
   /// The engine-namespaced id findings carry: `netlist/<name>`.
   String get id => '${NetlistRules.engineId}/$name';
@@ -89,12 +109,30 @@ abstract final class NetlistRules {
     NetlistStage.flattened,
   );
 
+  /// `netlist/iob-flop`: a top-level data pin that does not reach, or come
+  /// straight from, a flop the I/O tile can hold (lintcrux#63).
+  static const NetlistRule iobFlop = NetlistRule._(
+    'iob-flop',
+    NetlistStage.flattened,
+  );
+
+  /// `netlist/sync-in-srl`: a synchronizer flop the target family's
+  /// synthesis packed into a shift-register LUT (lintcrux#63). Needs
+  /// [targetFamilyOption].
+  static const NetlistRule syncInSrl = NetlistRule._(
+    'sync-in-srl',
+    NetlistStage.mapped,
+    alsoReads: <NetlistStage>[NetlistStage.flattened],
+  );
+
   /// Every rule, in the order findings are reported.
   static const List<NetlistRule> all = <NetlistRule>[
     initialValue,
     unresetControl,
     strobeFromLogic,
     enableFromLogic,
+    iobFlop,
+    syncInSrl,
   ];
 
   /// The per-engine option that lists the signal-name patterns of
@@ -104,6 +142,24 @@ abstract final class NetlistRules {
   /// The per-engine option that holds the fan-out threshold of
   /// [enableFromLogic]; absent means `EnableFromLogicRule.defaultThreshold`.
   static const String enableFanOutOption = 'enableFanOut';
+
+  /// The per-engine option naming the technology family the design is
+  /// synthesized for, which `sync-in-srl` maps it to: `"xilinx"`.
+  static const String targetFamilyOption = 'targetFamily';
+
+  /// The target family [options] names: `(family, null)` for a known one,
+  /// `(null, raw)` for a value that names none (`raw` as written, or `null`
+  /// when the option is absent).
+  static (NetlistTargetFamily?, Object?) targetFamilyFrom(
+    Map<String, Object?> options,
+  ) {
+    final raw = options[targetFamilyOption];
+    if (raw is String) {
+      final family = NetlistTargetFamily.byId(raw.trim().toLowerCase());
+      if (family != null) return (family, null);
+    }
+    return (null, raw);
+  }
 
   /// The rule called [name] (`initial-value` or `netlist/initial-value`), or
   /// `null` for a name no rule has.
@@ -161,6 +217,15 @@ class NetlistRuleSelection {
   /// The stages the enabled rules read, in pass order.
   List<NetlistStage> get stages => <NetlistStage>[
     for (final stage in NetlistStage.values)
-      if (enabled.any((r) => r.stage == stage)) stage,
+      if (enabled.any((r) => r.reads.contains(stage))) stage,
   ];
+
+  /// This selection without [rule].
+  NetlistRuleSelection without(NetlistRule rule) => NetlistRuleSelection(
+    <NetlistRule>[
+      for (final r in enabled)
+        if (r != rule) r,
+    ],
+    unknown: unknown,
+  );
 }

@@ -638,6 +638,30 @@
     "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
   },
   "engineConfigOverrideBadge": "재정의됨",
+  "engineConfigRuleIobFlopHelp": "I/O 타일이 담을 수 있는 플롭(IOB 플롭)에 바로 닿지 않거나 그 플롭에서 바로 나오지 않는 최상위 데이터 핀을 각각 보고합니다. 클록 핀과 I/O 프리미티브의 핀은 제외됩니다.",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "합성이 시프트 레지스터 LUT(SRL16E, SRLC32E)에 넣어 버린 동기화 플롭을 각각 보고합니다. synth_xilinx를 실행하므로 느리며 타깃 패밀리가 필요합니다.",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "타깃 패밀리",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "디자인을 합성할 FPGA 패밀리입니다. netlist/sync-in-srl에 필요합니다. 프로젝트의 .lintcrux 파일에 저장됩니다.",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "설정 안 함",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },

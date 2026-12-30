@@ -677,6 +677,30 @@
     "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
   },
   "engineConfigOverrideBadge": "overridden",
+  "engineConfigRuleIobFlopHelp": "Reports each top-level data pin that does not reach, or come straight from, a flop the I/O tile can hold (an IOB flop). Clock pins and pins on I/O primitives are exempt.",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "Reports each synchronizer flop that synthesis packs into a shift-register LUT (SRL16E, SRLC32E). Runs synth_xilinx, so it is slow, and needs a target family.",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "Target family",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "The FPGA family the design is synthesized for. netlist/sync-in-srl needs it. Saved in the project's .lintcrux file.",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "Not set",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },

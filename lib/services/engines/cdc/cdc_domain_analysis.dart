@@ -650,6 +650,7 @@ class CdcAnalysisResult {
     this.heldPins = const <String, int>{},
     this.moduleName,
     this.inputs = const <CdcInputPort>[],
+    this.synchronizerFlops = const <CdcSynchronizerFlop>[],
   });
 
   /// Every flop whose asynchronous set, reset or clear is driven by logic,
@@ -668,6 +669,12 @@ class CdcAnalysisResult {
 
   /// Recovered clock domains, in discovery order.
   final List<CdcClockDomain> domains;
+
+  /// The flops synchronizers are built from, one entry per register, in
+  /// register path order: see [CdcSynchronizerFlop]. Filled whether or not
+  /// the design has two domains, since an `ASYNC_REG` flop is a
+  /// synchronizer stage either way.
+  final List<CdcSynchronizerFlop> synchronizerFlops;
 
   /// Every crossing found between two distinct domains.
   final List<CdcCrossing> crossings;
@@ -789,6 +796,51 @@ class CdcSyncStep {
   /// Whether the value passes through combinational logic on the way, which
   /// defeats the settling time a synchronizer exists to provide.
   final bool combinational;
+}
+
+/// A register, or the bits of one, that a synchronizer is built from, as
+/// [CdcDomainAnalysis.analyze] recognises synchronizers.
+///
+/// The one answer to "is this flop a synchronizer stage?" for checks over
+/// the same netlist that are not crossings themselves (`netlist/sync-in-srl`
+/// asks it of the design before technology mapping), so no second detector
+/// can drift from this one. A flop is a stage when a net marks its bits
+/// `ASYNC_REG` ([CdcDomainAnalysis.isAsyncRegAttribute]), or when it is a
+/// stage of a synchronized crossing's chain: the stages strict mode asks
+/// `ASYNC_REG` of ([CdcCrossing.unmarkedStages] walks the same ones).
+@immutable
+class CdcSynchronizerFlop {
+  /// Creates the record.
+  const CdcSynchronizerFlop({
+    required this.registerPath,
+    required this.bits,
+    required this.name,
+    this.span,
+    this.asyncReg = false,
+    this.inChain = false,
+  });
+
+  /// The register cell.
+  final String registerPath;
+
+  /// The register's `Q` bits that are stages.
+  final Set<int> bits;
+
+  /// What a finding calls the stage: its declared net (`s1`, `sync[1:0]`),
+  /// or [registerPath] when it has only a generated name.
+  final String name;
+
+  /// Where the register was written.
+  final CdcSourceSpan? span;
+
+  /// Whether every one of [bits] is marked `ASYNC_REG`.
+  final bool asyncReg;
+
+  /// Whether any of [bits] is a stage of a recognised synchronizer chain.
+  final bool inChain;
+
+  @override
+  String toString() => 'CdcSynchronizerFlop($name, $registerPath, $bits)';
 }
 
 /// Everything the classifier needs to reason about the receiving side.
@@ -1361,6 +1413,19 @@ class CdcDomainAnalysis {
               : (a.bitIndex ?? -1).compareTo(b.bitIndex ?? -1);
         });
 
+    // Net bits a net attribute marks as synchronizer stages (`ASYNC_REG`).
+    // Yosys keeps the attribute on the net the RTL declared, not on the
+    // flop `proc` builds for it.
+    final asyncRegBits = <int>{
+      for (final net in module.nets.values)
+        if (net.attributes.entries.any(
+          (a) => isAsyncRegAttribute(a.key, a.value),
+        ))
+          ...bitsOf(net.bits),
+    };
+    // What each flop is called in a finding: its declared net.
+    final flopNames = _flopNamesByBit(module);
+
     // Top-level inputs that are not clocks: each may turn out to be an
     // asynchronous source (Step 3c), so one clock domain no longer means no
     // crossing while there is one.
@@ -1389,6 +1454,13 @@ class CdcDomainAnalysis {
         heldPins: Map<String, int>.unmodifiable(held),
         moduleName: module.name,
         inputs: inputs,
+        synchronizerFlops: _synchronizerFlops(
+          registers,
+          asyncRegBits,
+          const <CdcSyncStage>[],
+          module,
+          flopNames,
+        ),
       );
     }
 
@@ -1640,19 +1712,6 @@ class CdcDomainAnalysis {
     }
     if (domains.length < 2 && asyncSources == 0) return singleDomain(inputs);
 
-    // Net bits a net attribute marks as synchronizer stages (`ASYNC_REG`).
-    // Yosys keeps the attribute on the net the RTL declared, not on the
-    // flop `proc` builds for it.
-    final asyncRegBits = <int>{
-      for (final net in module.nets.values)
-        if (net.attributes.entries.any(
-          (a) => isAsyncRegAttribute(a.key, a.value),
-        ))
-          ...bitsOf(net.bits),
-    };
-    // What each flop is called in a finding: its declared net.
-    final flopNames = _flopNamesByBit(module);
-
     bool asynchronous(Object a, Object b) => clockResolver.isAsynchronous(
       CdcDomainQuery(
         sourceKey: a,
@@ -1689,6 +1748,8 @@ class CdcDomainAnalysis {
     // Each crossing with the context it was classified in, for the
     // reconvergence walk after this step.
     final found = <(CdcCrossing, CdcClassificationContext)>[];
+    // The stages of every synchronized crossing's chain.
+    final chainStages = <CdcSyncStage>[];
     for (final dest in registers.values) {
       // Group the source registers feeding this register's D by domain, so an
       // 8-bit bus crossing produces ONE finding of width 8 rather than eight
@@ -1824,10 +1885,11 @@ class CdcDomainAnalysis {
           destName: _bitsName(captured, module, flopNames),
         );
         if (crossing.isSynchronized) {
+          final stages = _syncStages(context, kind);
+          chainStages.addAll(stages);
           crossing = crossing.copyWith(
             unmarkedStages: _unmarkedStages(
-              context,
-              kind,
+              stages,
               asyncRegBits,
               module,
               flopNames,
@@ -1885,6 +1947,13 @@ class CdcDomainAnalysis {
       heldPins: Map<String, int>.unmodifiable(held),
       moduleName: module.name,
       inputs: inputs,
+      synchronizerFlops: _synchronizerFlops(
+        registers,
+        asyncRegBits,
+        chainStages,
+        module,
+        flopNames,
+      ),
     );
   }
 
@@ -2179,6 +2248,44 @@ class CdcDomainAnalysis {
     return List<CdcInputPort>.unmodifiable(out);
   }
 
+  /// One [CdcSynchronizerFlop] per register with a bit in [asyncRegBits] or
+  /// in one of [chainStages], in register path order.
+  static List<CdcSynchronizerFlop> _synchronizerFlops(
+    Map<String, CdcRegister> registers,
+    Set<int> asyncRegBits,
+    List<CdcSyncStage> chainStages,
+    Module module,
+    Map<int, String> flopNames,
+  ) {
+    final chainBits = <String, Set<int>>{};
+    for (final stage in chainStages) {
+      (chainBits[stage.register.path] ??= <int>{}).addAll(stage.bits);
+    }
+    final out = <CdcSynchronizerFlop>[];
+    final paths = registers.keys.toList()..sort();
+    for (final path in paths) {
+      final r = registers[path]!;
+      final marked = <int>{
+        for (final b in r.qBits)
+          if (asyncRegBits.contains(b)) b,
+      };
+      final inChain = chainBits[path] ?? const <int>{};
+      if (marked.isEmpty && inChain.isEmpty) continue;
+      final bits = <int>{...marked, ...inChain};
+      out.add(
+        CdcSynchronizerFlop(
+          registerPath: path,
+          bits: Set<int>.unmodifiable(bits),
+          name: _bitsName(bits, module, flopNames) ?? path,
+          span: r.span,
+          asyncReg: bits.every(asyncRegBits.contains),
+          inChain: inChain.isNotEmpty,
+        ),
+      );
+    }
+    return List<CdcSynchronizerFlop>.unmodifiable(out);
+  }
+
   /// The most stages a synchronizer chain walk follows, the stage the
   /// crossing lands in included: the bound of the Pro classifier's own chain
   /// walk, so every stage it counts is walked here too.
@@ -2221,30 +2328,33 @@ class CdcDomainAnalysis {
     return stages;
   }
 
-  /// The names of the stages of [context]'s synchronizer that lack
-  /// `ASYNC_REG`: every stage the classifier counted. For a
-  /// [CdcSyncKind.multiFlop] chain (Pro) that is every dedicated stage of
-  /// the chain, walked as the classifier walks it. For a two-flop chain or a
-  /// Gray pointer it is the stage the crossing lands in and the one after
-  /// it, which are what the chain is recognized by; a further flop that
-  /// reads only the second stage was not counted as a stage there.
-  static List<String> _unmarkedStages(
+  /// The stages of [context]'s synchronizer: every stage the classifier
+  /// counted. For a [CdcSyncKind.multiFlop] chain (Pro) that is every
+  /// dedicated stage of the chain, walked as the classifier walks it. For a
+  /// two-flop chain or a Gray pointer it is the stage the crossing lands in
+  /// and the one after it, which are what the chain is recognized by; a
+  /// further flop that reads only the second stage was not counted as a
+  /// stage there.
+  static List<CdcSyncStage> _syncStages(
     CdcClassificationContext context,
     CdcSyncKind kind,
+  ) {
+    if (kind == CdcSyncKind.multiFlop) return _chainStages(context);
+    final next = context.nextStage(context.captureStage);
+    return <CdcSyncStage>[
+      context.captureStage,
+      if (next != null && !next.combinational) next.stage,
+    ];
+  }
+
+  /// The names of the [stages] of a synchronizer ([_syncStages]) that lack
+  /// `ASYNC_REG`.
+  static List<String> _unmarkedStages(
+    List<CdcSyncStage> stages,
     Set<int> asyncRegBits,
     Module module,
     Map<int, String> netNames,
   ) {
-    final List<CdcSyncStage> stages;
-    if (kind == CdcSyncKind.multiFlop) {
-      stages = _chainStages(context);
-    } else {
-      final next = context.nextStage(context.captureStage);
-      stages = <CdcSyncStage>[
-        context.captureStage,
-        if (next != null && !next.combinational) next.stage,
-      ];
-    }
     return List<String>.unmodifiable(<String>[
       for (final stage in stages)
         if (!stage.bits.every(asyncRegBits.contains))

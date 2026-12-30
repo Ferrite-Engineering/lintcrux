@@ -3,6 +3,7 @@
 
 import 'dart:io' show Directory, File, FileSystemException;
 
+import 'package:crux_netlist/crux_netlist.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -11,13 +12,17 @@ import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_domain_analysis.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_netlist_reader.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
 import 'package:lintcrux/services/engines/cdc/sv_package_use.dart';
 import 'package:lintcrux/services/engines/netlist/enable_netlist_reader.dart';
 import 'package:lintcrux/services/engines/netlist/enable_rules.dart';
 import 'package:lintcrux/services/engines/netlist/flat_netlist_reader.dart';
 import 'package:lintcrux/services/engines/netlist/initial_value_rule.dart';
+import 'package:lintcrux/services/engines/netlist/iob_flop_rule.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
+import 'package:lintcrux/services/engines/netlist/sync_in_srl_rule.dart';
 import 'package:lintcrux/services/engines/netlist/unreset_control_rule.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
@@ -44,7 +49,7 @@ import 'package:path/path.dart' as p;
 /// Findings are ordinary [Violation]s with the declaration as their
 /// location, so waivers, baselines, SARIF and cross-probe need nothing
 /// specific to this engine.
-class NetlistEngine implements LintEngine {
+class NetlistEngine implements LintEngine, SynthesizingEngine {
   /// Creates the engine. Like CDC it starts no binary of its own: it runs the
   /// Yosys [LintRunRequest.binary] names (see `binaryEngineIdFor`).
   NetlistEngine({
@@ -120,48 +125,96 @@ class NetlistEngine implements LintEngine {
   /// into a Yosys command: white space, a double quote or a semicolon.
   static final RegExp unsafeIntermediatePath = RegExp(r'[\s";]');
 
+  /// A top module name [yosysPlan] may pass to the synthesis command.
+  static final RegExp _plainIdentifier = RegExp(r'^[A-Za-z_][A-Za-z0-9_$]*$');
+
   /// The commands after `proc` for the [stages] the enabled rules read, and
   /// which file each stage is written to.
   ///
   /// The last stage is the runner's own `write_json`; an earlier one is a
-  /// `write_json` of its own to [intermediatePath], inserted before the
-  /// passes that change the netlist. Measured on cv32e40p (28 files, the OSS
-  /// CAD Suite's Yosys 0.69 with yosys-slang): the whole run to `proc` and
-  /// one `write_json` took 0.66 s, the same run with a second snapshot after
-  /// `flatten; opt_dff` 0.43 s, within the noise of one process start. A
-  /// second Yosys run would read and elaborate the design again, the
-  /// dominant cost on a large design, so one run writes both.
+  /// `write_json` of its own, inserted before the passes that change the
+  /// netlist: the `proc` netlist to [intermediatePath], the flattened one to
+  /// [flattenedPath] when the mapped one follows it. [intermediate] is
+  /// [NetlistStage.proc] when the proc netlist is such a snapshot, and
+  /// [snapshots] names every snapshot's file. Measured on cv32e40p (28
+  /// files, the OSS CAD Suite's Yosys 0.69 with yosys-slang): the whole run
+  /// to `proc` and one `write_json` took 0.66 s, the same run with a second
+  /// snapshot after `flatten; opt_dff` 0.43 s, within the noise of one
+  /// process start. A second Yosys run would read and elaborate the design
+  /// again, the dominant cost on a large design, so one run writes them all.
   ///
-  /// Throws [ArgumentError] when an intermediate snapshot is needed and
-  /// [intermediatePath] matches [unsafeIntermediatePath].
+  /// The flattened stage ends with `opt_clean`, so a multiplexer `opt_dff`
+  /// folded into a flop's enable no longer hangs off the input it read.
+  /// The mapped stage runs [family]'s synthesis with `-flatten`, and with
+  /// `-top` when [topModule] is a plain identifier.
+  ///
+  /// Throws [ArgumentError] when a snapshot is needed and its path matches
+  /// [unsafeIntermediatePath], or when the flattened snapshot is needed and
+  /// [flattenedPath] is `null`.
   @visibleForTesting
-  static ({List<String> extraCommands, NetlistStage? intermediate}) yosysPlan(
+  static ({
+    List<String> extraCommands,
+    NetlistStage? intermediate,
+    Map<NetlistStage, String> snapshots,
+  })
+  yosysPlan(
     List<NetlistStage> stages, {
     required String intermediatePath,
+    String? flattenedPath,
+    String? topModule,
+    NetlistTargetFamily family = NetlistTargetFamily.xilinx,
   }) {
     final wantsProc = stages.contains(NetlistStage.proc);
     final wantsFlat = stages.contains(NetlistStage.flattened);
-    if (!wantsFlat) {
-      return (extraCommands: const <String>[], intermediate: null);
+    final wantsMapped = stages.contains(NetlistStage.mapped);
+    if (!wantsFlat && !wantsMapped) {
+      return (
+        extraCommands: const <String>[],
+        intermediate: null,
+        snapshots: const <NetlistStage, String>{},
+      );
     }
     // An extra command reaches Yosys bare: `crux_yosys` refuses a quote, a
     // semicolon or a newline in one, so the quoted-filename form is not
     // available, and Yosys would split a path at white space. Refused here
     // rather than split; [run] checks the same pattern first and reports it
     // as a finding.
-    if (wantsProc && unsafeIntermediatePath.hasMatch(intermediatePath)) {
-      throw ArgumentError.value(
-        intermediatePath,
-        'intermediatePath',
-        'must not contain white space, quotes or semicolons',
-      );
+    String checked(String? path, String name) {
+      if (path == null) {
+        throw ArgumentError.notNull(name);
+      }
+      if (unsafeIntermediatePath.hasMatch(path)) {
+        throw ArgumentError.value(
+          path,
+          name,
+          'must not contain white space, quotes or semicolons',
+        );
+      }
+      return path;
     }
+
+    final snapshots = <NetlistStage, String>{
+      if (wantsProc)
+        NetlistStage.proc: checked(intermediatePath, 'intermediatePath'),
+      if (wantsFlat && wantsMapped)
+        NetlistStage.flattened: checked(flattenedPath, 'flattenedPath'),
+    };
+    final top = topModule != null && _plainIdentifier.hasMatch(topModule)
+        ? ' -top $topModule'
+        : '';
     return (
       extraCommands: <String>[
-        if (wantsProc) 'write_json $intermediatePath',
+        if (snapshots[NetlistStage.proc] case final String path)
+          'write_json $path',
         ...flattenedPasses,
+        if (wantsMapped) ...<String>[
+          if (snapshots[NetlistStage.flattened] case final String path)
+            'write_json $path',
+          '${family.synthCommand} -flatten$top',
+        ],
       ],
       intermediate: wantsProc ? NetlistStage.proc : null,
+      snapshots: Map<NetlistStage, String>.unmodifiable(snapshots),
     );
   }
 
@@ -180,6 +233,15 @@ class NetlistEngine implements LintEngine {
     'opt_dff',
     'opt_clean',
   ];
+
+  @override
+  bool synthesizes(LintRunRequest request) {
+    final raw = request.options[NetlistRules.rulesOption];
+    if (raw != null && raw is! List) return false;
+    return NetlistRules.selectionFrom(
+      request.options,
+    ).enabled.contains(NetlistRules.syncInSrl);
+  }
 
   bool _cancelRequested = false;
 
@@ -219,7 +281,7 @@ class NetlistEngine implements LintEngine {
       );
       return;
     }
-    final selection = NetlistRules.selectionFrom(request.options);
+    var selection = NetlistRules.selectionFrom(request.options);
     if (selection.unknown.isNotEmpty) {
       yield didNotRun(
         'unknown-rule',
@@ -279,24 +341,51 @@ class NetlistEngine implements LintEngine {
       return;
     }
 
+    // `sync-in-srl` maps the design to a family's cells, so it needs to know
+    // which family. Without one it is said and left out; the other rules
+    // still run.
+    var family = NetlistTargetFamily.xilinx;
+    if (selection.enabled.contains(NetlistRules.syncInSrl)) {
+      final (named, raw) = NetlistRules.targetFamilyFrom(request.options);
+      if (named != null) {
+        family = named;
+      } else {
+        final families = NetlistTargetFamily.values
+            .map((f) => '"${f.id}"')
+            .join(', ');
+        yield didNotRun(
+          'needs-target-family',
+          'netlist/sync-in-srl did not run: it synthesizes the design for '
+              'its target family, and '
+              '${raw == null ? 'the project names none' : 'the project names "$raw", which is not one it knows'}. '
+              'Set "perEngineOptions": {"netlist": {"targetFamily": '
+              '"xilinx"}} in the project file, or pick the family in '
+              'Settings > Engines. Families: $families.',
+          fallback,
+        );
+        selection = selection.without(NetlistRules.syncInSrl);
+        if (selection.enabled.isEmpty) return;
+      }
+    }
+
     final hasSystemVerilog = yosysSourcesFor(
       request,
     ).any((s) => s.language == YosysSourceLanguage.systemVerilog);
     final slang = hasSystemVerilog && await _hasSlang(request);
 
     final temp = tempDirectory ?? Directory.systemTemp;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
     final intermediate = File(
-      p.join(
-        temp.path,
-        'lintcrux-netlist-${DateTime.now().microsecondsSinceEpoch}.json',
-      ),
+      p.join(temp.path, 'lintcrux-netlist-$stamp.json'),
+    );
+    final flattenedSnapshot = File(
+      p.join(temp.path, 'lintcrux-netlist-$stamp-flat.json'),
     );
     // The path [yosysPlan] would refuse, checked here so the refusal is a
-    // finding, never a stream error. Only a run reading both stages writes
-    // an intermediate snapshot, and only a temp directory with white space
-    // in its path (a Windows user name with a space) is refused.
-    if (selection.stages.contains(NetlistStage.proc) &&
-        selection.stages.contains(NetlistStage.flattened) &&
+    // finding, never a stream error. Only a run reading more than one stage
+    // writes an intermediate snapshot, and only a temp directory with white
+    // space in its path (a Windows user name with a space) is refused.
+    if (selection.stages.length > 1 &&
         unsafeIntermediatePath.hasMatch(intermediate.path)) {
       yield didNotRun(
         'elaboration-failed',
@@ -312,7 +401,16 @@ class NetlistEngine implements LintEngine {
     final plan = yosysPlan(
       selection.stages,
       intermediatePath: intermediate.path,
+      flattenedPath: flattenedSnapshot.path,
+      topModule: request.topModule,
+      family: family,
     );
+    // The rules over the flattened and mapped design read vendor primitives
+    // as black boxes of their own type: a design that instantiates `ODDR`
+    // without defining it still elaborates.
+    final blackBoxes =
+        selection.enabled.contains(NetlistRules.iobFlop) ||
+        selection.enabled.contains(NetlistRules.syncInSrl);
     final elaborated = await elaborateDesign(
       request,
       engineId: id,
@@ -323,6 +421,7 @@ class NetlistEngine implements LintEngine {
       frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
       slangOptions: slang ? slangOptions : const <String>[],
       keepNetlist: true,
+      allowUndefinedModules: blackBoxes,
     );
 
     final File? last;
@@ -331,6 +430,7 @@ class NetlistEngine implements LintEngine {
         last = netlistFile;
       case DesignElaborationFailed(:final stderr):
         _remove(intermediate);
+        _remove(flattenedSnapshot);
         if (hasSystemVerilog && !slang) {
           final use = await findSvPackageUse(<String>[
             for (final s in yosysSourcesFor(request))
@@ -354,26 +454,31 @@ class NetlistEngine implements LintEngine {
     // Which file holds which stage.
     final files = <NetlistStage, File?>{
       for (final stage in selection.stages)
-        stage: stage == plan.intermediate ? intermediate : last,
+        stage: switch (plan.snapshots[stage]) {
+          final String path => File(path),
+          null => last,
+        },
     };
     try {
       if (_cancelRequested) return;
       final paths = YosysSpanPathResolver(request);
       // The flattened netlist is read once for both rules that use it.
       EnableNetlistScan? enableScan;
+      final netlists = _NetlistCache(request.topModule);
       for (final rule in selection.enabled) {
-        final file = files[rule.stage];
-        if (file == null) continue;
+        if (rule.reads.any((stage) => files[stage] == null)) continue;
         final List<Violation> found;
         try {
           found = _runRule(
             rule,
-            file,
+            files,
+            netlists,
             request,
             paths,
             fallback,
+            family,
             () => enableScan ??= enableNetlistReader.readFile(
-              file,
+              files[NetlistStage.flattened]!,
               topModule: request.topModule,
             ),
           );
@@ -393,21 +498,24 @@ class NetlistEngine implements LintEngine {
       }
     } finally {
       _remove(intermediate);
+      _remove(flattenedSnapshot);
       if (last != null) _remove(last);
     }
   }
 
   List<Violation> _runRule(
     NetlistRule rule,
-    File netlist,
+    Map<NetlistStage, File?> files,
+    _NetlistCache netlists,
     LintRunRequest request,
     YosysSpanPathResolver paths,
     SourceLocation fallback,
+    NetlistTargetFamily family,
     EnableNetlistScan Function() enableScan,
   ) {
     if (rule == NetlistRules.initialValue) {
       final scan = initialValueReader.readFile(
-        netlist,
+        files[NetlistStage.proc]!,
         topModule: request.topModule,
       );
       return <Violation>[
@@ -417,7 +525,7 @@ class NetlistEngine implements LintEngine {
     }
     if (rule == NetlistRules.unresetControl) {
       final model = flatNetlistReader.readFile(
-        netlist,
+        files[NetlistStage.flattened]!,
         topModule: request.topModule,
       );
       return <Violation>[
@@ -442,6 +550,30 @@ class NetlistEngine implements LintEngine {
       return <Violation>[
         for (final f in EnableFromLogicRule.findings(enableScan(), threshold))
           enableViolation(f, paths, fallback, threshold: threshold),
+      ];
+    }
+    if (rule == NetlistRules.iobFlop) {
+      final module = netlists.module(files[NetlistStage.flattened]!);
+      return <Violation>[
+        for (final f in IobFlopRule.findings(module))
+          iobFlopViolation(f, paths, fallback),
+      ];
+    }
+    if (rule == NetlistRules.syncInSrl) {
+      final premapFile = files[NetlistStage.flattened]!;
+      final premap = netlists.module(premapFile);
+      final synchronizers = const CdcDomainAnalysis()
+          .analyze(netlists.netlist(premapFile), topModuleName: premap.name)
+          .synchronizerFlops;
+      final mapped = netlists.module(files[NetlistStage.mapped]!);
+      return <Violation>[
+        for (final f in SyncInSrlRule.findings(
+          premap: premap,
+          mapped: mapped,
+          synchronizers: synchronizers,
+          family: family,
+        ))
+          syncInSrlViolation(f, family, paths, fallback),
       ];
     }
     return const <Violation>[];
@@ -527,6 +659,76 @@ class NetlistEngine implements LintEngine {
     );
   }
 
+  SourceLocation _at(
+    CdcSourceSpan? span,
+    YosysSpanPathResolver paths,
+    SourceLocation fallback,
+  ) => span == null
+      ? fallback
+      : SourceLocation(
+          file: paths.resolve(span.file),
+          line: span.line,
+          column: span.column,
+        );
+
+  /// The [Violation] for one `netlist/iob-flop` finding, at the port's
+  /// declaration.
+  @visibleForTesting
+  Violation iobFlopViolation(
+    IobFlopFinding finding,
+    YosysSpanPathResolver paths,
+    SourceLocation fallback,
+  ) {
+    final subject = finding.subject;
+    final flop = finding.flop;
+    final others = finding.alsoDrives.map((n) => '`$n`').join(', ');
+    final what = switch (finding.reason) {
+      IobFlopReason.inputThroughEnable =>
+        'The input `$subject` reaches its flop${flop == null ? '' : ' `$flop`'} '
+            "through a multiplexer (the flop's enable or synchronous "
+            'reset), so there is logic between the pin and the flop',
+      IobFlopReason.inputThroughLogic =>
+        'The input `$subject` passes through logic before it reaches any '
+            'flop',
+      IobFlopReason.outputFromLogic =>
+        'The output `$subject` is driven by logic, not straight from a '
+            'flop',
+      IobFlopReason.outputFromInput =>
+        'The output `$subject` is driven straight from the input $others, '
+            'with no flop in between',
+      IobFlopReason.outputFlopShared =>
+        'The output `$subject` comes from the flop'
+            '${flop == null ? '' : ' `$flop`'}, which also drives $others',
+    };
+    final fix = switch (finding.reason) {
+      IobFlopReason.inputThroughEnable || IobFlopReason.inputThroughLogic =>
+        'Register the pin first, in a flop that takes it directly, and '
+            "use that flop's output instead.",
+      IobFlopReason.outputFromLogic ||
+      IobFlopReason.outputFromInput => 'Drive the pin from a flop of its own.',
+      IobFlopReason.outputFlopShared =>
+        'Give the output a flop of its own, and drive the other logic '
+            'from a copy.',
+    };
+    return Violation(
+      engineId: id,
+      ruleId: NetlistRules.iobFlop.id,
+      severity: Severity.warning,
+      message:
+          '$what. No flop can sit in the I/O tile for this pin (an IOB '
+          'flop), so its timing depends on place and route. $fix',
+      location: _at(finding.span, paths, fallback),
+      raw: <String, dynamic>{
+        'port': finding.port,
+        'direction': finding.direction,
+        'reason': finding.reason.name,
+        'bits': finding.bits,
+        'flop': ?flop,
+        if (finding.alsoDrives.isNotEmpty) 'alsoDrives': finding.alsoDrives,
+      },
+    );
+  }
+
   /// The [Violation] for one `netlist/strobe-from-logic` or
   /// `netlist/enable-from-logic` finding, at the cell that drives the
   /// signal: where the fix goes. [threshold] is the structural rule's.
@@ -603,6 +805,43 @@ class NetlistEngine implements LintEngine {
         'enable_flip_flops': finding.flipFlops,
         'instances': finding.instances,
         'threshold': ?threshold,
+      },
+    );
+  }
+
+  /// The [Violation] for one `netlist/sync-in-srl` finding, at the first
+  /// synchronizer stage's declaration.
+  @visibleForTesting
+  Violation syncInSrlViolation(
+    SyncInSrlFinding finding,
+    NetlistTargetFamily family,
+    YosysSpanPathResolver paths,
+    SourceLocation fallback,
+  ) {
+    final stages = finding.stages.map((n) => '`$n`').join(', ');
+    final plural = finding.stages.length == 1
+        ? 'the synchronizer flop $stages'
+        : 'the synchronizer flops $stages';
+    return Violation(
+      engineId: id,
+      ruleId: NetlistRules.syncInSrl.id,
+      severity: Severity.error,
+      message:
+          'Synthesis (`${family.synthCommand}`) packed $plural into one '
+          'shift-register LUT (`${finding.cellType}`). A shift-register LUT '
+          "has none of a flop's metastability settling time, so the "
+          'synchronizer no longer protects its crossing, `ASYNC_REG` or '
+          'not (YosysHQ/yosys#6567). Keep the stages flops: give them a '
+          'reset, which Yosys does not pack into a shift register, or '
+          'synthesize with `${family.synthCommand} -nosrl`.',
+      location: _at(finding.span, paths, fallback),
+      raw: <String, dynamic>{
+        'cell': finding.cell,
+        'cellType': finding.cellType,
+        'stages': finding.stages,
+        'chain': finding.chain,
+        if (finding.depth case final int depth) 'depth': depth,
+        'family': family.id,
       },
     );
   }
@@ -732,5 +971,35 @@ class NetlistEngine implements LintEngine {
     // Yosys is one subprocess with no mid-run cancel; a cancel that lands
     // while it runs skips the rules that would follow.
     _cancelRequested = true;
+  }
+}
+
+/// Each netlist file of one run, read once however many rules read it.
+class _NetlistCache {
+  _NetlistCache(this.topModule);
+
+  final String? topModule;
+  final Map<String, NetlistModel> _read = <String, NetlistModel>{};
+
+  NetlistModel netlist(File file) => _read.putIfAbsent(
+    file.path,
+    () => const CdcNetlistReader(
+      keepNetSource: true,
+    ).readFile(file, topModule: topModule),
+  );
+
+  /// The top module of [file]. Throws [FormatException] when it has none,
+  /// which the engine reports as a netlist it could not read.
+  Module module(File file) {
+    final model = netlist(file);
+    final module = topModule != null
+        ? model.modules[topModule]
+        : model.topModule;
+    if (module == null) {
+      throw FormatException(
+        'the netlist has no top module${topModule == null ? '' : ' `$topModule`'}',
+      );
+    }
+    return module;
   }
 }

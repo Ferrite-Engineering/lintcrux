@@ -54,6 +54,35 @@
       ]
     },
     {
+      "id": "iob-flop",
+      "defaultSeverity": "warning",
+      "summary": "A top-level data pin does not reach, or come straight from, a flop the I/O tile can hold (an IOB flop): an input passes through logic or a flop's enable before its flop, or an output comes from logic, or from a flop that also drives something else. Clock pins and pins on I/O primitives (IBUF, OBUF, IDDR, ODDR, IBUFDS, STARTUPE2 and the rest of the Xilinx I/O table) are exempt. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "timing"
+      ]
+    },
+    {
+      "id": "sync-in-srl",
+      "defaultSeverity": "error",
+      "summary": "Synthesis for the project's target family packed synchronizer flops (ASYNC_REG, or a chain the CDC analysis recognizes) into a shift-register LUT such as SRL16E or SRLC32E, which has none of a flop's metastability settling. Runs synth_xilinx, so it is slow; needs perEngineOptions.netlist.targetFamily. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "cdc"
+      ]
+    },
+    {
+      "id": "needs-target-family",
+      "defaultSeverity": "error",
+      "summary": "netlist/sync-in-srl is on but the project names no target family it knows (perEngineOptions.netlist.targetFamily, \"xilinx\"), so it did not run.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
       "id": "no-rules-enabled",
       "defaultSeverity": "error",
       "summary": "The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.",

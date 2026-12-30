@@ -224,6 +224,15 @@ design fails timing; each says where a flop would take logic out of a shared
 path. A setting an enabled rule cannot use is `netlist/invalid-option`, an
 analysis failure.
 
+
+`netlist/iob-flop` reports a top-level data pin that does not reach, or come
+straight from, a flop the I/O tile can hold; `raw.reason` says which case
+and `raw.port` names the pin. `netlist/sync-in-srl` reports synchronizer
+flops that synthesis packed into a shift-register LUT; `raw.stages` names
+them as the design before mapping did. It synthesizes the design, so it
+runs only with `perEngineOptions.netlist.targetFamily` set (`"xilinx"`);
+without it the run reports `netlist/needs-target-family` instead.
+
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,
 the `lint_off` directive as written, or, for a baseline entry, the message of

@@ -638,6 +638,30 @@
     "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
   },
   "engineConfigOverrideBadge": "已覆盖",
+  "engineConfigRuleIobFlopHelp": "报告每个没有直接到达、或不是直接来自 I/O 单元可容纳的触发器（IOB 触发器）的顶层数据引脚。时钟引脚和 I/O 原语上的引脚除外。",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "报告每个被综合打包进移位寄存器 LUT（SRL16E、SRLC32E）的同步器触发器。会运行 synth_xilinx，因此较慢，并且需要目标系列。",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "目标系列",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "设计综合所针对的 FPGA 系列。netlist/sync-in-srl 需要它。保存在项目的 .lintcrux 文件中。",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "未设置",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },

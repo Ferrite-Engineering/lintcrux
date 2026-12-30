@@ -1,0 +1,364 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "srl_mixed": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "srl_mixed.sv:1.1-24.10"
+      },
+      "ports": {
+        "clk_a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "s": {
+          "direction": "input",
+          "bits": [ 5 ]
+        },
+        "q_shift": {
+          "direction": "output",
+          "bits": [ 6 ]
+        },
+        "q_sync": {
+          "direction": "output",
+          "bits": [ 7 ]
+        }
+      },
+      "cells": {
+        "$auto$clkbufmap.cc:261:execute$20698": {
+          "hide_name": 1,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 8 ],
+            "O": [ 9 ]
+          }
+        },
+        "$auto$clkbufmap.cc:261:execute$20700": {
+          "hide_name": 1,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 10 ],
+            "O": [ 11 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1518": {
+          "hide_name": 1,
+          "type": "SRL16E",
+          "parameters": {
+            "INIT": "000",
+            "IS_CLK_INVERTED": "0"
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/cells_map.v:65.61-65.155"
+          },
+          "port_directions": {
+            "A0": "input",
+            "A1": "input",
+            "A2": "input",
+            "A3": "input",
+            "CE": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "A0": [ "0" ],
+            "A1": [ "1" ],
+            "A2": [ "0" ],
+            "A3": [ "0" ],
+            "CE": [ "1" ],
+            "CLK": [ 11 ],
+            "D": [ 12 ],
+            "Q": [ 13 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1521": {
+          "hide_name": 1,
+          "type": "FDRE",
+          "parameters": {
+            "INIT": "x"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "srl_mixed.sv:16.3-16.41|/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/ff_map.v:68.41-68.95"
+          },
+          "port_directions": {
+            "C": "input",
+            "CE": "input",
+            "D": "input",
+            "Q": "output",
+            "R": "input"
+          },
+          "connections": {
+            "C": [ 9 ],
+            "CE": [ "1" ],
+            "D": [ 14 ],
+            "Q": [ 12 ],
+            "R": [ "0" ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1522": {
+          "hide_name": 1,
+          "type": "SRL16E",
+          "parameters": {
+            "INIT": "0000",
+            "IS_CLK_INVERTED": "0"
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/cells_map.v:65.61-65.155"
+          },
+          "port_directions": {
+            "A0": "input",
+            "A1": "input",
+            "A2": "input",
+            "A3": "input",
+            "CE": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "A0": [ "1" ],
+            "A1": [ "1" ],
+            "A2": [ "0" ],
+            "A3": [ "0" ],
+            "CE": [ "1" ],
+            "CLK": [ 11 ],
+            "D": [ 15 ],
+            "Q": [ 16 ]
+          }
+        },
+        "$iopadmap$srl_mixed.clk_a": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 2 ],
+            "O": [ 8 ]
+          }
+        },
+        "$iopadmap$srl_mixed.clk_b": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 3 ],
+            "O": [ 10 ]
+          }
+        },
+        "$iopadmap$srl_mixed.d": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 4 ],
+            "O": [ 15 ]
+          }
+        },
+        "$iopadmap$srl_mixed.q_shift": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 16 ],
+            "O": [ 6 ]
+          }
+        },
+        "$iopadmap$srl_mixed.q_sync": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 13 ],
+            "O": [ 7 ]
+          }
+        },
+        "$iopadmap$srl_mixed.s": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 5 ],
+            "O": [ 14 ]
+          }
+        }
+      },
+      "netnames": {
+        "$abc$20688$aiger$o0": {
+          "hide_name": 1,
+          "bits": [ 11 ],
+          "attributes": {
+          }
+        },
+        "$abc$20688$aiger$o11": {
+          "hide_name": 1,
+          "bits": [ 15 ],
+          "attributes": {
+          }
+        },
+        "$abc$20688$aiger$o6": {
+          "hide_name": 1,
+          "bits": [ 9 ],
+          "attributes": {
+          }
+        },
+        "$abc$20688$aiger$o7": {
+          "hide_name": 1,
+          "bits": [ 14 ],
+          "attributes": {
+          }
+        },
+        "$auto$clkbufmap.cc:262:execute$20699": {
+          "hide_name": 1,
+          "bits": [ 8 ],
+          "attributes": {
+          }
+        },
+        "$auto$clkbufmap.cc:262:execute$20701": {
+          "hide_name": 1,
+          "bits": [ 10 ],
+          "attributes": {
+          }
+        },
+        "clk_a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "srl_mixed.sv:2.18-2.23"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "srl_mixed.sv:3.18-3.23"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "srl_mixed.sv:4.18-4.19"
+          }
+        },
+        "m3": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "src": "srl_mixed.sv:17.17-17.19"
+          }
+        },
+        "q_shift": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "srl_mixed.sv:6.18-6.25"
+          }
+        },
+        "q_sync": {
+          "hide_name": 0,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "srl_mixed.sv:7.18-7.24"
+          }
+        },
+        "s": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "srl_mixed.sv:5.18-5.19"
+          }
+        },
+        "sh": {
+          "hide_name": 0,
+          "bits": [ 17, 18, 19, 16 ],
+          "attributes": {
+            "src": "srl_mixed.sv:10.15-10.17"
+          }
+        },
+        "src_q": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "srl_mixed.sv:15.9-15.14"
+          }
+        }
+      }
+    }
+  }
+}

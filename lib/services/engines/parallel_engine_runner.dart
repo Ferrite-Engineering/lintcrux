@@ -388,6 +388,10 @@ class ParallelEngineRunner {
       await YosysEngineBudget.sourceBytesOf(pair.request.sourceFiles),
       limit: limit,
       minimum: engineTimeout,
+      synthesizes: switch (pair.engine) {
+        final SynthesizingEngine engine => engine.synthesizes(pair.request),
+        _ => false,
+      },
     );
   }
 

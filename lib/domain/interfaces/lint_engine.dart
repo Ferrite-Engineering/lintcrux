@@ -71,6 +71,18 @@ abstract class LintEngine {
   EngineCapabilities get capabilities;
 }
 
+/// An engine that, for some requests, synthesizes the design with Yosys
+/// after elaborating it (the `netlist` engine with `netlist/sync-in-srl`
+/// on).
+///
+/// Synthesis takes far longer than elaboration on the same sources, so
+/// `ParallelEngineRunner` gives such a run the synthesis budget of
+/// `YosysEngineBudget` instead of the elaboration one.
+abstract interface class SynthesizingEngine {
+  /// Whether running [request] synthesizes the design.
+  bool synthesizes(LintRunRequest request);
+}
+
 /// One invocation request for a [LintEngine].
 @immutable
 class LintRunRequest {

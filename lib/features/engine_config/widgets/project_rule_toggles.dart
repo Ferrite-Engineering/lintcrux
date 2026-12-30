@@ -89,6 +89,35 @@ class ProjectRuleToggles extends ConsumerWidget {
               numeric: true,
             ),
         ],
+        const SizedBox(height: 8),
+        CruxFormRow(
+          label: l10n.engineConfigTargetFamilyLabel,
+          help: l10n.engineConfigTargetFamilyHelp,
+          child: CruxPopUpButton<NetlistTargetFamily?>(
+            key: const ValueKey('projectRule-targetFamily'),
+            value: NetlistRules.targetFamilyFrom(options).$1,
+            expand: true,
+            semanticLabel: l10n.engineConfigTargetFamilyLabel,
+            placeholder: l10n.engineConfigTargetFamilyNone,
+            onChanged: (family) {
+              if (project == null) return;
+              unawaited(_saveFamily(context, ref, family));
+            },
+            items: [
+              CruxPopUpItem<NetlistTargetFamily?>(
+                value: null,
+                label: l10n.engineConfigTargetFamilyNone,
+                enabled: project != null,
+              ),
+              for (final family in NetlistTargetFamily.values)
+                CruxPopUpItem<NetlistTargetFamily?>(
+                  value: family,
+                  label: _familyLabel(l10n, family),
+                  enabled: project != null,
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -98,8 +127,15 @@ class ProjectRuleToggles extends ConsumerWidget {
     'unreset-control' => l10n.engineConfigRuleUnresetControlHelp,
     'strobe-from-logic' => l10n.engineConfigRuleStrobeFromLogicHelp,
     'enable-from-logic' => l10n.engineConfigRuleEnableFromLogicHelp,
+    'iob-flop' => l10n.engineConfigRuleIobFlopHelp,
+    'sync-in-srl' => l10n.engineConfigRuleSyncInSrlHelp,
     _ => '',
   };
+
+  static String _familyLabel(L10N l10n, NetlistTargetFamily family) =>
+      switch (family) {
+        NetlistTargetFamily.xilinx => l10n.engineConfigTargetFamilyXilinx,
+      };
 
   /// The names as the field shows them: the project's list joined by
   /// commas, or empty (the hint then shows the defaults).
@@ -314,6 +350,25 @@ Future<void> _save(
     await ref
         .read(currentProjectProvider.notifier)
         .saveEnabledRule(NetlistRules.engineId, rule.name, enabled);
+  } on ProjectFileException catch (e) {
+    if (!context.mounted) return;
+    showCruxErrorSnack(context, e.message);
+  }
+}
+
+Future<void> _saveFamily(
+  BuildContext context,
+  WidgetRef ref,
+  NetlistTargetFamily? family,
+) async {
+  try {
+    await ref
+        .read(currentProjectProvider.notifier)
+        .saveEngineOption(
+          NetlistRules.engineId,
+          NetlistRules.targetFamilyOption,
+          family?.id,
+        );
   } on ProjectFileException catch (e) {
     if (!context.mounted) return;
     showCruxErrorSnack(context, e.message);

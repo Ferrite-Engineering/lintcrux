@@ -1,0 +1,500 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "iob_srl": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "iob_srl.sv:1.1-28.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "en": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "din": {
+          "direction": "input",
+          "bits": [ 5 ]
+        },
+        "dout": {
+          "direction": "output",
+          "bits": [ 6 ]
+        },
+        "led": {
+          "direction": "output",
+          "bits": [ 7 ]
+        },
+        "a": {
+          "direction": "input",
+          "bits": [ 8 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 9 ]
+        },
+        "y": {
+          "direction": "output",
+          "bits": [ 10 ]
+        }
+      },
+      "cells": {
+        "$abc$20681$lut$aiger$o9": {
+          "hide_name": 1,
+          "type": "LUT2",
+          "parameters": {
+            "INIT": "0110"
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/lut_map.v:43.26-44.30"
+          },
+          "port_directions": {
+            "I0": "input",
+            "I1": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I0": [ 11 ],
+            "I1": [ 12 ],
+            "O": [ 13 ]
+          }
+        },
+        "$abc$20681$lut$not$aiger20680$8": {
+          "hide_name": 1,
+          "type": "INV",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/lut_map.v:36.13-36.48"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 11 ],
+            "O": [ 14 ]
+          }
+        },
+        "$auto$clkbufmap.cc:261:execute$20690": {
+          "hide_name": 1,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 15 ],
+            "O": [ 16 ]
+          }
+        },
+        "$auto$clkbufmap.cc:261:execute$20692": {
+          "hide_name": 1,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 17 ],
+            "O": [ 18 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1522": {
+          "hide_name": 1,
+          "type": "FDRE",
+          "parameters": {
+            "INIT": "x"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "iob_srl.sv:13.3-16.6|/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/ff_map.v:68.41-68.95"
+          },
+          "port_directions": {
+            "C": "input",
+            "CE": "input",
+            "D": "input",
+            "Q": "output",
+            "R": "input"
+          },
+          "connections": {
+            "C": [ 18 ],
+            "CE": [ 19 ],
+            "D": [ 20 ],
+            "Q": [ 11 ],
+            "R": [ "0" ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1525": {
+          "hide_name": 1,
+          "type": "SRL16E",
+          "parameters": {
+            "INIT": "000",
+            "IS_CLK_INVERTED": "0"
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/cells_map.v:65.61-65.155"
+          },
+          "port_directions": {
+            "A0": "input",
+            "A1": "input",
+            "A2": "input",
+            "A3": "input",
+            "CE": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "A0": [ "0" ],
+            "A1": [ "1" ],
+            "A2": [ "0" ],
+            "A3": [ "0" ],
+            "CE": [ "1" ],
+            "CLK": [ 16 ],
+            "D": [ 21 ],
+            "Q": [ 22 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1528": {
+          "hide_name": 1,
+          "type": "FDRE",
+          "parameters": {
+            "INIT": "x"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "iob_srl.sv:13.3-16.6|/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/ff_map.v:68.41-68.95"
+          },
+          "port_directions": {
+            "C": "input",
+            "CE": "input",
+            "D": "input",
+            "Q": "output",
+            "R": "input"
+          },
+          "connections": {
+            "C": [ 18 ],
+            "CE": [ "1" ],
+            "D": [ 11 ],
+            "Q": [ 12 ],
+            "R": [ "0" ]
+          }
+        },
+        "$iopadmap$iob_srl.a": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 8 ],
+            "O": [ 21 ]
+          }
+        },
+        "$iopadmap$iob_srl.clk": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 2 ],
+            "O": [ 17 ]
+          }
+        },
+        "$iopadmap$iob_srl.clk_b": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 3 ],
+            "O": [ 15 ]
+          }
+        },
+        "$iopadmap$iob_srl.din": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 5 ],
+            "O": [ 20 ]
+          }
+        },
+        "$iopadmap$iob_srl.dout": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 12 ],
+            "O": [ 6 ]
+          }
+        },
+        "$iopadmap$iob_srl.en": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 4 ],
+            "O": [ 19 ]
+          }
+        },
+        "$iopadmap$iob_srl.led": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 14 ],
+            "O": [ 7 ]
+          }
+        },
+        "$iopadmap$iob_srl.q": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 22 ],
+            "O": [ 9 ]
+          }
+        },
+        "$iopadmap$iob_srl.y": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 13 ],
+            "O": [ 10 ]
+          }
+        }
+      },
+      "netnames": {
+        "$abc$20681$aiger$o0": {
+          "hide_name": 1,
+          "bits": [ 16 ],
+          "attributes": {
+          }
+        },
+        "$abc$20681$aiger$o1": {
+          "hide_name": 1,
+          "bits": [ 21 ],
+          "attributes": {
+          }
+        },
+        "$abc$20681$aiger$o16": {
+          "hide_name": 1,
+          "bits": [ 14 ],
+          "attributes": {
+          }
+        },
+        "$abc$20681$aiger$o2": {
+          "hide_name": 1,
+          "bits": [ 18 ],
+          "attributes": {
+          }
+        },
+        "$abc$20681$aiger$o4": {
+          "hide_name": 1,
+          "bits": [ 19 ],
+          "attributes": {
+          }
+        },
+        "$abc$20681$aiger$o6": {
+          "hide_name": 1,
+          "bits": [ 20 ],
+          "attributes": {
+          }
+        },
+        "$abc$20681$aiger$o9": {
+          "hide_name": 1,
+          "bits": [ 13 ],
+          "attributes": {
+          }
+        },
+        "$auto$clkbufmap.cc:262:execute$20691": {
+          "hide_name": 1,
+          "bits": [ 15 ],
+          "attributes": {
+          }
+        },
+        "$auto$clkbufmap.cc:262:execute$20693": {
+          "hide_name": 1,
+          "bits": [ 17 ],
+          "attributes": {
+          }
+        },
+        "a": {
+          "hide_name": 0,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "iob_srl.sv:8.18-8.19"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "iob_srl.sv:2.18-2.21"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "iob_srl.sv:3.18-3.23"
+          }
+        },
+        "d_q": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "iob_srl.sv:12.9-12.12"
+          }
+        },
+        "din": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "iob_srl.sv:5.18-5.21"
+          }
+        },
+        "dout": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "iob_srl.sv:6.18-6.22"
+          }
+        },
+        "en": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "iob_srl.sv:4.18-4.20"
+          }
+        },
+        "led": {
+          "hide_name": 0,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "iob_srl.sv:7.18-7.21"
+          }
+        },
+        "o_q": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "iob_srl.sv:12.14-12.17"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 9 ],
+          "attributes": {
+            "src": "iob_srl.sv:9.18-9.19"
+          }
+        },
+        "s3": {
+          "hide_name": 0,
+          "bits": [ 22 ],
+          "attributes": {
+            "ASYNC_REG": "TRUE",
+            "src": "iob_srl.sv:21.42-21.44"
+          }
+        },
+        "y": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "src": "iob_srl.sv:10.18-10.19"
+          }
+        }
+      }
+    }
+  }
+}

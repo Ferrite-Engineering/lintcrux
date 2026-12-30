@@ -140,6 +140,9 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'netlist/strobe-from-logic': 'warning',
   'netlist/enable-from-logic': 'warning',
   'netlist/invalid-option': 'error',
+  'netlist/iob-flop': 'warning',
+  'netlist/sync-in-srl': 'error',
+  'netlist/needs-target-family': 'error',
   'netlist/no-rules-enabled': 'error',
   'netlist/unknown-rule': 'error',
   'netlist/unsupported-sources': 'error',
@@ -843,6 +846,12 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. An AND of flops, constants and inputs at the point of use, such as tick_q & run, is not reported. Off by default.',
   'netlist/invalid-option':
       'perEngineOptions.netlist.strobeNames or enableFanOut has a value an enabled netlist rule cannot use, so nothing was checked.',
+  'netlist/iob-flop':
+      "A top-level data pin does not reach, or come straight from, a flop the I/O tile can hold (an IOB flop): an input passes through logic or a flop's enable before its flop, or an output comes from logic, or from a flop that also drives something else. Clock pins and pins on I/O primitives (IBUF, OBUF, IDDR, ODDR, IBUFDS, STARTUPE2 and the rest of the Xilinx I/O table) are exempt. Off by default.",
+  'netlist/sync-in-srl':
+      "Synthesis for the project's target family packed synchronizer flops (ASYNC_REG, or a chain the CDC analysis recognizes) into a shift-register LUT such as SRL16E or SRLC32E, which has none of a flop's metastability settling. Runs synth_xilinx, so it is slow; needs perEngineOptions.netlist.targetFamily. Off by default.",
+  'netlist/needs-target-family':
+      'netlist/sync-in-srl is on but the project names no target family it knows (perEngineOptions.netlist.targetFamily, "xilinx"), so it did not run.',
   'netlist/no-rules-enabled':
       'The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.',
   'netlist/unknown-rule':
