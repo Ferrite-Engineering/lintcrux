@@ -57,7 +57,7 @@ These keys are fixed rather than rebindable, and work the same on every screen: 
 
 | Key | Action |
 |---|---|
-| ++f6++ / ++shift+f6++ | Move focus to the next or previous region: the toolbar, the Rules, Details and bottom docks, the violations table (or the welcome screen), and the status bar when it holds a control. Returning to a region puts focus back where it was. |
+| ++f6++ / ++shift+f6++ | Move focus to the next or previous region: the toolbar, the Rules, Details and bottom docks, the violations table (or the welcome screen), and the status bar when it holds a control. With two panes split, focus visits the docks of both panes, then the left pane's status bar, then the right pane's. Returning to a region puts focus back where it was. |
 | ++tab++ / ++shift+tab++ | Move between the controls inside a region. Long lists, the violations table and the rule browser, are a single stop. |
 | ++cmd+shift+arrow-left++ / ++ctrl+shift+arrow-left++ and the other arrows | With focus inside the Rules, Details or bottom dock, grow or shrink that dock. The new size is saved like a drag. |
 | ++arrow-up++ / ++arrow-down++ | Move between rows of the violations table or the rule browser. In the table the focused row is selected, so the Details pane follows it. |

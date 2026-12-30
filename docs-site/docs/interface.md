@@ -45,7 +45,7 @@ Click any column header to sort by it; click again to reverse. For substring, gl
 
 ## Status bar {#statusbar}
 
-The status bar at the bottom edge shows the active project's name (or *No project open*) and the live run summary: `X total · Y errors · Z warnings · N notes · M waived`. The counts follow the table's current filter, so as you narrow the table the summary follows. The waived count is the exception: from LintCrux 1.2 it is the number of the run's findings that an inline pragma or a managed waiver suppresses, whatever the filter, and it changes as soon as you add or remove a waiver. Before 1.2 it counted only rows in the table, which never include a waived finding, so it read 0. While engines are running it says so.
+Each project tab has its own status bar along its bottom edge. It shows the tab's project file name (for example `chip_top.lintcrux`) and the tab's live run summary: `X total · Y errors · Z warnings · N notes · M waived`. From LintCrux 2.1, with two panes split, each pane shows its own bar for the tab it is showing, so you can compare two projects' counts side by side; before 2.1 one bar below both panes followed the active tab and showed the project's name. With no project open the bar says *No project open*. The counts follow the table's current filter, so as you narrow the table the summary follows. The waived count is the exception: from LintCrux 1.2 it is the number of the run's findings that an inline pragma or a managed waiver suppresses, whatever the filter, and it changes as soon as you add or remove a waiver. Before 1.2 it counted only rows in the table, which never include a waived finding, so it read 0. While engines are running it says so.
 
 ## Settings {#settings}
 
