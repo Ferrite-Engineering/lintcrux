@@ -67,51 +67,67 @@ class _OneTabService extends WorkspaceService {
   Future<void> save(Workspace workspace) async {}
 }
 
-Workspace _oneTab(String projectPath) {
-  final pane = crux.PaneId.generate();
-  final tab = crux.TabId.generate();
-  return Workspace(
-    tabs: [
+/// A tab for each of [names] (path to its project file), the first active.
+/// One pane holds them all unless [split], when the first is in the left pane
+/// and the rest in the right.
+Workspace _tabs(Map<String, String> names, {bool split = false}) {
+  final left = crux.PaneId.generate();
+  final right = crux.PaneId.generate();
+  final tabs = <WorkspaceTab>[
+    for (final (i, MapEntry(key: name, value: path)) in names.entries.indexed)
       WorkspaceTab(
-        id: tab,
-        displayName: 'demo',
-        paneId: pane,
-        payload: LintcruxTabPayload(projectPath: projectPath),
+        id: crux.TabId.generate(),
+        displayName: name,
+        paneId: split && i > 0 ? right : left,
+        payload: LintcruxTabPayload(projectPath: path),
       ),
+  ];
+  return Workspace(
+    tabs: tabs,
+    panes: [
+      crux.WorkspacePane(id: left, activeTabId: tabs.first.id),
+      if (split) crux.WorkspacePane(id: right, activeTabId: tabs[1].id),
     ],
-    panes: [crux.WorkspacePane(id: pane, activeTabId: tab)],
-    activePaneId: pane,
+    activePaneId: left,
   );
 }
 
-/// Pumps the real workspace screen with one project tab open, nested the way
-/// `app.dart` nests it. [handlers] are the window-level shortcut handlers.
-Future<String> _pumpTab(
+/// Pumps the real workspace screen with a project tab open for each of
+/// [names] (one, `demo`, by default), nested the way `app.dart` nests it, and
+/// returns the project files' paths. [handlers] are the window-level shortcut
+/// handlers; [split] puts the second tab in a pane of its own.
+Future<List<String>> _pumpTab(
   WidgetTester tester,
   Directory dir, {
   Map<LintcruxAction, VoidCallback> handlers = const {},
+  List<String> names = const ['demo'],
+  bool split = false,
 }) async {
   tester.view
     ..physicalSize = const Size(1600, 1000)
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final path = p.join(dir.path, 'demo.lintcrux');
-  await tester.runAsync(
-    () => File(path).writeAsString(
-      jsonEncode({
-        'version': 1,
-        'name': 'demo',
-        'rootPath': dir.path,
-        'enabledEngineIds': <String>[],
-      }),
-    ),
-  );
+  final paths = {
+    for (final name in names) name: p.join(dir.path, '$name.lintcrux'),
+  };
+  await tester.runAsync(() async {
+    for (final MapEntry(key: name, value: path) in paths.entries) {
+      await File(path).writeAsString(
+        jsonEncode({
+          'version': 1,
+          'name': name,
+          'rootPath': dir.path,
+          'enabledEngineIds': <String>[],
+        }),
+      );
+    }
+  });
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ...telemetryDeclinedOverrides(),
         workspaceServiceProvider.overrideWithValue(
-          _OneTabService(_oneTab(path)),
+          _OneTabService(_tabs(paths, split: split)),
         ),
         engineRegistryProvider.overrideWithValue(EngineRegistry(const [])),
         projectPickerProvider.overrideWithValue(_IdlePicker()),
@@ -139,15 +155,22 @@ Future<String> _pumpTab(
     await tester.pump(const Duration(milliseconds: 50));
   }
   await tester.pumpAndSettle();
-  return path;
+  return paths.values.toList();
 }
 
 /// Compares [walk] with the transcript at [golden], the way
-/// `expectFocusWalkGolden` does, after replacing the project file's path (a
+/// `expectFocusWalkGolden` does, after replacing each project file's path (a
 /// per-run temporary directory, spoken in the tab's tooltip) with a fixed
 /// token so the transcript is the same on every machine.
-void _expectTranscript(FocusWalk walk, String golden, String projectPath) {
-  final actual = walk.transcript.replaceAll(projectPath, '<project file>');
+void _expectTranscript(
+  FocusWalk walk,
+  String golden,
+  List<String> projectPaths,
+) {
+  var actual = walk.transcript;
+  for (final path in projectPaths) {
+    actual = actual.replaceAll(path, '<project file>');
+  }
   final file = File(golden);
   if (autoUpdateGoldenFiles) {
     file
@@ -189,18 +212,68 @@ void main() {
   testWidgets('a project tab open: one Tab cycle walks the whole window and '
       'every stop is named', (tester) async {
     final handle = tester.ensureSemantics();
-    final path = await _pumpTab(tester, tempDir);
+    final paths = await _pumpTab(tester, tempDir);
 
     final walk = await walkFocus(tester);
     expectCleanFocusWalk(walk, context: 'project tab open');
-    _expectTranscript(walk, '$_goldens/project_tab.txt', path);
+    _expectTranscript(walk, '$_goldens/project_tab.txt', paths);
+    handle.dispose();
+  });
+
+  // The Split Pane Right button shows only with a second tab in the one pane,
+  // so the one-tab walk above does not reach it. These two walks pin it: the
+  // stop after the last tab's close button, named with its live shortcut; and
+  // gone once the window is split, where each pane's strip walks in turn and
+  // the divider between them is no stop (it is pointer-only, as in the other
+  // three products).
+  testWidgets('two tabs in one pane: the tab bar ends with the Split Pane '
+      'Right button, named with its shortcut', (tester) async {
+    final handle = tester.ensureSemantics();
+    final paths = await _pumpTab(tester, tempDir, names: ['alpha', 'beta']);
+
+    final walk = await walkFocus(tester);
+    expectCleanFocusWalk(walk, context: 'two tabs');
+    _expectTranscript(walk, '$_goldens/two_tabs.txt', paths);
+    expect(
+      walk.stops.where((s) => s.line.contains('Split Pane Right')),
+      hasLength(1),
+      reason: walk.transcript,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('two panes split: both tab strips walk, with no split button '
+      'and no stop for the divider', (tester) async {
+    final handle = tester.ensureSemantics();
+    final paths = await _pumpTab(
+      tester,
+      tempDir,
+      names: ['alpha', 'beta'],
+      split: true,
+    );
+
+    final walk = await walkFocus(tester);
+    expectCleanFocusWalk(walk, context: 'split panes');
+    expect(
+      walk.stops.where((s) => s.line.contains('Split Pane Right')),
+      isEmpty,
+      reason: walk.transcript,
+    );
+    // Each pane's rule filter is a stop of its own: the field's focus node is
+    // per tab, so the right pane's field does not take the left pane's node.
+    expect(
+      walk.stops.where((s) => s.line.contains('Filter by rule or message')),
+      hasLength(2),
+      reason: walk.transcript,
+    );
+    _expectTranscript(walk, '$_goldens/split_panes.txt', paths);
     handle.dispose();
   });
 
   testWidgets('a tab dialog keeps Tab inside itself, names every stop, and '
       'Escape returns focus to the control that opened it', (tester) async {
     final handle = tester.ensureSemantics();
-    final path = await _pumpTab(tester, tempDir);
+    final paths = await _pumpTab(tester, tempDir);
 
     await _tabTo(tester, 'Filter preset');
     final opener = describeFocus(tester).line;
@@ -215,7 +288,7 @@ void main() {
 
     final walk = await walkFocus(tester);
     expectCleanFocusWalk(walk, context: 'tab dialog');
-    _expectTranscript(walk, '$_goldens/tab_dialog.txt', path);
+    _expectTranscript(walk, '$_goldens/tab_dialog.txt', paths);
     // Tab never left the dialog: no stop is a control of the window or of the
     // tab behind it.
     const behind = [

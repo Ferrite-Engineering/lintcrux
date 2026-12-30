@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxIconButton;
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_toolbar/crux_toolbar.dart';
@@ -185,12 +186,13 @@ void main() {
         // nothing: the toolbar offered to run engines with no project open.
         await _pump(tester, ctx: const LintcruxActionContext());
 
-        IconButton buttonFor(LintcruxAction a) => tester.widget<IconButton>(
-          find.descendant(
-            of: find.byKey(ValueKey<LintcruxAction>(a)),
-            matching: find.byType(IconButton),
-          ),
-        );
+        CruxIconButton buttonFor(LintcruxAction a) =>
+            tester.widget<CruxIconButton>(
+              find.descendant(
+                of: find.byKey(ValueKey<LintcruxAction>(a)),
+                matching: find.byType(CruxIconButton),
+              ),
+            );
         expect(buttonFor(LintcruxAction.openProject).onPressed, isNotNull);
         expect(buttonFor(LintcruxAction.saveSession).onPressed, isNull);
         expect(buttonFor(LintcruxAction.focusSearch).onPressed, isNull);
@@ -202,11 +204,11 @@ void main() {
     });
 
     group('Open Source Files', () {
-      IconButton buttonFor(WidgetTester tester, LintcruxAction a) =>
-          tester.widget<IconButton>(
+      CruxIconButton buttonFor(WidgetTester tester, LintcruxAction a) =>
+          tester.widget<CruxIconButton>(
             find.descendant(
               of: find.byKey(ValueKey<LintcruxAction>(a)),
-              matching: find.byType(IconButton),
+              matching: find.byType(CruxIconButton),
             ),
           );
 

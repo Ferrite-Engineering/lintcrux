@@ -351,6 +351,9 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 
 **Expected:**
 - **View → Split Pane Right** (or `Cmd/Ctrl+\`) creates a second pane; the active tab moves into the new pane.
+- The tab bar ends with a **Split Pane Right** button (the vertical-split glyph; hover shows "Split Pane Right" and the shortcut) while one pane holds two or more tabs. Clicking it does what the menu item does. It is absent with one tab and once the window is split; there is exactly one, even after switching through every tab.
+- The divider between the panes drags: each pane keeps at least 240 points, the pointer shows the resize cursor, and a double-click on the divider restores the even split. Quit and relaunch: the panes come back at the dragged width. Close a pane and split again: the new split starts even.
+- Tab through the window with both panes showing a project: each pane's "Filter by rule or message…" field is reached once. The divider is not a Tab stop.
 - Each pane has its own tab bar filtered to its own tabs.
 - Each pane has its own status bar along its bottom edge, as in WaveCrux, NetCrux and SimCrux: the pane's tab's project file as a bare file name (for example `b.lintcrux`, no label before it) and that tab's own tally (`N total · E errors · W warnings · n notes · M waived`). Run the engines in one pane only: only that pane's bar shows the spinner and changes its counts. There is no window-wide bar below the panes.
 - Press F6 repeatedly: focus visits the toolbar, the docks of both panes, then the left pane's status bar, then the right pane's, when a bar holds a control (the EDU chip under an educational licence, a Pro extension). Shift+F6 goes the other way.

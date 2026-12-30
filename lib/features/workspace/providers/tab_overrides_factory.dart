@@ -14,6 +14,7 @@ import 'package:lintcrux/features/run/providers/lint_run_notifier.dart';
 import 'package:lintcrux/features/violations/providers/present_engine_ids_provider.dart';
 import 'package:lintcrux/features/violations/providers/saved_filter_presets_provider.dart';
 import 'package:lintcrux/features/violations/providers/selected_violation_provider.dart';
+import 'package:lintcrux/features/violations/providers/violation_filter_focus_provider.dart';
 import 'package:lintcrux/features/violations/providers/violation_table_provider.dart';
 import 'package:lintcrux/features/violations/providers/violation_view_mode_provider.dart';
 import 'package:lintcrux/features/violations/providers/waived_violation_count_provider.dart';
@@ -100,6 +101,14 @@ List<Override> lintcruxTabOverridesFactory(crux.TabId tabId) {
 
     // Violation-table filter + sort + multi-select state.
     violationTableStateProvider.overrideWith(ViolationTableNotifier.new),
+
+    // The rule filter field's focus node. Per tab because each tab's table
+    // mounts its own field: one root node shared by two panes' fields
+    // attaches to the last one built, and Tab then never reaches the other
+    // pane's field.
+    violationFilterRuleFocusProvider.overrideWith(
+      buildViolationFilterRuleFocus,
+    ),
 
     // Live derived list — re-evaluates inside the child container
     // because it `ref.watch`es the per-tab `violationStoreProvider`

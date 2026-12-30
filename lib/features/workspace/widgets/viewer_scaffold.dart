@@ -22,6 +22,7 @@ import 'package:lintcrux/features/workspace/widgets/empty_canvas_content.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_status_bar.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_toolbar.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_viewer_tab_bar_strings.dart';
+import 'package:lintcrux/features/workspace/widgets/pane_trailing_actions.dart';
 import 'package:lintcrux/features/workspace/widgets/project_tab_content.dart';
 import 'package:lintcrux/features/workspace/widgets/workspace_root.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
@@ -35,8 +36,10 @@ import 'package:path/path.dart' as p;
 /// Main routed scaffold for the LintCrux workspace.
 ///
 /// Renders an [crux.PaneHost] hosting one or two panes of project
-/// tabs, each tab with its own status bar. When the workspace has zero
-/// tabs, the [crux.PaneHost] renders [EmptyCanvasContent] over the idle
+/// tabs, each tab with its own status bar; two panes sit either side of
+/// the shared resizable divider, and each pane's tab bar ends with
+/// [PaneTrailingActions] (the Split Pane Right button). When the
+/// workspace has zero tabs, the [crux.PaneHost] renders [EmptyCanvasContent] over the idle
 /// [LintcruxIdleStatusBar] instead — with primary actions wired through
 /// this scaffold's `_handle*` methods so the empty canvas can open
 /// projects / sessions / workspaces without re-implementing the
@@ -261,6 +264,15 @@ class ViewerScaffold extends ConsumerWidget {
                       // header + platform Reveal (suite tab-bar canon).
                       tabFilePath: (tab) => tab.payload.projectPath,
                       onRevealTab: revealTabFile,
+                      // Each pane's tab bar ends with the Split Pane Right
+                      // button, as in WaveCrux and NetCrux. Built in the
+                      // pane's scope, outside every tab's, from root state
+                      // only, so one shows per pane and never per tab mount.
+                      // Two panes sit in PaneHost's default resizable split
+                      // (no `splitLayoutBuilder`), the ratio saved in the
+                      // workspace document.
+                      paneTrailingActionsBuilder: (_, _) =>
+                          const PaneTrailingActions(),
                       emptyCanvasContent: Column(
                         children: [
                           Expanded(
