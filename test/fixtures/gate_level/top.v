@@ -18,7 +18,7 @@ module top (
   wire w;
   wire w_multi;
   wire y_const, y_tied, y_vdd, y_leaf, y_vpwr, y_alias, y_io, y_en;
-  wire y_big, y_lp, y_empty, y_omit, y_x, y_undriven;
+  wire y_big, y_lp, y_empty, y_omit, y_x, y_undriven, y_tiemux, y_tiebuf;
 
   NAND2 u_const (.A(a), .B(1'b1), .Y(y_const));
   TIEHI u_tie (.Y(hi));
@@ -39,4 +39,6 @@ module top (
   INV u_undriven (.A(w), .Y(y_undriven));
   INV u_m1 (.A(a), .Y(w_multi));
   INV u_m2 (.A(b), .Y(w_multi));
+  TIEMUX u_tiemux (.EN(1'b1), .Y(y_tiemux));
+  TIEBUF u_tiebuf (.A(VPWR), .Y(y_tiebuf));
 endmodule

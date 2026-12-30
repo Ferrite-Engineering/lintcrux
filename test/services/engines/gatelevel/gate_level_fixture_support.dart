@@ -23,20 +23,28 @@ GateLevelLibrary fixtureLibrary() =>
     });
 
 /// The run of the README: `--dont-use-list exclude.cells --supply-net
-/// VCCIO`, with each switchable.
-GateLevelInputs fixtureInputs({bool dontUseList = true, bool vccio = true}) =>
-    GateLevelInputs(
-      dontUseLists: <GateLevelCellList>[
-        if (dontUseList)
-          GateLevelCellList(
-            gateLevelFixture('exclude.cells'),
-            parseCellList(
-              File(gateLevelFixture('exclude.cells')).readAsStringSync(),
-            ),
-          ),
-      ],
-      supplyNets: <String>[if (vccio) 'VCCIO'],
-    );
+/// VCCIO --tie-cell TIEBUF`, with each switchable.
+GateLevelInputs fixtureInputs({
+  bool dontUseList = true,
+  bool vccio = true,
+  bool tieList = true,
+}) => GateLevelInputs(
+  dontUseLists: <GateLevelCellList>[
+    if (dontUseList)
+      GateLevelCellList(
+        gateLevelFixture('exclude.cells'),
+        parseCellList(
+          File(gateLevelFixture('exclude.cells')).readAsStringSync(),
+        ),
+      ),
+  ],
+  tieCells: <String>[if (tieList) 'TIEBUF'],
+  supplyNets: <String>[if (vccio) 'VCCIO'],
+);
+
+/// The README's row 19: the finding `u_tiebuf` gives without
+/// `--tie-cell TIEBUF`.
+const String kTieBufUnlisted = 'input-tied-to-supply-net u_tiebuf A 43';
 
 /// One finding as `rule instance pin line`, `-` for no pin: the shape the
 /// README's table reads in.
@@ -45,8 +53,8 @@ String describeFinding(GateLevelFinding f) =>
     '${CdcSourceSpan.parse(f.src)?.line ?? '?'}';
 
 /// The README's complete expected set for `top.v` with
-/// `--dont-use-list exclude.cells --supply-net VCCIO`, written from the
-/// table, not from the code.
+/// `--dont-use-list exclude.cells --supply-net VCCIO --tie-cell TIEBUF`,
+/// written from the table, not from the code.
 const Set<String> kTopExpected = <String>{
   'input-tied-to-constant u_const B 23',
   'input-tied-to-constant u_vdd A 26',

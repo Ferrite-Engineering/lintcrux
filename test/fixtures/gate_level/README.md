@@ -13,7 +13,7 @@ in the code, not in the table.
 
 | File | What |
 |---|---|
-| `cells.lib` | `INV`, `NAND2`, `NAND2_LP2`, `BUF_X16` (`dont_use`), `FILL` (`dont_use`, no signal pin), `ANT` (`dont_use`, input `DIODE`, no output), `TIEHI` (`"1"`), `TIELO` (`"0"`); every cell has `pg_pin`s `VPWR` and `VGND` |
+| `cells.lib` | `INV`, `NAND2`, `NAND2_LP2`, `BUF_X16` (`dont_use`), `FILL` (`dont_use`, no signal pin), `ANT` (`dont_use`, input `DIODE`, no output), `TIEHI` (`"1"`), `TIELO` (`"0"`), `TIEMUX` (input `EN`, output `"1"`: a tie cell by its function that has an input), `TIEBUF` (input `A`, output `"A"`: a tie cell only when a project lists it); every cell has `pg_pin`s `VPWR` and `VGND` |
 | `exclude.cells` | A project cell list: a `#` comment and `NAND2_LP*` |
 | `top.v` | The netlist below, unpowered, with top ports `VPWR`, `VCCIO`, `VPWR_EN` and `wire VDD = VPWR` |
 | `powered.v` | An `INV` with `.VPWR(VPWR)` and `.VGND(VGND)` connected |
@@ -26,7 +26,7 @@ in the code, not in the table.
 attribute removed so the file names only `top.v`. Nothing else was
 edited; the key order is Yosys's (net names after cells).
 
-## `top.v` with `--liberty cells.lib --dont-use-list exclude.cells --supply-net VCCIO`
+## `top.v` with `--liberty cells.lib --dont-use-list exclude.cells --supply-net VCCIO --tie-cell TIEBUF`
 
 The complete set for the `gatelevel` engine: 11 findings. Lines are
 `top.v`'s.
@@ -50,11 +50,17 @@ The complete set for the `gatelevel` engine: 11 findings. Lines are
 | 15 | `u_undriven` | 39 | `INV .A(w)`, `w` never driven | **no** `gatelevel` finding: Yosys's `yosys/undriven-wire` |
 | 16 | `u_m1`, `u_m2` | 40, 41 | two `INV` outputs on `w_multi` | **no** `gatelevel` finding: Yosys's `yosys/multiple-drivers` |
 | 17 | `u_tie` | 24 | `TIEHI` | **nothing** (no input) |
+| 18 | `u_tiemux` | 42 | `TIEMUX .EN(1'b1)` | **nothing** (a tie cell by its function `"1"`; its input may be tied) |
+| 19 | `u_tiebuf` | 43 | `TIEBUF .A(VPWR)` | **nothing** with `--tie-cell TIEBUF`; without it, `gatelevel/input-tied-to-supply-net`, pin `A`, net `VPWR` |
+
+Rows 18 and 19 were added for the review of lintcrux-40, before the test
+that reads them: the tie-cell exemption had no fixture cell with an input.
 
 Total: rows 1, 3, 4, 5, 6, 7, 9, 10, 12, 13, 14 = 11.
 
 Without `--supply-net VCCIO`: the same less row 7, 10 findings. Without
-`--dont-use-list exclude.cells`: the same less row 10.
+`--dont-use-list exclude.cells`: the same less row 10. Without
+`--tie-cell TIEBUF`: the same plus row 19's finding, 12.
 
 The `yosys` engine over the same run, which now reads `cells.lib` with
 `read_liberty -lib` before the netlist: `yosys/undriven-wire` for `w` and

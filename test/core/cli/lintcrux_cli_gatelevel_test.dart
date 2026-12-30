@@ -12,7 +12,8 @@ import 'package:path/path.dart' as p;
 import '../../services/engines/gatelevel/gate_level_fixture_support.dart';
 
 /// The gate-level checks through the command line: a netlist with
-/// `--liberty`, `--dont-use-list` and `--supply-net`, as the README's run.
+/// `--liberty`, `--dont-use-list`, `--supply-net` and `--tie-cell`, as the
+/// README's run.
 void main() {
   late List<String> out;
   late List<String> err;
@@ -48,6 +49,8 @@ void main() {
       fixture('exclude.cells'),
       '--supply-net',
       'VCCIO',
+      '--tie-cell',
+      'TIEBUF',
       '--json',
     ]);
     expect(code, CliExitCode.clean, reason: err.join('\n'));

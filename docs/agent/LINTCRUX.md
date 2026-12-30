@@ -203,10 +203,11 @@ floating input. Only instances of Liberty cells are checked. A project's
 `dontUseCellLists`, `tieCells` and `supplyNets` add to what the Liberty files
 say. A `gatelevel/powered-netlist` or `gatelevel/elaboration-failed` finding
 means the netlist was not checked (a netlist with power pins connected cannot
-be read over Liberty cells): the run is `engine_error`, never clean. An input
-on an undriven wire and a net with several drivers are the `yosys` engine's
-`yosys/undriven-wire` and `yosys/multiple-drivers`, never a `gatelevel`
-finding.
+be read over Liberty cells, or RTL that Yosys cannot elaborate): the run is
+`engine_error`, never clean. An input on an undriven wire and a net with
+several drivers are the `yosys` engine's `yosys/undriven-wire` and
+`yosys/multiple-drivers`, never a `gatelevel` finding, so they are reported
+only when the run includes the `yosys` engine (the default selection does).
 
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
 `cdc`, `constraints`, `netlist`, `liberty` or `gatelevel` rule, and for

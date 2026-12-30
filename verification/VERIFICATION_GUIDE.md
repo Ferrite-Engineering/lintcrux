@@ -3320,7 +3320,7 @@ Fully automated except the desktop table, inspector and source preview walk in 2
 
 ### 28.1 What it does (plain language)
 
-Given a gate-level netlist and the Liberty files of its cells, LintCrux reports instances of cells that must not be used (`dont_use` in the library, or named in a project cell list such as sky130's `drc_exclude.cells`), cell inputs tied straight to a constant or to a supply net instead of through a tie cell, and cell inputs left floating. The netlist is read through Yosys over the Liberty cells; each finding sits at the instance's netlist line and names its flattened path. Multiply driven nets and inputs on an undriven wire come from the Yosys check, which now reads the same Liberty files.
+Given a gate-level netlist and the Liberty files of its cells, LintCrux reports instances of cells that must not be used (`dont_use` in the library, or named in a project cell list such as sky130's `drc_exclude.cells`), cell inputs tied straight to a constant or to a supply net instead of through a tie cell, and cell inputs left floating. The netlist is read through Yosys over the Liberty cells; each finding sits at the instance's netlist line and names its flattened path. Multiply driven nets and inputs on an undriven wire come from the Yosys check, which now reads the same Liberty files, so they need the `yosys` engine in the run. The sources are read as the other Yosys engines read them (SystemVerilog through yosys-slang where the Yosys has it, VHDL lowered with ghdl), so an RTL project that names Liberty files gives no gate-level finding wherever Yosys elaborates it.
 
 ### 28.2 Setup
 
@@ -3328,16 +3328,17 @@ The hand-written netlists and cells in `test/fixtures/gate_level/` (no vendor li
 
 ### 28.3 Step-by-step expected behavior
 
-- `lintcrux test/fixtures/gate_level/top.v --top top --liberty test/fixtures/gate_level/cells.lib --dont-use-list test/fixtures/gate_level/exclude.cells --supply-net VCCIO --engine gatelevel --json` reports exactly the README's 11 findings at their `top.v` lines and exits 0. `[Coverage: UNIT]` (`gate_level_engine_test.dart`, `gate_level_checks_test.dart`, `lintcrux_cli_gatelevel_test.dart`)
-- Without `--supply-net VCCIO`, `u_io` is not reported; without `--dont-use-list`, `u_lp` is not. `[Coverage: UNIT]` (`gate_level_checks_test.dart`)
-- `u_leaf.u_inv`, inside a submodule given `1'b0`, is reported under its flattened path at line 5; `u_en` on `VPWR_EN` is not (supply names match exactly); `u_fill` and `u_ant` are not (no output pin); `u_tied` behind `TIEHI` is not. `[Coverage: UNIT]` (`gate_level_mutation_test.dart` and the flatten mutant in `gate_level_engine_test.dart` prove each decision is tested)
+- `lintcrux test/fixtures/gate_level/top.v --top top --liberty test/fixtures/gate_level/cells.lib --dont-use-list test/fixtures/gate_level/exclude.cells --supply-net VCCIO --tie-cell TIEBUF --engine gatelevel --json` reports exactly the README's 11 findings at their `top.v` lines and exits 0. `[Coverage: UNIT]` (`gate_level_engine_test.dart`, `gate_level_checks_test.dart`, `lintcrux_cli_gatelevel_test.dart`)
+- Without `--supply-net VCCIO`, `u_io` is not reported; without `--dont-use-list`, `u_lp` is not; without `--tie-cell TIEBUF`, `u_tiebuf` on `VPWR` is. `[Coverage: UNIT]` (`gate_level_checks_test.dart`)
+- `u_leaf.u_inv`, inside a submodule given `1'b0`, is reported under its flattened path at line 5; `u_en` on `VPWR_EN` is not (supply names match exactly); `u_fill` and `u_ant` are not (no output pin); `u_tied` behind `TIEHI` is not; `u_tiemux`, a tie cell by its constant function with its input tied to `1'b1`, is not. `[Coverage: UNIT]` (`gate_level_mutation_test.dart` and the flatten mutant in `gate_level_engine_test.dart` prove each decision is tested)
 - The same run with the default engines adds `yosys/undriven-wire` for `w` and `yosys/multiple-drivers` for `w_multi`, and no gate-level finding for them. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
 - In the desktop app, open a project with `top.v` as a source and `cells.lib` in `libertyFiles`, Run All: the `gatelevel/` findings appear in the table, and clicking one opens `top.v` at the instance. `[Coverage: MANUAL]`
 
 ### 28.4 Edge cases
 
 - `powered.v`, which connects `VPWR` and `VGND`, gives one `gatelevel/powered-netlist` and the run exits 3, never clean. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
-- A cell no Liberty file declares, an unreadable Liberty file or cell list, or a dropped VHDL source is `gatelevel/elaboration-failed`, never a pass. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
+- A cell no Liberty file declares, an unreadable Liberty file or cell list, or a dropped source is `gatelevel/elaboration-failed`, never a pass. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
+- An RTL project with `cells.lib`: a SystemVerilog package design read with yosys-slang, and a VHDL design lowered with ghdl, each give no `gatelevel` finding; without yosys-slang, a SystemVerilog design the built-in reader refuses is one `gatelevel/elaboration-failed` that says yosys-slang was missing. `[Coverage: UNIT]` (`gate_level_engine_reader_test.dart`, `gate_level_rtl_live_test.dart`, `engine_run_planner_gatelevel_test.dart`)
 - A `--dont-use-list` that does not exist is a usage error (64); a project listing a missing cell list fails to load (3). `[Coverage: UNIT]` (`lintcrux_cli_gatelevel_test.dart`)
 - `--engine gatelevel` with no Liberty file leaves the engine out with `engine "gatelevel" was selected but the run names no Liberty file`. `[Coverage: UNIT]` (`engine_run_planner_gatelevel_test.dart`, `lintcrux_cli_gatelevel_test.dart`)
 - Over MCP, a project naming a cell list outside the root is refused and nothing runs. `[Coverage: UNIT]` (`mcp_server_test.dart`)

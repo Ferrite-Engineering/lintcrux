@@ -54,6 +54,29 @@ void main() {
     );
   });
 
+  test('dropping the tie-cell exemption reports u_tiemux and u_tiebuf', () {
+    final got = _run(const GateLevelCheckOptions(exemptTieCells: false));
+    expect(got, isNot(kTopExpected));
+    expect(got.difference(kTopExpected), {
+      'input-tied-to-constant u_tiemux EN 42',
+      kTieBufUnlisted,
+    });
+  });
+
+  test('ignoring the project tie-cell list reports u_tiebuf only', () {
+    final got = <String>{
+      for (final f in checkGateLevelNetlist(
+        read: readJsonFile(gateLevelFixture('top.flat.json')),
+        library: fixtureLibrary(),
+        inputs: fixtureInputs(tieList: false),
+        topModule: 'top',
+      ))
+        describeFinding(f),
+    };
+    expect(got, isNot(kTopExpected));
+    expect(got.difference(kTopExpected), {kTieBufUnlisted});
+  });
+
   test('matching supply names by prefix reports u_en', () {
     final got = _run(const GateLevelCheckOptions(exactSupplyNames: false));
     expect(got, isNot(kTopExpected));

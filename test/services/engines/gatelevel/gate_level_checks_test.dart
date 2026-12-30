@@ -51,6 +51,15 @@ void main() {
       expect(got, kTopExpected.difference({'dont-use-instance u_lp - 33'}));
     });
 
+    test('without --tie-cell TIEBUF, u_tiebuf is reported; u_tiemux, a tie '
+        'cell by its function, never is', () {
+      final got = _check(
+        inputs: fixtureInputs(tieList: false),
+      ).map(describeFinding).toSet();
+      expect(got, kTopExpected.union({kTieBufUnlisted}));
+      expect(got.where((d) => d.contains('u_tiemux')), isEmpty);
+    });
+
     test('severities, nets and messages', () {
       final byKey = {for (final f in _check()) describeFinding(f): f};
       final floating = byKey['floating-input u_x A 38']!;
@@ -108,7 +117,10 @@ void main() {
     test('reads interfaces, tie cells and dont_use from cells.lib', () {
       final library = fixtureLibrary();
       expect(library.pgPinNames, {'VPWR', 'VGND'});
-      expect(library.tieCellNames, ['TIEHI', 'TIELO']);
+      expect(library.tieCellNames, ['TIEHI', 'TIELO', 'TIEMUX']);
+      expect(library.cells['TIEMUX']!.inputs, ['EN']);
+      expect(library.cells['TIEMUX']!.constantOutput, isTrue);
+      expect(library.cells['TIEBUF']!.constantOutput, isFalse);
       final nand = library.cells['NAND2']!;
       expect(nand.inputs, ['A', 'B']);
       expect(nand.hasOutput, isTrue);

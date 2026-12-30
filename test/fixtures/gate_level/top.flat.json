@@ -9,19 +9,17 @@
       "ports": {
         "DIODE": {
           "direction": "input",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "DIODE": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
         }
       }
     },
@@ -33,32 +31,27 @@
       "ports": {
         "A": {
           "direction": "input",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         },
         "Y": {
           "direction": "output",
-          "bits": [
-            3
-          ]
+          "bits": [ 3 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "A": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
         },
         "Y": {
           "hide_name": 0,
-          "bits": [
-            3
-          ],
-          "attributes": {}
+          "bits": [ 3 ],
+          "attributes": {
+          }
         }
       }
     },
@@ -67,9 +60,12 @@
         "area": "0.5",
         "blackbox": "00000000000000000000000000000001"
       },
-      "ports": {},
-      "cells": {},
-      "netnames": {}
+      "ports": {
+      },
+      "cells": {
+      },
+      "netnames": {
+      }
     },
     "INV": {
       "attributes": {
@@ -79,32 +75,27 @@
       "ports": {
         "A": {
           "direction": "input",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         },
         "Y": {
           "direction": "output",
-          "bits": [
-            3
-          ]
+          "bits": [ 3 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "A": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
         },
         "Y": {
           "hide_name": 0,
-          "bits": [
-            3
-          ],
-          "attributes": {}
+          "bits": [ 3 ],
+          "attributes": {
+          }
         }
       }
     },
@@ -116,45 +107,37 @@
       "ports": {
         "A": {
           "direction": "input",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         },
         "B": {
           "direction": "input",
-          "bits": [
-            3
-          ]
+          "bits": [ 3 ]
         },
         "Y": {
           "direction": "output",
-          "bits": [
-            4
-          ]
+          "bits": [ 4 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "A": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
         },
         "B": {
           "hide_name": 0,
-          "bits": [
-            3
-          ],
-          "attributes": {}
+          "bits": [ 3 ],
+          "attributes": {
+          }
         },
         "Y": {
           "hide_name": 0,
-          "bits": [
-            4
-          ],
-          "attributes": {}
+          "bits": [ 4 ],
+          "attributes": {
+          }
         }
       }
     },
@@ -166,45 +149,69 @@
       "ports": {
         "A": {
           "direction": "input",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         },
         "B": {
           "direction": "input",
-          "bits": [
-            3
-          ]
+          "bits": [ 3 ]
         },
         "Y": {
           "direction": "output",
-          "bits": [
-            4
-          ]
+          "bits": [ 4 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "A": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
         },
         "B": {
           "hide_name": 0,
-          "bits": [
-            3
-          ],
-          "attributes": {}
+          "bits": [ 3 ],
+          "attributes": {
+          }
         },
         "Y": {
           "hide_name": 0,
-          "bits": [
-            4
-          ],
-          "attributes": {}
+          "bits": [ 4 ],
+          "attributes": {
+          }
+        }
+      }
+    },
+    "TIEBUF": {
+      "attributes": {
+        "area": "1.0",
+        "blackbox": "00000000000000000000000000000001"
+      },
+      "ports": {
+        "A": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "Y": {
+          "direction": "output",
+          "bits": [ 3 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "A": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+          }
+        },
+        "Y": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+          }
         }
       }
     },
@@ -216,19 +223,17 @@
       "ports": {
         "Y": {
           "direction": "output",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "Y": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
         }
       }
     },
@@ -240,64 +245,85 @@
       "ports": {
         "Y": {
           "direction": "output",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         }
       },
-      "cells": {},
+      "cells": {
+      },
       "netnames": {
         "Y": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
-          "attributes": {}
+          "bits": [ 2 ],
+          "attributes": {
+          }
+        }
+      }
+    },
+    "TIEMUX": {
+      "attributes": {
+        "area": "1.0",
+        "blackbox": "00000000000000000000000000000001"
+      },
+      "ports": {
+        "EN": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "Y": {
+          "direction": "output",
+          "bits": [ 3 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "EN": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+          }
+        },
+        "Y": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+          }
         }
       }
     },
     "top": {
       "attributes": {
         "top": "00000000000000000000000000000001",
-        "src": "top.v:8.1-42.10"
+        "src": "top.v:8.1-44.10"
       },
       "ports": {
         "VPWR": {
           "direction": "input",
-          "bits": [
-            2
-          ]
+          "bits": [ 2 ]
         },
         "VCCIO": {
           "direction": "input",
-          "bits": [
-            3
-          ]
+          "bits": [ 3 ]
         },
         "VPWR_EN": {
           "direction": "input",
-          "bits": [
-            4
-          ]
+          "bits": [ 4 ]
         },
         "a": {
           "direction": "input",
-          "bits": [
-            5
-          ]
+          "bits": [ 5 ]
         },
         "b": {
           "direction": "input",
-          "bits": [
-            6
-          ]
+          "bits": [ 6 ]
         }
       },
       "cells": {
         "u_alias": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:29.7-29.37"
@@ -307,18 +333,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              2
-            ],
-            "Y": [
-              7
-            ]
+            "A": [ 2 ],
+            "Y": [ 7 ]
           }
         },
         "u_ant": {
           "hide_name": 0,
           "type": "ANT",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:35.7-35.24"
@@ -327,15 +350,14 @@
             "DIODE": "input"
           },
           "connections": {
-            "DIODE": [
-              5
-            ]
+            "DIODE": [ 5 ]
           }
         },
         "u_big": {
           "hide_name": 0,
           "type": "BUF_X16",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:32.11-32.35"
@@ -345,18 +367,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              5
-            ],
-            "Y": [
-              8
-            ]
+            "A": [ 5 ],
+            "Y": [ 8 ]
           }
         },
         "u_const": {
           "hide_name": 0,
           "type": "NAND2",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:23.9-23.47"
@@ -367,21 +386,16 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              5
-            ],
-            "B": [
-              "1"
-            ],
-            "Y": [
-              9
-            ]
+            "A": [ 5 ],
+            "B": [ "1" ],
+            "Y": [ 9 ]
           }
         },
         "u_empty": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:36.7-36.34"
@@ -391,16 +405,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [],
-            "Y": [
-              10
-            ]
+            "A": [ ],
+            "Y": [ 10 ]
           }
         },
         "u_en": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:31.7-31.35"
@@ -410,29 +423,29 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              4
-            ],
-            "Y": [
-              11
-            ]
+            "A": [ 4 ],
+            "Y": [ 11 ]
           }
         },
         "u_fill": {
           "hide_name": 0,
           "type": "FILL",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:34.8-34.17"
           },
-          "port_directions": {},
-          "connections": {}
+          "port_directions": {
+          },
+          "connections": {
+          }
         },
         "u_io": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:30.7-30.33"
@@ -442,12 +455,8 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              3
-            ],
-            "Y": [
-              12
-            ]
+            "A": [ 3 ],
+            "Y": [ 12 ]
           }
         },
         "u_leaf": {
@@ -462,13 +471,16 @@
             "module": "leaf",
             "module_src": "top.v:4.1-6.10"
           },
-          "port_directions": {},
-          "connections": {}
+          "port_directions": {
+          },
+          "connections": {
+          }
         },
         "u_leaf.u_inv": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "hdlname": "u_leaf u_inv",
             "module_not_derived": "00000000000000000000000000000001",
@@ -479,18 +491,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              "0"
-            ],
-            "Y": [
-              13
-            ]
+            "A": [ "0" ],
+            "Y": [ 13 ]
           }
         },
         "u_lp": {
           "hide_name": 0,
           "type": "NAND2_LP2",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:33.13-33.42"
@@ -501,21 +510,16 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              5
-            ],
-            "B": [
-              6
-            ],
-            "Y": [
-              14
-            ]
+            "A": [ 5 ],
+            "B": [ 6 ],
+            "Y": [ 14 ]
           }
         },
         "u_m1": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:40.7-40.32"
@@ -525,18 +529,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              5
-            ],
-            "Y": [
-              15
-            ]
+            "A": [ 5 ],
+            "Y": [ 15 ]
           }
         },
         "u_m2": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:41.7-41.32"
@@ -546,18 +547,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              6
-            ],
-            "Y": [
-              15
-            ]
+            "A": [ 6 ],
+            "Y": [ 15 ]
           }
         },
         "u_omit": {
           "hide_name": 0,
           "type": "NAND2",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:37.9-37.35"
@@ -567,18 +565,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              5
-            ],
-            "Y": [
-              16
-            ]
+            "A": [ 5 ],
+            "Y": [ 16 ]
           }
         },
         "u_tie": {
           "hide_name": 0,
           "type": "TIEHI",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:24.9-24.23"
@@ -587,15 +582,32 @@
             "Y": "output"
           },
           "connections": {
-            "Y": [
-              17
-            ]
+            "Y": [ 17 ]
+          }
+        },
+        "u_tiebuf": {
+          "hide_name": 0,
+          "type": "TIEBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "top.v:43.10-43.43"
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 2 ],
+            "Y": [ 18 ]
           }
         },
         "u_tied": {
           "hide_name": 0,
           "type": "NAND2",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:25.9-25.43"
@@ -606,21 +618,34 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              5
-            ],
-            "B": [
-              17
-            ],
-            "Y": [
-              18
-            ]
+            "A": [ 5 ],
+            "B": [ 17 ],
+            "Y": [ 19 ]
+          }
+        },
+        "u_tiemux": {
+          "hide_name": 0,
+          "type": "TIEMUX",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "top.v:42.10-42.44"
+          },
+          "port_directions": {
+            "EN": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "EN": [ "1" ],
+            "Y": [ 20 ]
           }
         },
         "u_undriven": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:39.7-39.41"
@@ -630,18 +655,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              19
-            ],
-            "Y": [
-              20
-            ]
+            "A": [ 21 ],
+            "Y": [ 22 ]
           }
         },
         "u_vdd": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:26.7-26.33"
@@ -651,18 +673,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              "1"
-            ],
-            "Y": [
-              21
-            ]
+            "A": [ "1" ],
+            "Y": [ 23 ]
           }
         },
         "u_vpwr": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:28.7-28.36"
@@ -672,18 +691,15 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              2
-            ],
-            "Y": [
-              22
-            ]
+            "A": [ 2 ],
+            "Y": [ 24 ]
           }
         },
         "u_x": {
           "hide_name": 0,
           "type": "INV",
-          "parameters": {},
+          "parameters": {
+          },
           "attributes": {
             "module_not_derived": "00000000000000000000000000000001",
             "src": "top.v:38.7-38.30"
@@ -693,84 +709,64 @@
             "Y": "output"
           },
           "connections": {
-            "A": [
-              "x"
-            ],
-            "Y": [
-              23
-            ]
+            "A": [ "x" ],
+            "Y": [ 25 ]
           }
         }
       },
       "netnames": {
         "VCCIO": {
           "hide_name": 0,
-          "bits": [
-            3
-          ],
+          "bits": [ 3 ],
           "attributes": {
             "src": "top.v:10.9-10.14"
           }
         },
         "VDD": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
+          "bits": [ 2 ],
           "attributes": {
             "src": "top.v:15.8-15.11"
           }
         },
         "VPWR": {
           "hide_name": 0,
-          "bits": [
-            2
-          ],
+          "bits": [ 2 ],
           "attributes": {
             "src": "top.v:9.9-9.13"
           }
         },
         "VPWR_EN": {
           "hide_name": 0,
-          "bits": [
-            4
-          ],
+          "bits": [ 4 ],
           "attributes": {
             "src": "top.v:11.9-11.16"
           }
         },
         "a": {
           "hide_name": 0,
-          "bits": [
-            5
-          ],
+          "bits": [ 5 ],
           "attributes": {
             "src": "top.v:12.9-12.10"
           }
         },
         "b": {
           "hide_name": 0,
-          "bits": [
-            6
-          ],
+          "bits": [ 6 ],
           "attributes": {
             "src": "top.v:13.9-13.10"
           }
         },
         "hi": {
           "hide_name": 0,
-          "bits": [
-            17
-          ],
+          "bits": [ 17 ],
           "attributes": {
             "src": "top.v:17.8-17.10"
           }
         },
         "u_leaf.t": {
           "hide_name": 0,
-          "bits": [
-            "0"
-          ],
+          "bits": [ "0" ],
           "attributes": {
             "hdlname": "u_leaf t",
             "src": "top.v:4.20-4.21"
@@ -778,9 +774,7 @@
         },
         "u_leaf.y": {
           "hide_name": 0,
-          "bits": [
-            13
-          ],
+          "bits": [ 13 ],
           "attributes": {
             "hdlname": "u_leaf y",
             "src": "top.v:4.30-4.31"
@@ -788,153 +782,133 @@
         },
         "vdd": {
           "hide_name": 0,
-          "bits": [
-            "1"
-          ],
+          "bits": [ "1" ],
           "attributes": {
             "src": "top.v:16.14-16.14"
           }
         },
         "w": {
           "hide_name": 0,
-          "bits": [
-            19
-          ],
+          "bits": [ 21 ],
           "attributes": {
             "src": "top.v:18.8-18.9"
           }
         },
         "w_multi": {
           "hide_name": 0,
-          "bits": [
-            15
-          ],
+          "bits": [ 15 ],
           "attributes": {
             "src": "top.v:19.8-19.15"
           }
         },
         "y_alias": {
           "hide_name": 0,
-          "bits": [
-            7
-          ],
+          "bits": [ 7 ],
           "attributes": {
             "src": "top.v:20.48-20.55"
           }
         },
         "y_big": {
           "hide_name": 0,
-          "bits": [
-            8
-          ],
+          "bits": [ 8 ],
           "attributes": {
             "src": "top.v:21.8-21.13"
           }
         },
         "y_const": {
           "hide_name": 0,
-          "bits": [
-            9
-          ],
+          "bits": [ 9 ],
           "attributes": {
             "src": "top.v:20.8-20.15"
           }
         },
         "y_empty": {
           "hide_name": 0,
-          "bits": [
-            10
-          ],
+          "bits": [ 10 ],
           "attributes": {
             "src": "top.v:21.21-21.28"
           }
         },
         "y_en": {
           "hide_name": 0,
-          "bits": [
-            11
-          ],
+          "bits": [ 11 ],
           "attributes": {
             "src": "top.v:20.63-20.67"
           }
         },
         "y_io": {
           "hide_name": 0,
-          "bits": [
-            12
-          ],
+          "bits": [ 12 ],
           "attributes": {
             "src": "top.v:20.57-20.61"
           }
         },
         "y_leaf": {
           "hide_name": 0,
-          "bits": [
-            13
-          ],
+          "bits": [ 13 ],
           "attributes": {
             "src": "top.v:20.32-20.38"
           }
         },
         "y_lp": {
           "hide_name": 0,
-          "bits": [
-            14
-          ],
+          "bits": [ 14 ],
           "attributes": {
             "src": "top.v:21.15-21.19"
           }
         },
         "y_omit": {
           "hide_name": 0,
-          "bits": [
-            16
-          ],
+          "bits": [ 16 ],
           "attributes": {
             "src": "top.v:21.30-21.36"
           }
         },
+        "y_tiebuf": {
+          "hide_name": 0,
+          "bits": [ 18 ],
+          "attributes": {
+            "src": "top.v:21.65-21.73"
+          }
+        },
         "y_tied": {
           "hide_name": 0,
-          "bits": [
-            18
-          ],
+          "bits": [ 19 ],
           "attributes": {
             "src": "top.v:20.17-20.23"
           }
         },
+        "y_tiemux": {
+          "hide_name": 0,
+          "bits": [ 20 ],
+          "attributes": {
+            "src": "top.v:21.55-21.63"
+          }
+        },
         "y_undriven": {
           "hide_name": 0,
-          "bits": [
-            20
-          ],
+          "bits": [ 22 ],
           "attributes": {
             "src": "top.v:21.43-21.53"
           }
         },
         "y_vdd": {
           "hide_name": 0,
-          "bits": [
-            21
-          ],
+          "bits": [ 23 ],
           "attributes": {
             "src": "top.v:20.25-20.30"
           }
         },
         "y_vpwr": {
           "hide_name": 0,
-          "bits": [
-            22
-          ],
+          "bits": [ 24 ],
           "attributes": {
             "src": "top.v:20.40-20.46"
           }
         },
         "y_x": {
           "hide_name": 0,
-          "bits": [
-            23
-          ],
+          "bits": [ 25 ],
           "attributes": {
             "src": "top.v:21.38-21.41"
           }

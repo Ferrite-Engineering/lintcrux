@@ -132,8 +132,9 @@ class CacheFingerprint {
   /// result from before the user edited it, and the edit appears to do
   /// nothing. Verible reads `.rules.verible_lint` from the project root;
   /// Svlint reads the `configPath` option, else `.svlint.toml` in the
-  /// project root; the Yosys check reads the run's Liberty files. A file that does not exist is still listed — its absence
-  /// hashes differently from any content, so creating it invalidates too.
+  /// project root; the Yosys check reads the run's Liberty files. A file
+  /// that does not exist is still listed — its absence hashes differently
+  /// from any content, so creating it invalidates too.
   static List<String> configFilesOf(String engineId, LintRunRequest request) {
     final root = request.projectRoot;
     String inRoot(String name) =>

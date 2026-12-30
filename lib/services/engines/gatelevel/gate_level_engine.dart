@@ -27,7 +27,9 @@ import 'package:path/path.dart' as p;
 ///
 /// The netlist is read through Yosys: every Liberty file of the run with
 /// `read_liberty -lib` (each cell a black box with its signal pins), then
-/// the sources, `hierarchy -check`, `flatten` and `write_json`, the JSON
+/// the sources the way the other Yosys engines read them (SystemVerilog
+/// with yosys-slang when this Yosys has it, VHDL lowered with
+/// `ghdl --synth`), `hierarchy -check`, `flatten` and `write_json`, the JSON
 /// left on disk and streamed twice (see [checkGateLevelNetlist]). No `opt`:
 /// it would rewrite the connections the checks read. Instances are named by
 /// their flattened hierarchical path and cited at their own `src` line.
@@ -40,11 +42,15 @@ import 'package:path/path.dart' as p;
 ///
 /// It runs only when the run names Liberty files and sources
 /// ([EngineCapabilities.needsLibertyFiles]) and checks only instances whose
-/// type is a Liberty cell, so pure RTL never meets it. Multiply driven nets
-/// and inputs on a declared but undriven wire stay the `yosys` engine's
-/// (`yosys/multiple-drivers`, `yosys/undriven-wire`), which reads the same
-/// Liberty files: the floating-input rule covers only the pin cases Yosys's
-/// `check` does not see, so no case is reported twice.
+/// type is a Liberty cell, so RTL that Yosys elaborates gives no finding.
+/// RTL that Yosys cannot elaborate gives one `gatelevel/elaboration-failed`:
+/// the engine cannot tell it from a netlist it failed to read.
+///
+/// Multiply driven nets and inputs on a declared but undriven wire stay the
+/// `yosys` engine's (`yosys/multiple-drivers`, `yosys/undriven-wire`), which
+/// reads the same Liberty files: the floating-input rule covers only the pin
+/// cases Yosys's `check` does not see, so no case is reported twice. Those
+/// two cases need the `yosys` engine in the run.
 class GateLevelEngine implements LintEngine {
   /// Creates the engine. [processRunner], [tempDirectory] and
   /// [bundledBinaryResolver] are the Yosys seams; [options] exists for the
@@ -80,11 +86,19 @@ class GateLevelEngine implements LintEngine {
   @override
   String get displayName => 'Gate-level';
 
+  /// The `read_slang` options the engine reads SystemVerilog with: the
+  /// checks read cell connections, never an assertion.
+  static const List<String> slangOptions = <String>['--ignore-assertions'];
+
   @override
   EngineCapabilities get capabilities => const EngineCapabilities(
+    // VHDL is lowered to Verilog with `ghdl --synth` before Yosys reads it
+    // (`elaborateDesign`), so a VHDL file is part of the design rather than
+    // a dropped source that stops the run.
     supportedLanguages: <HdlLanguage>{
       HdlLanguage.verilog,
       HdlLanguage.systemVerilog,
+      HdlLanguage.vhdl,
     },
     emitsStructuredOutput: true,
     // NOT CACHEABLE: the Liberty files and cell lists are not in the cache
@@ -128,8 +142,9 @@ class GateLevelEngine implements LintEngine {
       yield _failure(
         GateLevelRules.elaborationFailed,
         'Gate-level checks did not run: ${request.droppedSources.length} '
-        'source file(s) were left out because this engine reads Verilog and '
-        'SystemVerilog only (${request.droppedSources.take(3).join(', ')}).',
+        'source file(s) were left out because this engine reads Verilog, '
+        'SystemVerilog and VHDL only '
+        '(${request.droppedSources.take(3).join(', ')}).',
         file: request.droppedSources.first,
       );
       return;
@@ -151,6 +166,17 @@ class GateLevelEngine implements LintEngine {
       supplyNets: request.supplyNets,
     );
 
+    // SystemVerilog goes through yosys-slang when this Yosys has it, as it
+    // does for the yosys, cdc and netlist engines: the built-in
+    // `read_verilog -sv` stops on packages and the other constructs ordinary
+    // SystemVerilog RTL uses. A Verilog-only netlist keeps the built-in
+    // reader and never probes.
+    final hasSystemVerilog = yosysSourcesFor(
+      request,
+    ).any((s) => s.language == YosysSourceLanguage.systemVerilog);
+    final slang = hasSystemVerilog && await _hasSlang(request);
+    if (_cancelled) return;
+
     final elaborated = await elaborateDesign(
       request,
       engineId: id,
@@ -158,6 +184,8 @@ class GateLevelEngine implements LintEngine {
       tempDirectory: tempDirectory,
       bundledBinaryResolver: bundledBinaryResolver,
       libertyFiles: request.libertyFiles,
+      frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
+      slangOptions: slang ? slangOptions : const <String>[],
       // `flatten` puts every instance in the top module under its
       // hierarchical name, with the constants its parents pass down already
       // on its pins. `opt` stays out: it folds constants and removes
@@ -169,7 +197,12 @@ class GateLevelEngine implements LintEngine {
     );
     switch (elaborated) {
       case DesignElaborationFailed(:final stderr):
-        yield _elaborationFailure(stderr, library, firstSource);
+        yield _elaborationFailure(
+          stderr,
+          library,
+          firstSource,
+          builtInSystemVerilog: hasSystemVerilog && !slang,
+        );
         return;
       case DesignElaborated():
         break;
@@ -281,12 +314,33 @@ class GateLevelEngine implements LintEngine {
     return _Prepared(buildGateLevelLibrary(libraries), cellLists);
   };
 
+  /// Appended to an elaboration failure of a run that read SystemVerilog
+  /// with the built-in reader.
+  static const String _noSlangNote =
+      '\nThis Yosys has no yosys-slang frontend, so SystemVerilog was read '
+      'with the built-in reader, which stops on packages and other '
+      'SystemVerilog constructs. A Yosys with yosys-slang (the OSS CAD '
+      'Suite) reads them.';
+
+  /// Whether the Yosys this run starts has the yosys-slang frontend (cached
+  /// per executable by `crux_yosys`).
+  Future<bool> _hasSlang(LintRunRequest request) => YosysAvailabilityService(
+    runner: EngineYosysProcessRunner(processRunner),
+    executableNameOverride: yosysExecutableFor(
+      request.binary,
+      resolver: bundledBinaryResolver,
+    ),
+  ).probeSlang();
+
   /// The finding for a Yosys run that ended on the design.
+  /// [builtInSystemVerilog] says the run read SystemVerilog with Yosys's
+  /// built-in reader because this Yosys has no yosys-slang.
   Violation _elaborationFailure(
     String stderr,
     GateLevelLibrary library,
-    String firstSource,
-  ) {
+    String firstSource, {
+    bool builtInSystemVerilog = false,
+  }) {
     final powered = poweredConnectionsIn(stderr, library);
     if (powered.isNotEmpty) {
       final first = powered.first;
@@ -304,8 +358,8 @@ class GateLevelEngine implements LintEngine {
     }
     return _failure(
       GateLevelRules.elaborationFailed,
-      'Gate-level checks did not run: Yosys could not elaborate the netlist: '
-      '${stderr.trim()}',
+      'Gate-level checks did not run: Yosys could not elaborate the design: '
+      '${stderr.trim()}${builtInSystemVerilog ? _noSlangNote : ''}',
       file: firstSource,
     );
   }

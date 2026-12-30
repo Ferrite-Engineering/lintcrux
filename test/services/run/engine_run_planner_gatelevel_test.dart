@@ -93,12 +93,22 @@ void main() {
     expect(p.enginesWithoutLibertyFiles, <String>['gatelevel']);
   });
 
-  test('a VHDL-only design with Liberty files gives it no sources', () {
+  test('a mixed VHDL and SystemVerilog design with Liberty files routes it '
+      'every source and drops none', () {
     final p = plan(
-      gateLevel.copyWith(sourceFiles: <String>['/repo/top.vhd']),
+      gateLevel.copyWith(
+        sourceFiles: <String>['/repo/pkg.sv', '/repo/top.sv', '/repo/io.vhd'],
+      ),
     );
-    expect(ids(p), isNot(contains('gatelevel')));
-    expect(p.enginesWithoutSources, contains('gatelevel'));
+    final pair = p.pairs.singleWhere((x) => x.engine.id == 'gatelevel');
+    expect(pair.request.sourceFiles, <String>[
+      '/repo/pkg.sv',
+      '/repo/top.sv',
+      '/repo/io.vhd',
+    ]);
+    // A dropped source would stop the engine with elaboration-failed.
+    expect(pair.request.droppedSources, isEmpty);
+    expect(p.enginesWithoutSources, isNot(contains('gatelevel')));
   });
 
   test('selection: the engine joins whenever Liberty files are named', () {

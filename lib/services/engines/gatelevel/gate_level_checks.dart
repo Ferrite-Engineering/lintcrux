@@ -116,6 +116,7 @@ class GateLevelCheckOptions {
     this.undefinedBitsFloat = true,
     this.matchEveryNameOfBit = true,
     this.exactSupplyNames = true,
+    this.exemptTieCells = true,
     this.flatten = true,
   });
 
@@ -132,6 +133,10 @@ class GateLevelCheckOptions {
 
   /// Supply names match a net name exactly (`VPWR_EN` is not `VPWR`).
   final bool exactSupplyNames;
+
+  /// The inputs of a tie cell (a constant output function, or named by the
+  /// project's `tieCells`) may be tied to a constant or a supply net.
+  final bool exemptTieCells;
 
   /// The engine flattens the design before the checks, so an instance below
   /// the top is checked with the constants its parent passes down.
@@ -665,7 +670,9 @@ class _CellScan {
     Map<String, List<Object?>> connections,
   ) {
     _dontUse(instance, cell, src);
-    final isTie = cell.constantOutput || inputs.tieCells.matches(cell.name);
+    final isTie =
+        options.exemptTieCells &&
+        (cell.constantOutput || inputs.tieCells.matches(cell.name));
     for (final pin in cell.inputs) {
       final bits = connections[pin];
       final floating = _floatingReason(bits);

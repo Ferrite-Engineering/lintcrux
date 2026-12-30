@@ -1,7 +1,8 @@
 /* Hand-written Liberty fixture for the gatelevel engine: a few cells, each
    with a VPWR and VGND pg_pin, so a run learns those two names as supply
    names. BUF_X16, FILL and ANT are dont_use; FILL and ANT have no output,
-   TIEHI and TIELO are tie cells by their constant functions. Not a real
+   TIEHI, TIELO and TIEMUX are tie cells by their constant functions (TIEMUX
+   with an input), TIEBUF only when a project lists it. Not a real
    library. */
 library (gl_tt) {
   time_unit : "1ns" ;
@@ -123,6 +124,40 @@ library (gl_tt) {
     pin (Y) {
       direction : output ;
       function : "0" ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (TIEMUX) {
+    area : 1.0 ;
+    pg_pin (VPWR) { pg_type : primary_power ; }
+    pg_pin (VGND) { pg_type : primary_ground ; }
+    pin (EN) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "1" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (TIEBUF) {
+    area : 1.0 ;
+    pg_pin (VPWR) { pg_type : primary_power ; }
+    pg_pin (VGND) { pg_type : primary_ground ; }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A" ;
+      related_power_pin : VPWR ;
       related_ground_pin : VGND ;
     }
   }

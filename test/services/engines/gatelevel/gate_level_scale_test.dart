@@ -148,5 +148,7 @@ void main() {
 
     expect(watch.elapsed, lessThan(const Duration(seconds: 60)));
     expect(grewMb, lessThan(256));
-  });
+    // Writing the document and both passes, safely above the 60 s bound the
+    // test checks, so the runner's default timeout never decides it.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

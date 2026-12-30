@@ -37,6 +37,7 @@ LintRunRequest _request(
       'default': <String>[for (final l in liberty) _abs(l)],
   },
   dontUseCellLists: <String>[if (lists) _abs('exclude.cells')],
+  tieCells: <String>[if (lists) 'TIEBUF'],
   supplyNets: <String>[if (lists) 'VCCIO'],
 );
 
@@ -161,7 +162,7 @@ void main() {
   test('a dropped source is an analysis failure', () async {
     final violations = await GateLevelEngine()
         .run(
-          _request('top.v').copyWith(droppedSources: <String>['/x/a.vhd']),
+          _request('top.v').copyWith(droppedSources: <String>['/x/a.sdc']),
         )
         .toList();
     expect(violations.single.ruleId, 'gatelevel/elaboration-failed');
@@ -174,6 +175,12 @@ void main() {
     expect(c.readsLibertyFiles, isFalse);
     expect(c.cacheable, isFalse);
     expect(c.elaboratesWithYosys, isTrue);
+    // VHDL is lowered through ghdl, never a dropped source.
+    expect(c.supportedLanguages, {
+      HdlLanguage.verilog,
+      HdlLanguage.systemVerilog,
+      HdlLanguage.vhdl,
+    });
     expect(GateLevelEngine().id, GateLevelEngine.engineId);
   });
 
