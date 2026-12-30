@@ -130,6 +130,8 @@ import 'package:lintcrux/services/telemetry/telemetry_event_catalog.dart';
 import 'package:lintcrux/services/updates/observed_server_time_store.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart'
+    show getApplicationSupportDirectory;
 
 /// Root-scope overrides wiring the cross-suite beta-distribution packages
 /// (`crux_updates`, `crux_issue_reporter`) and the `crux_license` beta-expiry
@@ -594,11 +596,21 @@ Future<bool> bootstrap({
   // Windows/Linux only: switch the window to frameless (TitleBarStyle.hidden)
   // and show it once ready, so the in-window VS Code-style title bar drawn by
   // DesktopMenuBar replaces the OS title bar. Only reached on the desktop
-  // launch path (web returns earlier) and a no-op off Windows/Linux. Geometry
-  // restore across sessions is not wired yet — the window opens at default size.
-  if (useCustomWindowChrome) {
-    await initWindowChrome();
-  }
+  // launch path (web returns earlier) and a no-op off Windows/Linux (macOS
+  // keeps the runner's frame autosave).
+  //
+  // The window reopens at the size and place it had when it closed: the
+  // geometry is peeked from workspace.json's extras (side-effect free, before
+  // the workspace provider hydrates) and fitted to the connected displays
+  // before the first show. `--reset` has just deleted that document and opens
+  // at the default, centred.
+  await initDesktopWindowChrome(
+    restoreFrom: launchFlags.reset
+        ? null
+        : () => peekPersistedWindowBounds(
+            directoryFactory: getApplicationSupportDirectory,
+          ),
+  );
 
   // AppImage first-run desktop self-integration (Linux/Wayland): write the
   // host-side .desktop + hicolor icons so GNOME/Ubuntu matches this window's
@@ -1106,7 +1118,25 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
         );
         // Windows/Linux: restore the drop shadow + drag-to-resize edges the
         // frameless window loses. No-op wrapper elsewhere.
-        return useCustomWindowChrome ? buildWindowFrame(scoped) : scoped;
+        if (!useCustomWindowChrome) return scoped;
+        // And record the window geometry into the workspace document:
+        // debounced on every resize, move or maximize, and once more on a
+        // window close (an exit request here), followed by a flush so it
+        // reaches the disk.
+        return buildWindowGeometryPersister(
+          onChanged: (bounds) async {
+            try {
+              await ref
+                  .read(workspaceProvider.notifier)
+                  .setWindowBounds(bounds);
+            } on Object {
+              // Best-effort: a resize must never surface an error.
+            }
+          },
+          onClose: () =>
+              ref.read(workspaceProvider.notifier).flushPendingSave(),
+          child: buildWindowFrame(scoped),
+        );
       },
     );
   }

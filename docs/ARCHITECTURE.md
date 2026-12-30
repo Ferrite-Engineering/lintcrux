@@ -80,6 +80,8 @@ On import, a finding keeps `location.file` exactly as the report wrote it, with 
 
 **Mobile** is out of scope. **Web is a read-only viewer, not out of scope** (see the table). The web viewer targets desktop-class browser viewports, so the `DeviceClass` system, `MobileMetrics`, and §3.1.x mobile rules from WaveCrux still do not apply to lintcrux — the `panes` `IdeLayout` is the only layout on every platform, browser included.
 
+**Window geometry.** On Windows and Linux the window reopens at the size, place and maximized state it had when it closed. The code is `crux_window_chrome`'s, shared by the four products; LintCrux keeps the geometry in its own workspace document, under `extras.windowBounds` of `workspace.json` in its application-support directory. `bootstrap()` in `lib/app.dart` calls `initDesktopWindowChrome` with a side-effect-free `peekPersistedWindowBounds` (none under `--reset`), which fits the saved rectangle to the connected displays before the first show (a window whose display is gone is centred on the primary display; never below 800 x 500). The root builder wraps the app in `buildWindowGeometryPersister`, which calls `LintcruxWorkspaceNotifier.setWindowBounds` (`lib/features/workspace/providers/workspace_provider.dart`, through `mutate`) 600 ms after the last resize or move and once more on a window close, then `flushPendingSave`. While `preservesPreviousSession` holds (a launch with **Restore tabs on launch** off, or `--no-restore`, before the user changes anything) the write is skipped, so the kept session is not replaced. macOS keeps the runner's frame autosave. `test/features/workspace/providers/window_bounds_test.dart` pins LintCrux's half.
+
 ---
 
 ## 5. Localization
