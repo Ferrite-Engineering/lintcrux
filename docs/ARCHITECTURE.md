@@ -177,7 +177,7 @@ LintCrux's fixture corpus is the **engine-output → golden-SARIF** model (the a
 
 ## 9. Design System
 
-The design system is Crux Desktop: `cruxThemeForDevice` (from `crux_theme`) supplies the component themes on macOS, Windows, Linux and web, and `lib/core/theme/lintcrux_theme.dart` adds only the brand seed and canvas colours. iOS and Android keep a plain Material 3 theme. Dark is the default, with JetBrains Mono / Fira Code for monospace fields. Dialogs open through `showCruxDialog`, forms use `CruxFormRow`, switches are `CruxSwitch`, and row actions are right-click plus a "⋯" `CruxOverflowMenu`; `test/static/crux_desktop_guard_test.dart` enforces this.
+The design system is Crux Desktop: `cruxThemeForDevice` (from `crux_theme`) supplies the component themes on macOS, Windows, Linux and web, and `lib/core/theme/lintcrux_theme.dart` adds only the brand seed and canvas colours. The two high-contrast themes (used when the operating system's "increase contrast" setting is on) take their colour scheme from `crux_theme`'s `cruxHighContrastColorScheme`, the one every product uses: Material 3's maximum-contrast scheme for the seed with opaque white or black borders; `test/core/theme/high_contrast_scheme_test.dart` pins the WCAG 2.1 ratios. iOS and Android keep a plain Material 3 theme. Dark is the default, with JetBrains Mono / Fira Code for monospace fields. Dialogs open through `showCruxDialog`, forms use `CruxFormRow`, switches are `CruxSwitch`, and row actions are right-click plus a "⋯" `CruxOverflowMenu`; `test/static/crux_desktop_guard_test.dart` enforces this.
 
 ---
 

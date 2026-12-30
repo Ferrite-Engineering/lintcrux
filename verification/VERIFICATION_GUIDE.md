@@ -1111,7 +1111,7 @@ Switch the active locale through Settings → Application → Language to each o
 
 #### 9.5 OS high-contrast accessibility themes
 
-Distinct from the `high-contrast-dark` **preset** above (a user-chosen `crux_theme` preset): the root `MaterialApp` now also wires `highContrastTheme` / `highContrastDarkTheme` (`LintcruxTheme.highContrastLight()` / `highContrastDark()`, the brand seed at Material 3 `contrastLevel: 1.0`), so LintCrux honors the **OS** "increase contrast" accessibility setting — parity with WaveCrux's `app.dart`.
+Distinct from the `high-contrast-dark` **preset** above (a user-chosen `crux_theme` preset): the root `MaterialApp` now also wires `highContrastTheme` / `highContrastDarkTheme` (`LintcruxTheme.highContrastLight()` / `highContrastDark()`, the brand seed through `crux_theme`'s `cruxHighContrastColorScheme`: Material 3's maximum-contrast scheme with opaque white or black borders, the scheme every product uses), so LintCrux honors the **OS** "increase contrast" accessibility setting — parity with WaveCrux's `app.dart`.
 
 1. macOS: System Settings → Accessibility → Display → **Increase contrast** ON (Windows/Linux: the equivalent high-contrast toggle). **Expected:** LintCrux chrome shifts to the higher-contrast palette without the user changing any in-app preset.
 2. Toggle the OS setting OFF. **Expected:** chrome returns to the standard palette. The in-app preset selection is independent and unchanged throughout.
@@ -1130,6 +1130,7 @@ Distinct from the `high-contrast-dark` **preset** above (a user-chosen `crux_the
 |---|---|---|
 | `applyChromeTokens` / `themeModeFromBrightness` | `crux_theme/test/chrome_theme_data_test.dart` | **AUTOMATED** |
 | High-contrast themes built + wired into `MaterialApp` | `test/core/theme/lintcrux_theme_test.dart` + `test/widget_test.dart` | **AUTOMATED** (OS toggle response itself is **MANUAL** — OS-level) |
+| High-contrast contrast ratios (text 7:1, borders 3:1, WCAG 2.1) | `test/core/theme/high_contrast_scheme_test.dart` | **AUTOMATED** |
 | `LintcruxCruxColorThemeNotifier.activate` persists | Pending | **HYBRID** |
 | Brightness toggle from preset selection | **MANUAL** — visual |
 | Chrome token override visible in chrome | **MANUAL** — visual |
