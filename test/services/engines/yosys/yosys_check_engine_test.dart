@@ -815,6 +815,8 @@ void main() {
           violations.singleWhere((v) => v.ruleId == ruleId);
 
       test('the hand derivation matches the RTL', () {
+        expect(rtlLines[10 - 1].trim(), 'wire n1;');
+        expect(rtlLines[11 - 1].trim(), 'wire n2;');
         expect(rtlLines[12 - 1].substring(15 - 1), startsWith('a & n2'));
         expect(rtlLines[13 - 1].substring(15 - 1), startsWith('b | n1'));
         expect(rtlLines[15 - 1].trim(), 'always @* begin');
@@ -907,14 +909,25 @@ void main() {
         expect(latch.containsKey('relatedLocations'), isFalse);
       });
 
+      // Which loop cell Yosys lists first comes from its own graph walk and
+      // cell hashing, which differ between releases (Linux CI's apt Yosys is
+      // far older than Homebrew's), and Yosys versions that pick a public
+      // wire for the loop also print that wire with its declaration span. So
+      // this test pins only what every version shares: every location is in
+      // the RTL, the first is one of the two cells, and both cells are cited.
+      // The exact order is pinned above, off the captured output.txt.
       test(
         'integration: real Yosys reports the same locations',
         () async {
           final violations = await YosysCheckEngine().run(request()).toList();
           final loop = only(violations, 'yosys/logic-loop');
-          expect(loop.location.file, rtl);
-          expect(loop.location.line, 13);
-          expect(loop.relatedLocations.map((l) => l.line), [12]);
+          final cited = [loop.location, ...loop.relatedLocations];
+          expect(cited.map((l) => l.file).toSet(), {rtl});
+          expect(loop.location.line, isIn(const {12, 13}));
+          final lines = cited.map((l) => l.line).toSet();
+          expect(lines, containsAll(const {12, 13}));
+          // Lines 10 and 11 declare `n1` and `n2`, the loop's wires.
+          expect(const {10, 11, 12, 13}.containsAll(lines), isTrue);
           final latch = only(violations, 'yosys/latch-inferred');
           expect(latch.location.file, rtl);
           expect(latch.location.line, 15);

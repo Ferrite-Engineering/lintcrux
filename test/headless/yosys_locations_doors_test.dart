@@ -214,4 +214,97 @@ void main() {
     final (uri, line, _) = cite((latch['locations']! as List<Object?>).single);
     expect((uri, line), ('loop_and_latch.v', 15));
   });
+
+  // LintCrux 2.0 had no location for either finding: it filed the loop under
+  // `<yosys>` (its message quotes no `\NAME`) and the latch under
+  // `<module:loop_and_latch>`, and a 2.0 baseline froze them there. Each
+  // fingerprint below is FNV-1a 64 over `<rule>|<file>|<message>` (the
+  // crux-fnv1a64/1 layout), computed outside this code base from those
+  // fields; the messages are the case's, with the project root removed.
+  group('a baseline LintCrux 2.0 wrote', () {
+    const loopAt20 = <String, Object?>{
+      'fingerprint': 'f5e7bb1f43d7557f',
+      'ruleId': 'yosys/logic-loop',
+      'filePath': '<yosys>',
+      'line': 1,
+      'message': 'found logic loop in module loop_and_latch:',
+    };
+    const latchAt20 = <String, Object?>{
+      'fingerprint': '0f2d9398bb94498a',
+      'ruleId': 'yosys/latch-inferred',
+      'filePath': '<module:loop_and_latch>',
+      'line': 1,
+      'message':
+          r"Latch inferred for signal `\loop_and_latch.\q' from process "
+          r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
+          r'$auto$proc_dlatch.cc:559:proc_dlatch$17',
+    };
+    const summaryAt20 = <String, Object?>{
+      'fingerprint': '86d7e2171e0dd437',
+      'ruleId': 'yosys/found-problems-in-check',
+      'filePath': '<yosys>',
+      'line': 1,
+      'message': "Found 1 problems in 'check -assert'.",
+    };
+
+    String baselineFile(List<Map<String, Object?>> frozen) {
+      final path = p.join(tmp.path, 'baseline.json');
+      File(path).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 2,
+          'baselineId': 'set-by-2.0',
+          'createdAt': '2026-12-01T00:00:00.000Z',
+          'projectPath': root,
+          'frozenViolations': frozen,
+        }),
+      );
+      return path;
+    }
+
+    Future<(Map<String, String?>, int)> gate(String baseline) async {
+      final (text, code) = await commandLine(<String>[
+        ...argv(),
+        '--baseline',
+        baseline,
+        '--fail-on-new-violations',
+        '--json',
+      ]);
+      final body =
+          (jsonDecode(text) as Map<String, Object?>)['body']!
+              as Map<String, Object?>;
+      return (
+        <String, String?>{
+          for (final f
+              in (body['findings']! as List<Object?>)
+                  .cast<Map<String, Object?>>())
+            f['ruleId']! as String: f['baseline'] as String?,
+        },
+        code,
+      );
+    }
+
+    test('still holds the loop and the latch at their RTL lines', () async {
+      final (states, code) = await gate(
+        baselineFile(<Map<String, Object?>>[loopAt20, latchAt20, summaryAt20]),
+      );
+      expect(states, <String, String?>{
+        'yosys/latch-inferred': 'existing',
+        'yosys/logic-loop': 'existing',
+        'yosys/found-problems-in-check': 'existing',
+      });
+      expect(code, 0);
+    });
+
+    test(
+      'without the loop entry, the loop is new and the gate fails',
+      () async {
+        final (states, code) = await gate(
+          baselineFile(<Map<String, Object?>>[latchAt20, summaryAt20]),
+        );
+        expect(states['yosys/logic-loop'], 'new');
+        expect(states['yosys/latch-inferred'], 'existing');
+        expect(code, 2);
+      },
+    );
+  });
 }

@@ -444,6 +444,56 @@ void main() {
       },
     );
 
+    // LintCrux 2.0 filed a Yosys logic loop under `<yosys>`; 2.1 puts it at
+    // its RTL line. The 2.0 entry still hides it, as BaselineFilter keeps it.
+    test(
+      'onlyNew hides a loop a 2.0 baseline froze at <yosys>',
+      () async {
+        final store = InMemoryViolationStore();
+        Violation loop(String module, String file) => Violation(
+          engineId: 'yosys',
+          ruleId: 'yosys/logic-loop',
+          severity: Severity.warning,
+          message: 'found logic loop in module $module:',
+          location: SourceLocation(file: file, line: 13, column: 15),
+        );
+        final baseline = LintBaseline(
+          baselineId: 'set-by-2.0',
+          createdAt: DateTime.utc(2026, 12),
+          projectPath: '/work/soc',
+          frozenViolations: <BaselineViolation>[
+            BaselineViolation.fromViolation(
+              loop('top', '<yosys>'),
+              projectRoot: '/work/soc',
+            ),
+          ],
+        );
+        final c = ProviderContainer(
+          overrides: [
+            ...telemetryDeclinedOverrides(),
+            violationStoreProvider.overrideWithValue(store),
+            currentBaselineSnapshotProvider.overrideWithValue(baseline),
+          ],
+        );
+        addTearDown(c.dispose);
+        c
+            .read(currentProjectProvider.notifier)
+            .load(const LintProject(name: 'soc', rootPath: '/work/soc'));
+        c
+            .read(violationViewModeProvider.notifier)
+            .setMode(ViolationViewMode.onlyNew);
+        store.replaceFromEngine('yosys', [
+          loop('top', '/work/soc/rtl/top.v'), // frozen by 2.0 at <yosys>
+          loop('core', '/work/soc/rtl/core.v'), // new
+        ]);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          c.read(visibleViolationsProvider).map((v) => v.message).toList(),
+          ['found logic loop in module core:'],
+        );
+      },
+    );
+
     // At the 50,000-violation design point one uncached "Only new" pass is
     // about 150 million hash operations (170-370 ms measured), so a filter
     // keystroke must reuse each violation's fingerprint rather than rehash

@@ -2208,7 +2208,16 @@ convenience, the code is the contract.
       (their 1.2 messages had em dashes; 2.0 reworded them) → still
       `0 new`, exit `0`. Automated in
       `test/services/baseline/baseline_1_2_compatibility_test.dart`
-      against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`.
+      against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`;
+    - **a baseline set by LintCrux 2.0 on a design with a Yosys logic loop
+      or latch** (2.0 filed them under `<yosys>` or `<module:name>`; 2.1
+      puts them at their RTL line) → still `0 new`, exit `0`, and the
+      Only new view hides them. Automated in
+      `test/headless/yosys_locations_doors_test.dart` with a 2.0-shaped
+      baseline over the `loop_and_latch` case, and in
+      `test/services/baseline/baseline_filter_test.dart`. Bookmarks and
+      managed waivers recorded against those synthetic paths are not
+      carried over.
 14a. **`lintcrux baseline set` and `baseline clear`.** No licence file
     anywhere. `lintcrux baseline set project.lintcrux` prints the run, then
     `lintcrux: froze N violation(s) into <project>/.lintcrux-baseline.json`,

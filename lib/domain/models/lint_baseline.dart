@@ -49,6 +49,13 @@ final Expando<Set<String>> _fingerprintSetCache = Expando<Set<String>>(
 /// 1.2 CDC messages) is read in the current words, with the fingerprint
 /// those words have (`BaselineViolation.withCurrentWording`); every other
 /// entry is read as stored.
+///
+/// Relocated findings need no new version either. A Yosys logic loop or
+/// latch that 2.0 froze at `<module:NAME>` or `<yosys>` is read as stored,
+/// and `BaselineFilter` matches it to the same finding at its source line
+/// through the fingerprint 2.0 gave that finding
+/// (`earlierBaselineFingerprintFor`). The next baseline set from a run
+/// stores the new fingerprint.
 @immutable
 class LintBaseline {
   /// Creates a [LintBaseline].

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_io/crux_io.dart' show CruxSignature;
+import 'package:lintcrux/domain/models/relocated_finding_locations.dart';
 import 'package:lintcrux/domain/models/reworded_finding_messages.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:meta/meta.dart';
@@ -341,3 +342,36 @@ String baselineFingerprintFor(Violation v, {required String projectRoot}) {
   _fingerprintCache[v] = (projectRoot, fingerprint);
   return fingerprint;
 }
+
+/// The fingerprint [v] had in an earlier release, in the project rooted at
+/// [projectRoot], when its rule's findings have since moved off a synthetic
+/// location ([earlierFindingFile]) and [v] is not still on that location;
+/// otherwise `null`.
+///
+/// A baseline frozen by that release holds this fingerprint for the finding,
+/// so a match tries it after [baselineFingerprintFor]. Rules that never moved
+/// return `null` without hashing anything, and a moved one is memoized per
+/// instance like [baselineFingerprintFor], so the "Only new" derive hashes
+/// nothing on a filter keystroke.
+String? earlierBaselineFingerprintFor(
+  Violation v, {
+  required String projectRoot,
+}) {
+  final earlier = earlierFindingFile(v.ruleId, v.message);
+  if (earlier == null || earlier == v.location.file) return null;
+  final cached = _earlierFingerprintCache[v];
+  if (cached != null && cached.$1 == projectRoot) return cached.$2;
+  final fingerprint = BaselineFingerprint.forProject(
+    ruleId: v.ruleId,
+    filePath: earlier,
+    message: v.message,
+    projectRoot: projectRoot,
+  );
+  _earlierFingerprintCache[v] = (projectRoot, fingerprint);
+  return fingerprint;
+}
+
+/// Per-[Violation] memo of [earlierBaselineFingerprintFor], as
+/// [_fingerprintCache] is for [baselineFingerprintFor].
+final Expando<(String, String)> _earlierFingerprintCache =
+    Expando<(String, String)>('earlierBaselineFingerprint');

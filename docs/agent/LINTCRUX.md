@@ -162,7 +162,9 @@ fingerprint: rule, file and message, never the line). `baseline` is `new` or
 `existing` against the project's baseline, and `null` when there is none. A
 baseline set by an earlier release still matches a finding whose message has
 since been reworded; that finding's `signature` is the one its current words
-give.
+give. It also still matches a Yosys logic loop or latch that 2.0 placed at
+`<yosys>` or `<module:name>` and 2.1 places at its source line, whose
+`signature` changed with its file.
 
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
 `cdc`, `constraints` or `netlist` rule, and for `svlint/parse-limitation`, its

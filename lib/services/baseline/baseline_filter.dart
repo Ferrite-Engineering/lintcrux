@@ -19,7 +19,10 @@ import 'package:lintcrux/domain/models/violation.dart';
 /// Matching uses [BaselineViolation.fingerprint], which deliberately
 /// excludes the line number — a violation that shifts down by a few
 /// lines because a preceding `import` was added still counts as the
-/// same defect. See [BaselineFingerprint] for the exact algorithm.
+/// same defect. See [BaselineFingerprint] for the exact algorithm. A finding
+/// whose location moved since an earlier release also matches the
+/// fingerprint it had then ([earlierBaselineFingerprintFor]), so a baseline
+/// frozen by that release keeps holding it.
 class BaselineFilter {
   const BaselineFilter._();
 
@@ -61,6 +64,18 @@ class BaselineFilter {
       if (baselineFingerprints.contains(fp)) {
         persisting.add(v);
         unmatched.remove(fp);
+        continue;
+      }
+      // A finding an earlier release filed at a synthetic location (a Yosys
+      // logic loop or latch at `<module:X>` or `<yosys>`) matches the entry
+      // that release froze for it.
+      final earlier = earlierBaselineFingerprintFor(
+        v,
+        projectRoot: projectRoot,
+      );
+      if (earlier != null && baselineFingerprints.contains(earlier)) {
+        persisting.add(v);
+        unmatched.remove(earlier);
       } else {
         newViolations.add(v);
       }
