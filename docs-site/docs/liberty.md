@@ -20,7 +20,7 @@ The corners of a library are declared, never guessed from file or library names:
 
 The **reference corner** is the first file of a group. Every other corner is compared with it, and a finding in another corner gives the reference corner's line as a related location. There is no majority vote: the answer never depends on how many corners agree.
 
-The engine runs whenever the run names Liberty files, whatever the project's `enabledEngineIds` says. `--engine` replaces the selection for one run, so `--engine verilator` leaves it out. In the app, the Sources panel lists a project's Liberty files under **Liberty files**, each once, with the same remove button as a source; removing one takes it out of every group that names it. The file on disk is not touched.
+The engine runs whenever the run names Liberty files, whatever the project's `enabledEngineIds` says. `--engine` replaces the selection for one run, so `--engine verilator` leaves it out. Named by `--engine liberty`, by `enabledEngineIds` or by an organization policy in a run that names no Liberty file, the engine does not run and the run says so: nothing was checked, so it never shows as a clean run. In the app, the Sources panel lists a project's Liberty files under **Liberty files**, each once, with the same remove button as a source; removing one takes it out of every group that names it. The file on disk is not touched.
 
 ## The rules {#rules}
 
@@ -58,7 +58,7 @@ A cell of the reference corner is missing from another corner, or a cell of anot
 
 ### liberty/pin-mismatch-across-corners {#pin-mismatch-across-corners}
 
-For a cell in both corners: a pin or bus in one corner only, or a different direction, bus range, `clock`, `function` or `three_state`. Functions are compared by truth table, so `!(A&B)` and `!A+!B` are the same function. Over more than 16 inputs they are compared as text, and the finding says so. A function with a finding of its own (below) is left out of the comparison.
+For a cell in both corners: a pin or bus in one corner only, or a different direction, bus range, `clock`, `function` or `three_state`. Functions are compared by truth table, so `!(A&B)` and `!A+!B` are the same function. Over more than 16 inputs they are compared as text, and the finding says so. A function with a finding of its own (below) is left out of the comparison. The pins declared inside a bus or bundle (`pin (Q[0])` inside `bus (Q)`) are compared too, when both corners declare them: a member without a direction or `clock` has its bus's, and a member's `function` is compared when both corners give one.
 
 ### liberty/cell-attribute-mismatch-across-corners {#cell-attribute-mismatch-across-corners}
 
@@ -86,7 +86,7 @@ A `function`, `three_state`, or `ff` or `latch` expression (`next_state`, `clock
 
 ### liberty/function-unknown-name {#function-unknown-name}
 
-An expression names something that is neither a pin of the cell, a bit of one of its buses (`A[3]`), nor a state variable of its `ff` or `latch` group.
+An expression names something that is neither a pin of the cell, a bit of one of its buses (`A[3]`), nor a state variable of its `ff` or `latch` group, its `ff_bank` or `latch_bank` (`IQ` and `IQ[0]` for `ff_bank (IQ, IQN, 4)`) or its `statetable`. In a cell with two or more `ff` or `latch` groups, no name is reported unknown.
 
 ### liberty/duplicate-cell {#duplicate-cell}
 
@@ -100,12 +100,12 @@ lintcrux liberty-diff old/ new/ --fail-on-change
 lintcrux liberty-diff old/hd_tt.lib new/hd_tt.lib --json
 ```
 
-`<old>` and `<new>` are two Liberty files, or two directories whose Liberty files are paired by file name; a file with no partner is reported. For each pair it lists:
+`<old>` and `<new>` are two Liberty files, or two directories whose Liberty files are paired by file name; only the top level of each directory is searched, so name the directory that holds the files (a PDK release keeps them in subdirectories), and a file with no partner is reported. For each pair it lists:
 
 - library units that changed (`time_unit`, `capacitive_load_unit`, `leakage_power_unit`), first;
 - cells removed and added;
-- for each cell in both: pins and buses added, removed, or with a changed direction or range; `pg_pin`s added, removed, or with a changed `pg_type`; functions that compute a different truth table; `dont_use`; area; leakage.
+- for each cell in both: pins and buses added, removed, or with a changed direction or range (and the pins declared inside a bus or bundle in both releases); `pg_pin`s added, removed, or with a changed `pg_type`; functions that compute a different truth table; `dont_use`; area; leakage.
 
 Leakage is compared in watts after each file's `leakage_power_unit`, so `1.5` at `1nW` and `1500` at `1pW` are the same leakage and a unit change is listed once, at library level. `cell_leakage_power` is compared when both releases have it, and each `leakage_power` group by its `when` condition and `related_pg_pin`. Area has no unit in Liberty and is compared as written. Numbers are compared as numbers, so `28.5376` and `28.537600` are equal; any real change is listed with old, new and the relative change.
 
-It exits `0` whether or not anything changed, `1` with `--fail-on-change` when anything did (an unpaired file counts), `65` when a file cannot be read, and `64` for a usage error. With `--json` it writes the same document envelope as every other command (see [Command line](cli/invocation.md#json-output)), command `liberty-diff`, with each change's kind, cell, pin, old and new values and the line of each in its file.
+It exits `0` whether or not anything changed, `1` with `--fail-on-change` when anything did (an unpaired file counts), `65` when a file cannot be read or neither directory holds a Liberty file at its top level, and `64` for a usage error. With `--json` it writes the same document envelope as every other command (see [Command line](cli/invocation.md#json-output)), command `liberty-diff`, with each change's kind, cell, pin, old and new values and the line of each in its file.

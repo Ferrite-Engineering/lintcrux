@@ -193,13 +193,15 @@ lintcrux liberty-diff <old> <new> [--json] [--fail-on-change]
 ```
 
 From 2.1. Lists what changed between two releases of a Liberty library: two
-files, or two directories whose Liberty files are paired by file name (a
-file with no partner is reported). Units come first, then cells removed and
+files, or two directories whose Liberty files are paired by file name (only
+the top level of each directory is searched; a file with no partner is
+reported). Units come first, then cells removed and
 added, then for each cell in both its pins, `pg_pin`s, functions (compared by
 truth table, so `!A` and `A'` are the same), `dont_use`, area (as written)
 and leakage (in watts, after each file's `leakage_power_unit`). It exits `0`
 whether or not anything changed, `1` with `--fail-on-change` when something
-did, `65` when a file cannot be read and `64` for a usage error. No MCP tool
+did, `65` when a file cannot be read or neither directory holds a Liberty
+file at its top level, and `64` for a usage error. No MCP tool
 serves it. See [Liberty libraries](../liberty.md#liberty-diff).
 
 ### `lintcrux mcp`
