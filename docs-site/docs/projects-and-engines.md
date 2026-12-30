@@ -228,7 +228,7 @@ Open several projects in tabs with ++cmd+t++ / ++ctrl+t++, cycle them with ++ctr
 
 1. **Split the view to compare two projects.**
 
-    Press ++cmd+backslash++ / ++ctrl+backslash++ to split the active pane to the right, then open a second project in the new pane.
+    With both projects open as tabs, press ++cmd+backslash++ / ++ctrl+backslash++, or click **Split Pane Right** at the right end of the tab bar (from LintCrux 2.1): the active tab moves into a new pane to the right. Drag the divider between the panes to resize them (from 2.1); double-click it for an even split again.
 
 2. **Move between and close panes.**
 

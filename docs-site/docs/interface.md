@@ -15,7 +15,9 @@ Each open project is a tab. Inside a tab, the violations table fills the center 
 | Right | Cross-Probe | The [Cross-Probe panel](#crossprobe), shown when you open it. You can drag it to the bottom dock. |
 | Bottom | Source | The source preview: the lines around the selected violation (ten either side), with the violation's line highlighted. |
 
-Tabs can be split into two panes. Split the active pane right with ++cmd+backslash++ / ++ctrl+backslash++. **Close Pane**, **Focus Other Pane** and **Move Tab to Other Pane** are in the `View` menu and the command palette.
+Tabs can be split into two panes. With two or more tabs open in one pane, split the active pane right with ++cmd+backslash++ / ++ctrl+backslash++, or, from LintCrux 2.1, with the **Split Pane Right** button at the right end of the tab bar, as in WaveCrux and NetCrux: the active tab moves into the new pane. The button is not shown while the window is already split or holds a single tab. **Close Pane**, **Focus Other Pane** and **Move Tab to Other Pane** are in the `View` menu and the command palette.
+
+From LintCrux 2.1 the divider between the two panes can be dragged to give one pane more room; each pane keeps at least 240 points. Double-click the divider to go back to an even split. The width you set is saved with the workspace and comes back on the next launch; closing a pane forgets it, so the next split starts even. The divider is mouse-only: the keyboard moves between the panes with **Focus Other Pane** and ++f6++.
 
 ## Toolbar & menu bar {#toolbar}
 
