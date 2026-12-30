@@ -127,3 +127,29 @@ writes the flop); the rule is `cdc/async-reset-from-logic`:
 | `arst_extra.sv` | 3 | 24 | `q[0]` | reported: cleared by `clr3_n`, logic of the synchronizer and the port `test_mode`; silent with `test_mode` held at 0 or 1 |
 | `arst_extra.sv` | 4 | 30 | `q[1]` | reported: set by `set4`, logic of `fa` and `fb` |
 | `arst_extra.sv` | 5 | 36 | `q[2]` | silent: reset through an inverter of the synchronizer |
+
+# Asynchronous top-level inputs (issue #66)
+
+| File | Role |
+|---|---|
+| `cdc_async_input.sv` | Written for LintCrux: one clock and three serial inputs that are not synchronous to it, each reaching a two-flop synchronizer (through a loopback multiplexer, through an inverter, straight in), and an input sampled by one flop in use |
+| `cdc_sync_inputs.sv` | Written for LintCrux: one clock and inputs that are all synchronous to it (a synchronous reset, an enable, a data bus into an accumulator, the enable registered once into an output) |
+| `cdc_async_input.yosys.json`, `cdc_sync_inputs.yosys.json` | `read_verilog -sv <file>; hierarchy -check -top <top>; proc; flatten; write_json`, Yosys 0.69+286 (git sha1 37f25dae9), OSS CAD Suite 2026-10-13 |
+| `cdc_async_input.slang.json`, `cdc_sync_inputs.slang.json` | The same with `read_slang <file> --top <top>` in place of `read_verilog -sv`, the same Yosys with yosys-slang |
+
+Every path in the JSON documents (the `src` attributes and the generated
+names that carry a file) was cut to the file's base name after generation;
+nothing else was edited.
+
+Expected results, derived from the RTL and written before the engine handled
+top-level inputs (the line is the `always_ff` that writes the flop):
+
+| File | Case | Line | Flop | Expected |
+|---|---|---|---|---|
+| `cdc_async_input.sv` | u1 | 20 | `u1a` | `rx` reaches the first stage of a synchronizer, so it is asynchronous (inferred); `cdc/mixed-domain-logic`: the loopback multiplexer mixes `async:rx` with `clk` |
+| `cdc_async_input.sv` | u2 | 24 | `u2a` | `rx2` inferred; `cdc/logic-before-sync`, a lone inverter: a warning, an error in strict mode |
+| `cdc_async_input.sv` | u3 | 28 | `u3a` | `rx3` inferred; silent, a protected crossing; in strict mode `cdc/missing-async-reg` naming `u3a` and `u3b`. With an XDC `set_input_delay -clock clk ... [get_ports rx3]`, synchronous and no crossing |
+| `cdc_async_input.sv` | l | 14 | `lb_q` | `loopback` is sampled by one flop in use: treated as synchronous |
+| `cdc_async_input.sv` | summary | | | 1 clock domain, 3 crossings, 2 unsafe; inputs 3 asynchronous (inferred), 1 synchronous |
+| `cdc_sync_inputs.sv` | s1 | | | clean, 0 crossings; the summary in its 2.0 words and the `only 1 clock domain(s) found` note; `rst`, `en` and `din` synchronous |
+| `cdc_sync_inputs.sv` | s2 | 12, 15 | `acc`, `valid_q` | with `en` declared asynchronous: `cdc/unsync-single-bit` at both (the enable of `acc`, the data input of `valid_q`) |

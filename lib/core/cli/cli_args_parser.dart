@@ -201,6 +201,12 @@ class CliArgsParser {
     final parsed = CliArgs(
       cdcStrict: results[kCdcStrictFlag] as bool? ?? false,
       testModePins: Map<String, int>.unmodifiable(testModePins),
+      cdcAsyncInputs: List<String>.unmodifiable(<String>[
+        for (final name
+            in results[kCdcAsyncInputOption] as List<String>? ??
+                const <String>[])
+          if (name.trim().isNotEmpty) name.trim(),
+      ]),
       json: json,
       limit: page[kLimitOption],
       offset: page[kOffsetOption],
@@ -272,6 +278,10 @@ class CliArgsParser {
   /// The repeatable option holding one test pin at a constant,
   /// `PORT[=0|1]`.
   static const String kTestModeOption = 'test-mode';
+
+  /// The repeatable option naming a top-level input the cdc engine treats as
+  /// asynchronous for this invocation.
+  static const String kCdcAsyncInputOption = 'cdc-async-input';
 
   /// The option naming how many findings the `--json` document lists.
   static const String kLimitOption = 'limit';
@@ -475,6 +485,20 @@ Examples:
             'engine treats it as a constant, so a reset synchronizer with a '
             'test bypass (rst_n_sync | test_mode) is not reported as logic on '
             'an asynchronous reset; checkrtl is passed it as -testmode.',
+      )
+      ..addMultiOption(
+        kCdcAsyncInputOption,
+        valueHelp: 'port',
+        help:
+            'Treat this top-level input as asynchronous in the cdc engine '
+            '(repeatable; * and ? match as in a glob, so "*" names every '
+            'input). Each of its bits becomes a source in a domain of its '
+            'own, async:<port>, so a flop that samples it without a '
+            'synchronizer is reported. Added to "perEngineOptions": {"cdc": '
+            '{"asyncInputs": [...]}} in the project file. Without a '
+            'declaration an input is asynchronous when it reaches the first '
+            'stage of a synchronizer, and otherwise synchronous to the flops '
+            'that sample it.',
       )
       ..addOption(
         'export',

@@ -13,6 +13,7 @@ import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_domain_analysis.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_input_declarations.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_netlist_reader.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_offload.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
@@ -86,6 +87,21 @@ class CdcEngine implements LintEngine {
   @protected
   @visibleForOverriding
   CdcDomainAnalysis analysisFor(LintRunRequest request) => analysis;
+
+  /// What [request] declares about the design's top-level inputs: the
+  /// asynchronous ones its `asyncInputs` option names
+  /// ([kCdcAsyncInputsOption], which `--cdc-async-input` adds to), and the
+  /// synchronous ones its SDC and XDC files give a `set_input_delay -clock`.
+  ///
+  /// A hook for the same reason as [analysisFor]: the Pro overlay adds the
+  /// `async_inputs:` of its `cdc.yaml`.
+  @protected
+  @visibleForOverriding
+  Future<CdcInputDeclarations> inputDeclarationsFor(
+    LintRunRequest request,
+  ) async => asyncInputsFromOptions(
+    request.options,
+  ).merge(await synchronousInputsFromConstraints(request.constraintFiles));
 
   /// Reads the elaborated netlist, keeping only what the analysis uses.
   final CdcNetlistReader netlistReader;
@@ -188,6 +204,7 @@ class CdcEngine implements LintEngine {
     final hasSystemVerilog = yosysSourcesFor(
       request,
     ).any((s) => s.language == YosysSourceLanguage.systemVerilog);
+    final inputs = await inputDeclarationsFor(request);
     final slang = hasSystemVerilog && await _hasSlang(request);
 
     // The netlist stays on disk and is read as a stream: a flattened SoC
@@ -226,7 +243,7 @@ class CdcEngine implements LintEngine {
     // bound -- tens of seconds on a flattened SoC -- and on the UI isolate
     // they stop frames, tooltips and Cancel for that long.
     final read = switch (elaborated) {
-      DesignElaborated() => await _readAndAnalyze(elaborated, request),
+      DesignElaborated() => await _readAndAnalyze(elaborated, request, inputs),
       DesignElaborationFailed() => null,
     };
     if (read != null && read.cancelled) return;
@@ -394,6 +411,18 @@ class CdcEngine implements LintEngine {
               '${byRule.isEmpty ? 'none' : ''}.'
               '${strict ? ' Strict mode was on.' : ''}'
         : '';
+    // How top-level inputs were treated. Said in the sentence only when an
+    // input is asynchronous or a declaration names one either way: a design
+    // whose inputs were all treated as synchronous, as every input was before
+    // 2.1, keeps its earlier words for the same baseline reason. `raw`
+    // always carries it.
+    final asyncInputs = <CdcInputPort>[
+      for (final input in cdc.inputs)
+        if (input.handling.isAsynchronous) input,
+    ];
+    final inputStatement = asyncInputs.isNotEmpty || inputs.declaresAny
+        ? ' ${inputSummarySentence(cdc.inputs)}'
+        : '';
     yield Violation(
       engineId: id,
       ruleId: 'cdc/summary',
@@ -406,6 +435,7 @@ class CdcEngine implements LintEngine {
           '${reviewed > 0 ? ', $reviewed reviewed' : ''}.'
           '$breakdown'
           '${held.isEmpty ? '' : ' Test pins held: $held.'}'
+          '$inputStatement'
           '${slang ? ' SystemVerilog was read with yosys-slang.' : ''}',
       location: fallback,
       raw: <String, dynamic>{
@@ -417,6 +447,9 @@ class CdcEngine implements LintEngine {
         'by_rule': byRule,
         'strict': strict,
         if (cdc.heldPins.isNotEmpty) 'held_pins': cdc.heldPins,
+        'inputs': <String, String>{
+          for (final input in cdc.inputs) input.name: input.handling.name,
+        },
       },
     );
   }
@@ -487,6 +520,45 @@ class CdcEngine implements LintEngine {
       location: _toLocation(control.span, paths) ?? fallback,
       raw: raw,
     );
+  }
+
+  /// The sentence saying how the sampled top-level [inputs] were treated:
+  /// how many were asynchronous and why, how many were treated as
+  /// synchronous, and how to declare one asynchronous.
+  @visibleForTesting
+  static String inputSummarySentence(List<CdcInputPort> inputs) {
+    String names(Iterable<CdcInputPort> group) {
+      final all = <String>[for (final i in group) '`${i.name}`'];
+      const shown = 10;
+      return all.length <= shown
+          ? _list(all)
+          : '${all.take(shown).join(', ')} and ${all.length - shown} more';
+    }
+
+    final declared = inputs.where(
+      (i) => i.handling == CdcInputHandling.declared,
+    );
+    final inferred = inputs.where(
+      (i) => i.handling == CdcInputHandling.inferred,
+    );
+    final synchronous = inputs.where((i) => !i.handling.isAsynchronous);
+    final byConstraint = synchronous
+        .where((i) => i.handling == CdcInputHandling.constraint)
+        .length;
+    final asyncCount = declared.length + inferred.length;
+    final why = <String>[
+      if (declared.isNotEmpty) '${names(declared)}, declared',
+      if (inferred.isNotEmpty)
+        '${names(inferred)}, inferred from a synchronizer',
+    ];
+    final syncCount = synchronous.length;
+    return 'Top-level inputs: $asyncCount asynchronous'
+        '${why.isEmpty ? '' : ' (${why.join('; ')})'}, '
+        '$syncCount treated as synchronous to the flops that sample '
+        '${syncCount == 1 ? 'it' : 'them'}'
+        '${byConstraint > 0 ? ' ($byConstraint by set_input_delay)' : ''}. '
+        'Declare an asynchronous input with the cdc $kCdcAsyncInputsOption '
+        'option or --cdc-async-input.';
   }
 
   /// The per-engine option (`perEngineOptions.cdc.strict`) that turns on
@@ -932,18 +1004,27 @@ class CdcEngine implements LintEngine {
   Future<_NetlistOutcome> _readAndAnalyze(
     DesignElaborated elaborated,
     LintRunRequest request,
+    CdcInputDeclarations inputs,
   ) async {
     final file = elaborated.netlistFile;
     try {
       if (_cancelRequested) return const _NetlistOutcome.cancelled();
+      // Only replaced when something is declared, so an analysis handed in
+      // whole (a test's subclass) runs as it was given otherwise.
+      var analysis = analysisFor(request);
+      if (inputs.declaresAny || inputs.notes.isNotEmpty) {
+        analysis = analysis.withInputDeclarations(
+          analysis.inputDeclarations.merge(inputs),
+        );
+      }
       final task = runOffloaded<_NetlistOutcome>(
         _readAndAnalyzeJob(
           path: file?.path,
           rawJson: elaborated.rawJson,
           topModule: request.topModule,
           reader: netlistReader,
-          analysis: analysisFor(request),
           heldPins: heldTestPinsFor(request),
+          analysis: analysis,
         ),
       );
       _activeRead = task;

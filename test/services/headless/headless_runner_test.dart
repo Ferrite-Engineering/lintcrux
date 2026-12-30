@@ -1117,6 +1117,43 @@ module top; endmodule
     });
   });
 
+  group('--cdc-async-input', () {
+    test("adds to the project's asyncInputs for the run", () async {
+      File(projectPath).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'name': 'design',
+          'rootPath': '.',
+          'sourceFiles': <String>['top.sv'],
+          'language': 'systemverilog',
+          'perEngineOptions': <String, Object?>{
+            'cdc': <String, Object?>{
+              'asyncInputs': <String>['rx'],
+              'strict': true,
+            },
+          },
+        }),
+      );
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(
+        CliArgs(
+          paths: <String>[projectPath],
+          cdcAsyncInputs: const <String>['rx', 'irq'],
+        ),
+      );
+      expect(cdc.single, <String, Object?>{
+        'asyncInputs': <Object?>['rx', 'irq'],
+        'strict': true,
+      });
+    });
+
+    test('without it, the project decides', () async {
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(args());
+      expect(cdc.single['asyncInputs'], isNull);
+    });
+  });
+
   group('--export', () {
     test('writes SARIF to --out and reports the path', () async {
       final out = p.join(tmp.path, 'nested', 'lint.sarif');

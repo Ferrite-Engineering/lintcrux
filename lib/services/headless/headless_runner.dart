@@ -15,6 +15,7 @@ import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/baseline/baseline_filter.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_input_declarations.dart';
 import 'package:lintcrux/services/engines/engine_binary_ids.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/parallel_engine_runner.dart';
@@ -276,7 +277,7 @@ class HeadlessRunner {
       );
     }
 
-    // ── 2d. Apply --cdc-strict ─────────────────────────────────────
+    // ── 2d. Apply --cdc-strict and --cdc-async-input ───────────────
     // The project option `perEngineOptions.cdc.strict`, for this run.
     if (args.cdcStrict) {
       project = project.copyWith(
@@ -285,6 +286,29 @@ class HeadlessRunner {
           'cdc': <String, Object?>{
             ...?project.perEngineOptions['cdc'],
             CdcEngine.strictOption: true,
+          },
+        },
+      );
+    }
+    // And --cdc-async-input: added to `perEngineOptions.cdc.asyncInputs`.
+    // A project value that is not a list is kept out of the merge; the cdc
+    // engine reports it.
+    if (args.cdcAsyncInputs.isNotEmpty) {
+      final cdc = project.perEngineOptions['cdc'];
+      final existing = switch (cdc?[kCdcAsyncInputsOption]) {
+        final List<Object?> list => list,
+        _ => const <Object?>[],
+      };
+      project = project.copyWith(
+        perEngineOptions: <String, Map<String, Object?>>{
+          ...project.perEngineOptions,
+          'cdc': <String, Object?>{
+            ...?cdc,
+            kCdcAsyncInputsOption: <Object?>[
+              ...existing,
+              for (final name in args.cdcAsyncInputs)
+                if (!existing.contains(name)) name,
+            ],
           },
         },
       );

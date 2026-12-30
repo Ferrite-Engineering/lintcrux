@@ -283,6 +283,30 @@ void main() {
       });
     });
 
+    group('--cdc-async-input', () {
+      test('is empty by default', () {
+        expect(parser.parse(const []).args!.cdcAsyncInputs, isEmpty);
+      });
+
+      test('repeats, and takes a comma list', () {
+        final r = parser.parse(const [
+          '--cdc-async-input',
+          'rx',
+          '--cdc-async-input=gpio_*,irq',
+          'a.sv',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.cdcAsyncInputs, ['rx', 'gpio_*', 'irq']);
+        expect(r.args!.paths, ['a.sv']);
+        expect(r.args, isNot(parser.parse(const ['a.sv']).args));
+      });
+
+      test('is documented', () {
+        expect(parser.usage, contains('--cdc-async-input'));
+        expect(parser.usage, contains('asyncInputs'));
+      });
+    });
+
     group('--relative-to', () {
       test('is absent by default, leaving the project root', () {
         expect(parser.parse(const []).args!.relativeTo, isNull);

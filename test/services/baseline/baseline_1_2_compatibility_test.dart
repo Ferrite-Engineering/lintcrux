@@ -315,23 +315,30 @@ void main() {
         )
         .toList();
 
-    test('the 1.2 baseline gives 0 new on the CDC fixtures', () async {
+    // The 1.2 baseline holds two runs: the capstone design (soc_top) and its
+    // two-flop synchronizer analysed on its own (sync2). The capstone gives
+    // 0 new. sync2 alone is the shape of #66: its input `d` reaches the first
+    // stage of a synchronizer, so from 2.1 it is an asynchronous input and
+    // the run finds the crossing that 1.2 and 2.0 called impossible. That is
+    // the one change: its summary is new, and the old summary and the
+    // `only 1 clock domain(s)` note are resolved (R-lintcrux-66-2).
+    test('the 1.2 baseline gives 0 new on the CDC fixtures, except the '
+        'summary of the synchronizer analysed on its own', () async {
       if (!yosysAvailable) {
         markTestSkipped('yosys not on PATH');
         return;
       }
-      final findings = <Violation>[
-        ...await run('soc_top', <String>[
-          'soc_top.v',
-          'producer.v',
-          'consumer.v',
-          'sync2.v',
-        ]),
-        ...await run('sync2', <String>['sync2.v']),
-      ];
+      final capstone = await run('soc_top', <String>[
+        'soc_top.v',
+        'producer.v',
+        'consumer.v',
+        'sync2.v',
+      ]);
+      final alone = await run('sync2', <String>['sync2.v']);
+      final findings = <Violation>[...capstone, ...alone];
       expect(
         findings.map((v) => v.ruleId),
-        containsAll(<String>['cdc/unsync-multi-bit', 'cdc/analysis-note']),
+        containsAll(<String>['cdc/unsync-multi-bit', 'cdc/summary']),
       );
       for (final v in findings) {
         expect(v.message, isNot(contains('—')), reason: v.ruleId);
@@ -341,11 +348,26 @@ void main() {
         baseline: await _readFixture(),
         projectRoot: Directory.current.path,
       );
+      final aloneSummary = alone.singleWhere((v) => v.ruleId == 'cdc/summary');
       expect(
-        delta.newViolations.map((v) => '${v.ruleId}: ${v.message}'),
-        isEmpty,
+        aloneSummary.message,
+        startsWith(
+          'CDC analyzed 1 clock domain(s) (clk) and found 1 crossing(s), 0 '
+          'unsafe. Top-level inputs: 1 asynchronous (`d`, inferred from a '
+          'synchronizer)',
+        ),
       );
-      expect(delta.persistingViolations, hasLength(findings.length));
+      expect(delta.newViolations, <Violation>[aloneSummary]);
+      expect(delta.persistingViolations, hasLength(findings.length - 1));
+      // The fixture also holds entries neither run reports; of sync2's own,
+      // the summary and the note are the ones resolved.
+      expect(
+        <String>[
+          for (final v in delta.resolvedViolations)
+            if (v.filePath.endsWith('/sync2.v')) v.ruleId,
+        ],
+        unorderedEquals(<String>['cdc/summary', 'cdc/analysis-note']),
+      );
     });
   });
 }

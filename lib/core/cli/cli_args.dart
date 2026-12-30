@@ -14,6 +14,7 @@ import 'package:meta/meta.dart';
 ///          [--baseline <file>] [--exit-code] [--fail-on-new-violations]
 ///          [--constraints <file>]... [--cdc-strict]
 ///          [--test-mode <port>[=0|1]]...
+///          [--cdc-async-input <port>]...
 ///          [--allow-missing-engines] [--quiet] [--help] [--version]
 /// ```
 ///
@@ -71,6 +72,7 @@ class CliArgs {
     this.offset,
     this.cdcStrict = false,
     this.testModePins = const <String, int>{},
+    this.cdcAsyncInputs = const <String>[],
   });
 
   /// Empty/default args — equivalent to `lintcrux` with no flags.
@@ -309,6 +311,11 @@ class CliArgs {
   /// as a constant and the checkrtl engine is handed each as `-testmode`.
   final Map<String, int> testModePins;
 
+  /// `--cdc-async-input <port>` (repeatable): top-level inputs the cdc engine
+  /// treats as asynchronous for this invocation, added to the project option
+  /// `perEngineOptions.cdc.asyncInputs`. A name may use `*` and `?`.
+  final List<String> cdcAsyncInputs;
+
   /// Returns a copy with overridden fields.
   CliArgs copyWith({
     List<String>? paths,
@@ -343,10 +350,12 @@ class CliArgs {
     int? offset,
     bool? cdcStrict,
     Map<String, int>? testModePins,
+    List<String>? cdcAsyncInputs,
   }) {
     return CliArgs(
       testModePins: testModePins ?? this.testModePins,
       cdcStrict: cdcStrict ?? this.cdcStrict,
+      cdcAsyncInputs: cdcAsyncInputs ?? this.cdcAsyncInputs,
       json: json ?? this.json,
       limit: limit ?? this.limit,
       offset: offset ?? this.offset,
@@ -418,6 +427,10 @@ class CliArgs {
     if (other.limit != limit) return false;
     if (other.offset != offset) return false;
     if (other.cdcStrict != cdcStrict) return false;
+    if (other.cdcAsyncInputs.length != cdcAsyncInputs.length) return false;
+    for (var i = 0; i < cdcAsyncInputs.length; i++) {
+      if (other.cdcAsyncInputs[i] != cdcAsyncInputs[i]) return false;
+    }
     if (other.parameters.length != parameters.length) return false;
     for (final entry in parameters.entries) {
       if (other.parameters[entry.key] != entry.value) return false;
@@ -486,6 +499,7 @@ class CliArgs {
           Object.hashAllUnordered(
             testModePins.entries.map((e) => Object.hash(e.key, e.value)),
           ),
+          Object.hashAll(cdcAsyncInputs),
         ),
       ),
       Object.hashAll(engineIds),
@@ -507,5 +521,6 @@ class CliArgs {
       'quiet: $quiet, engineTimeout: $engineTimeout, sarifRoot: $sarifRoot, '
       'relativeTo: $relativeTo, constraints: $constraintFiles, '
       'parameters: $parameters, cdcStrict: $cdcStrict, '
-      'testModePins: $testModePins)';
+      'testModePins: $testModePins, '
+      'cdcAsyncInputs: $cdcAsyncInputs)';
 }

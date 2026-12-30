@@ -490,6 +490,134 @@ class CdcAsyncControlFromLogic {
       'CdcAsyncControlFromLogic($registerPath.$pin <- $netName $sources)';
 }
 
+/// How the analysis decided whether a top-level input is asynchronous.
+enum CdcInputHandling {
+  /// Named by an `asyncInputs` declaration: asynchronous.
+  declared,
+
+  /// Reaches the first stage of a synchronizer: asynchronous.
+  inferred,
+
+  /// A constraint file gives it a `set_input_delay -clock`: synchronous.
+  constraint,
+
+  /// None of the above: synchronous to the flops that sample it.
+  assumed;
+
+  /// Whether the input is treated as asynchronous.
+  bool get isAsynchronous => this == declared || this == inferred;
+}
+
+/// One pattern declaring top-level inputs asynchronous or synchronous, and
+/// where it was written (`asyncInputs`, `cdc.yaml async_inputs`, a constraint
+/// file), for the note when it matches nothing.
+@immutable
+class CdcInputPattern {
+  /// Creates a pattern.
+  const CdcInputPattern(this.pattern, {this.origin = 'asyncInputs'});
+
+  /// A port name, in which `*` matches any run of characters and `?` any one.
+  final String pattern;
+
+  /// Where the pattern was written.
+  final String origin;
+
+  /// Whether [port] matches [pattern].
+  bool matches(String port) {
+    if (!pattern.contains('*') && !pattern.contains('?')) {
+      return pattern == port;
+    }
+    final regex = StringBuffer('^');
+    for (final unit in pattern.split('')) {
+      regex.write(switch (unit) {
+        '*' => '.*',
+        '?' => '.',
+        _ => RegExp.escape(unit),
+      });
+    }
+    regex.write(r'$');
+    return RegExp(regex.toString()).hasMatch(port);
+  }
+}
+
+/// What a run declares about its top-level inputs, from the project option,
+/// the command line, the constraint files and (Pro) `cdc.yaml`.
+@immutable
+class CdcInputDeclarations {
+  /// Creates a set of declarations.
+  const CdcInputDeclarations({
+    this.asynchronous = const <CdcInputPattern>[],
+    this.synchronous = const <CdcInputPattern>[],
+    this.synchronousBits = const <String, Set<String>>{},
+    this.notes = const <String>[],
+  });
+
+  /// Nothing declared.
+  static const CdcInputDeclarations none = CdcInputDeclarations();
+
+  /// Patterns naming inputs that are asynchronous.
+  final List<CdcInputPattern> asynchronous;
+
+  /// Patterns naming inputs a constraint file gives a
+  /// `set_input_delay -clock` on every bit: a port name or glob, `din[*]`
+  /// written as `din`, `all_inputs` as `*`.
+  final List<CdcInputPattern> synchronous;
+
+  /// Port name -> the indexes a constraint file gives a
+  /// `set_input_delay -clock` one by one (`din[3]`). The port is declared
+  /// synchronous when as many distinct indexes are listed as it has bits.
+  final Map<String, Set<String>> synchronousBits;
+
+  /// What could not be read from a declaration, said as analysis notes.
+  final List<String> notes;
+
+  /// Whether anything at all is declared, either way.
+  bool get declaresAny =>
+      asynchronous.isNotEmpty ||
+      synchronous.isNotEmpty ||
+      synchronousBits.isNotEmpty;
+
+  /// Whether [port] is declared asynchronous.
+  bool declaresAsynchronous(String port) =>
+      asynchronous.any((p) => p.matches(port));
+
+  /// Whether [port], [width] bits wide, is declared synchronous.
+  bool declaresSynchronous(String port, int width) =>
+      synchronous.any((p) => p.matches(port)) ||
+      (synchronousBits[port]?.length ?? 0) >= width;
+
+  /// These declarations with [other]'s added.
+  CdcInputDeclarations merge(CdcInputDeclarations other) =>
+      CdcInputDeclarations(
+        asynchronous: <CdcInputPattern>[...asynchronous, ...other.asynchronous],
+        synchronous: <CdcInputPattern>[...synchronous, ...other.synchronous],
+        synchronousBits: <String, Set<String>>{
+          for (final key in {
+            ...synchronousBits.keys,
+            ...other.synchronousBits.keys,
+          })
+            key: <String>{
+              ...?synchronousBits[key],
+              ...?other.synchronousBits[key],
+            },
+        },
+        notes: <String>[...notes, ...other.notes],
+      );
+}
+
+/// One top-level input a flop samples, and how it was treated.
+@immutable
+class CdcInputPort {
+  /// Creates a record.
+  const CdcInputPort(this.name, this.handling);
+
+  /// The port name.
+  final String name;
+
+  /// How the analysis decided.
+  final CdcInputHandling handling;
+}
+
 /// Result of one CDC pass.
 @immutable
 class CdcAnalysisResult {
@@ -502,6 +630,7 @@ class CdcAnalysisResult {
     this.asyncControls = const <CdcAsyncControlFromLogic>[],
     this.heldPins = const <String, int>{},
     this.moduleName,
+    this.inputs = const <CdcInputPort>[],
   });
 
   /// Every flop whose asynchronous set, reset or clear is driven by logic,
@@ -511,6 +640,12 @@ class CdcAnalysisResult {
   /// The test pins held at a constant for this pass, by port name, that are
   /// input ports of the analysed module.
   final Map<String, int> heldPins;
+
+  /// Every top-level input a flop samples (directly or through one level of
+  /// logic, into its data input or the select of its own reset or enable
+  /// multiplexer), clocks excluded, sorted by name, with how each was
+  /// treated.
+  final List<CdcInputPort> inputs;
 
   /// Recovered clock domains, in discovery order.
   final List<CdcClockDomain> domains;
@@ -975,7 +1110,23 @@ class CdcDomainAnalysis {
     this.classifier = const BasicCdcSyncClassifier(),
     this.reviewedCrossing,
     this.declaredIntent,
+    this.inputDeclarations = CdcInputDeclarations.none,
   });
+
+  /// What the run declares about its top-level inputs. See [analyze] for how
+  /// each input is decided.
+  final CdcInputDeclarations inputDeclarations;
+
+  /// This analysis with [declarations] in place of [inputDeclarations]: a
+  /// plain [CdcDomainAnalysis] with the same resolver, classifier and hooks.
+  CdcDomainAnalysis withInputDeclarations(CdcInputDeclarations declarations) =>
+      CdcDomainAnalysis(
+        clockResolver: clockResolver,
+        classifier: classifier,
+        reviewedCrossing: reviewedCrossing,
+        declaredIntent: declaredIntent,
+        inputDeclarations: declarations,
+      );
 
   /// How registers are grouped into domains, and which pairs are asynchronous.
   final CdcClockResolver clockResolver;
@@ -1191,9 +1342,22 @@ class CdcDomainAnalysis {
               : (a.bitIndex ?? -1).compareTo(b.bitIndex ?? -1);
         });
 
-    if (domains.length < 2) {
-      // One domain cannot cross itself. Reported rather than silently empty so
-      // a user who expected two clocks learns their design elaborated to one.
+    // Top-level inputs that are not clocks: each may turn out to be an
+    // asynchronous source (Step 3c), so one clock domain no longer means no
+    // crossing while there is one.
+    final clockBits = <int>{for (final r in registers.values) r.clockBit};
+    final inputPorts = <String, List<int>>{
+      for (final entry in module.ports.entries)
+        if (entry.value.direction != PortDirection.output)
+          if (bitsOf(entry.value.bits) case final bits
+              when bits.isNotEmpty && !bits.any(clockBits.contains))
+            entry.key: bits,
+    };
+    diagnostics.addAll(inputDeclarations.notes);
+
+    // One domain cannot cross itself. Reported rather than silently empty so
+    // a user who expected two clocks learns their design elaborated to one.
+    CdcAnalysisResult singleDomain(List<CdcInputPort> inputs) {
       diagnostics.add(
         'only ${domains.length} clock domain(s) found, so no crossings are '
         'possible',
@@ -1205,7 +1369,13 @@ class CdcDomainAnalysis {
         asyncControls: asyncControls,
         heldPins: Map<String, int>.unmodifiable(held),
         moduleName: module.name,
+        inputs: inputs,
       );
+    }
+
+    if (domains.length < 2 && inputPorts.isEmpty) {
+      diagnostics.addAll(_unmatchedPatternNotes(inputPorts, module.name));
+      return singleDomain(const <CdcInputPort>[]);
     }
 
     // ── Step 3: which register drives each net bit ────────────────────────
@@ -1404,6 +1574,52 @@ class CdcDomainAnalysis {
         }
       }
     }
+
+    // ── Step 3c: decide each top-level input; asynchronous ones become
+    // sources ────────────────────────────────────────────────────────────
+    //
+    // An input drives no register, so until it has a domain nothing it
+    // reaches is a crossing: an asynchronous `rx` and its synchronizer were
+    // invisible. Each bit of an asynchronous input becomes a register-like
+    // source in a domain of its own ([CdcAsyncInputDomain]); from here on the
+    // analysis treats it as any other register output.
+    diagnostics.addAll(_unmatchedPatternNotes(inputPorts, module.name));
+    final inputs = _decideInputs(
+      inputPorts: inputPorts,
+      module: module,
+      registers: registers,
+      driverOf: driverOf,
+      combSources: combSources,
+      controlInputs: controlInputs,
+      readersOf: readersOf,
+      portBits: portBits,
+      diagnostics: diagnostics,
+    );
+    var asyncSources = 0;
+    for (final input in inputs) {
+      if (!input.handling.isAsynchronous) continue;
+      final bits = inputPorts[input.name]!;
+      for (var i = 0; i < bits.length; i++) {
+        final domain = CdcAsyncInputDomain(
+          input.name,
+          bits.length == 1 ? null : i,
+        );
+        final path = 'input:${domain.name.substring('async:'.length)}';
+        // A cell named like this would be an escaped identifier no frontend
+        // writes for a flop; never replace a real register.
+        if (registers.containsKey(path)) continue;
+        registers[path] = CdcRegister(
+          path: path,
+          domainKey: domain,
+          clockBit: -1,
+          dBits: const <int>[],
+          qBits: <int>[bits[i]],
+        );
+        driverOf[bits[i]] = path;
+        asyncSources++;
+      }
+    }
+    if (domains.length < 2 && asyncSources == 0) return singleDomain(inputs);
 
     // Net bits a net attribute marks as synchronizer stages (`ASYNC_REG`).
     // Yosys keeps the attribute on the net the RTL declared, not on the
@@ -1649,6 +1865,7 @@ class CdcDomainAnalysis {
       asyncControls: asyncControls,
       heldPins: Map<String, int>.unmodifiable(held),
       moduleName: module.name,
+      inputs: inputs,
     );
   }
 
@@ -1786,6 +2003,145 @@ class CdcDomainAnalysis {
         if (RegExp(r'^1+$').hasMatch(value)) return CdcAsyncPinRole.set;
         return CdcAsyncPinRole.setOrReset;
     }
+  }
+
+  /// One note per asynchronous-input pattern that matches no input in
+  /// [inputPorts] (the top-level inputs that are not clocks): a declaration
+  /// that declares nothing must not look like one that worked.
+  List<String> _unmatchedPatternNotes(
+    Map<String, List<int>> inputPorts,
+    String moduleName,
+  ) {
+    final notes = <String>[];
+    for (final pattern in inputDeclarations.asynchronous) {
+      if (inputPorts.keys.any(pattern.matches)) continue;
+      notes.add(
+        '${pattern.origin}: `${pattern.pattern}` matches no top-level input of '
+        '$moduleName that is not a clock, so it declares nothing',
+      );
+    }
+    return notes;
+  }
+
+  /// How each top-level input a flop samples is treated, sorted by name.
+  ///
+  /// In order: named by an asynchronous declaration
+  /// ([CdcInputHandling.declared]); given a `set_input_delay -clock` by a
+  /// constraint file ([CdcInputHandling.constraint], synchronous); reaching,
+  /// directly or through one level of logic, the data input of a flop that
+  /// is the first stage of a synchronizer ([CdcInputHandling.inferred]: the
+  /// flop's captured bits feed a next stage of its own domain directly and
+  /// nothing else, [CdcClassificationContext.nextStage]); otherwise
+  /// synchronous to the flops that sample it ([CdcInputHandling.assumed]).
+  /// An input declared both ways is asynchronous, with a note.
+  ///
+  /// "Samples" is the crossing search's own reach: an input bit reaching a
+  /// flop's data input, or the select of its own reset or enable
+  /// multiplexer, directly or through one level of logic. An input that
+  /// reaches only asynchronous reset pins is not sampled.
+  List<CdcInputPort> _decideInputs({
+    required Map<String, List<int>> inputPorts,
+    required Module module,
+    required Map<String, CdcRegister> registers,
+    required Map<int, String> driverOf,
+    required Map<int, Set<int>> combSources,
+    required Map<String, List<List<int>>> controlInputs,
+    required Map<int, Set<String>> readersOf,
+    required Set<int> portBits,
+    required List<String> diagnostics,
+  }) {
+    if (inputPorts.isEmpty) return const <CdcInputPort>[];
+    final portOf = <int, String>{
+      for (final MapEntry(key: name, value: bits) in inputPorts.entries)
+        for (final bit in bits) bit: name,
+    };
+    // The input bits [bit] carries: itself, or the inputs of the one cell
+    // that computes it.
+    Iterable<int> inputBitsAt(int bit) => portOf.containsKey(bit)
+        ? <int>[bit]
+        : <int>[
+            for (final b in combSources[bit] ?? const <int>{})
+              if (portOf.containsKey(b)) b,
+          ];
+
+    final sampled = <String>{};
+    // Port -> register -> the positions of its data input the port reaches.
+    final dataReach = <String, Map<String, Set<int>>>{};
+    for (final r in registers.values) {
+      final inputs = r.dataInputs;
+      final controls = controlInputs[r.path];
+      for (var k = 0; k < inputs.length; k++) {
+        final data = inputs[k];
+        if (data != null) {
+          for (final bit in inputBitsAt(data)) {
+            final port = portOf[bit]!;
+            sampled.add(port);
+            ((dataReach[port] ??= <String, Set<int>>{})[r.path] ??= <int>{})
+                .add(k);
+          }
+        }
+        if (controls == null) continue;
+        for (final select in controls[k]) {
+          for (final bit in inputBitsAt(select)) {
+            sampled.add(portOf[bit]!);
+          }
+        }
+      }
+    }
+
+    bool reachesSynchronizer(String port) {
+      for (final MapEntry(key: path, value: positions)
+          in (dataReach[port] ?? const <String, Set<int>>{}).entries) {
+        final dest = registers[path]!;
+        final context = CdcClassificationContext(
+          module: module,
+          registers: registers,
+          driverOf: driverOf,
+          combSources: combSources,
+          destination: dest,
+          source: dest,
+          width: 1,
+          readersOf: readersOf,
+          portBits: portBits,
+          capturedBits: <int>{
+            for (final k in positions)
+              if (k < dest.qBits.length) dest.qBits[k],
+          },
+        );
+        final step = context.nextStage(context.captureStage);
+        if (step != null && !step.combinational) return true;
+      }
+      return false;
+    }
+
+    final declarations = inputDeclarations;
+    final out = <CdcInputPort>[];
+    for (final port in sampled.toList()..sort()) {
+      final declaredAsync = declarations.declaresAsynchronous(port);
+      final declaredSync = declarations.declaresSynchronous(
+        port,
+        inputPorts[port]!.length,
+      );
+      if (declaredAsync && declaredSync) {
+        diagnostics.add(
+          '`$port` is declared asynchronous and a constraint file gives it a '
+          'set_input_delay; it is treated as asynchronous',
+        );
+      }
+      out.add(
+        CdcInputPort(
+          port,
+          declaredAsync
+              ? CdcInputHandling.declared
+              : declaredSync
+              ? CdcInputHandling.constraint
+              : reachesSynchronizer(port)
+              ? CdcInputHandling.inferred
+              : CdcInputHandling.assumed,
+        ),
+      );
+    }
+    return List<CdcInputPort>.unmodifiable(out);
   }
 
   /// The most stages a synchronizer chain walk follows, the stage the
