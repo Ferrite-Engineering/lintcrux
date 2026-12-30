@@ -281,6 +281,7 @@ class CheckrtlEngine implements LintEngine {
         ).probeSlang();
 
     final work = _workDirectory();
+    final workingDirectory = yosysWorkingDirectoryFor(request);
     try {
       final reportFile = File(p.join(work.path, 'report.json'));
       final logFile = File(p.join(work.path, 'yosys.log'));
@@ -292,6 +293,7 @@ class CheckrtlEngine implements LintEngine {
           extraRules: rules.rules,
           hookArguments: hookArguments,
           reportPath: reportFile.path,
+          workingDirectory: workingDirectory,
         );
         // Ordinary input validation: the paths come from the user's project.
         // ignore: avoid_catching_errors
@@ -311,7 +313,7 @@ class CheckrtlEngine implements LintEngine {
         plugin: plugin,
         logPath: logFile.path,
         script: script,
-        workingDirectory: yosysWorkingDirectoryFor(request),
+        workingDirectory: workingDirectory,
       );
       switch (result.termination) {
         case ProcessTermination.timedOut:
@@ -338,6 +340,14 @@ class CheckrtlEngine implements LintEngine {
             'checkrtl could not read the design'
                 '${slang ? ' (SystemVerilog read with yosys-slang)' : ''}: '
                 '${stderr.trim()}',
+          );
+        case CheckrtlOptionError(:final message):
+          // The arguments LintCrux built (a rule this plugin is too old to
+          // know, a hook's option), never the user's RTL.
+          yield _analysisFailure(
+            request,
+            'checkrtl/bad-option',
+            'checkrtl refused its arguments: $message',
           );
         case CheckrtlToolFailure(:final reason, :final crashed):
           var why = reason;
@@ -375,6 +385,10 @@ class CheckrtlEngine implements LintEngine {
   /// yosys-slang; otherwise with `read_verilog`. Throws [ArgumentError] for a
   /// path, define, top or parameter Yosys cannot take, as `crux_yosys`'s
   /// script builders do.
+  ///
+  /// [workingDirectory] is the directory Yosys runs in: the report and the
+  /// command file are named relative to it when their absolute paths have
+  /// white space (see [scriptPath]).
   @visibleForTesting
   static String buildScript(
     LintRunRequest request, {
@@ -382,6 +396,7 @@ class CheckrtlEngine implements LintEngine {
     String? slangCommandFile,
     List<String> extraRules = const <String>[],
     List<String> hookArguments = const <String>[],
+    String? workingDirectory,
   }) {
     final sources = yosysSourcesFor(request);
     final defines = yosysDefinesFor(request);
@@ -401,7 +416,13 @@ class CheckrtlEngine implements LintEngine {
         ),
       );
       statements.add(
-        YosysScriptCommands.readSlangCommandFile(slangCommandFile),
+        YosysScriptCommands.readSlangCommandFile(
+          scriptPath(
+            slangCommandFile,
+            workingDirectory: workingDirectory,
+            what: 'The read_slang command file',
+          ),
+        ),
       );
     } else {
       final verilog = <String>[
@@ -475,9 +496,47 @@ class CheckrtlEngine implements LintEngine {
     for (final argument in hookArguments) {
       check.write(' ${_bare(argument, 'A checkrtl argument')}');
     }
-    check.write(' -json ${_bare(reportPath, 'The checkrtl report path')}');
+    final report = scriptPath(
+      reportPath,
+      workingDirectory: workingDirectory,
+      what: 'The checkrtl report path',
+    );
+    check.write(' -json $report');
     statements.add(check.toString());
     return statements.join('; ');
+  }
+
+  /// [path] as a Yosys script can hand it to checkrtl or `read_slang`.
+  ///
+  /// Both keep the quotes of a quoted argument (checkrtl opened
+  /// `"<dir>/space dir/r.json"`, quotes included, when tried with the plugin
+  /// at 8c22b051), so the path goes in bare and must have no white space.
+  /// The scratch directory sits under the system temp directory, which on
+  /// Windows is under the user profile (`C:\Users\First Last\...`). When the
+  /// absolute path has white space, the path relative to [workingDirectory]
+  /// (where Yosys runs, so where checkrtl resolves it) is used instead: a
+  /// project under the same profile shares the part with the space. Throws
+  /// [ArgumentError] when neither form is bare; the run is then not started,
+  /// never reported clean.
+  @visibleForTesting
+  static String scriptPath(
+    String path, {
+    required String? workingDirectory,
+    required String what,
+  }) {
+    if (_isBareArgument(path)) return path;
+    if (workingDirectory != null && workingDirectory.isNotEmpty) {
+      final relative = p.relative(path, from: workingDirectory);
+      if (p.isRelative(relative) && _isBareArgument(relative)) return relative;
+    }
+    throw ArgumentError.value(
+      path,
+      'value',
+      '$what has white space, a double quote or a semicolon, which a Yosys '
+          'script cannot pass to checkrtl. '
+          'Point the temporary directory (TMP on Windows, TMPDIR elsewhere) at '
+          'a directory whose path has none',
+    );
   }
 
   /// How one Yosys run of the plugin ended. The engine's completion rule:
@@ -489,14 +548,18 @@ class CheckrtlEngine implements LintEngine {
   /// - exit 1 with the plugin's version guard ([versionGuardPhrase]) or a
   ///   plugin Yosys could not load: a tool failure whose reason is the
   ///   plugin's or Yosys's own text;
+  /// - exit 1 where checkrtl refused its own arguments (an unknown rule, as
+  ///   an older plugin answers a newer one; an option or option value it does
+  ///   not take): [CheckrtlOptionError] with the plugin's or Yosys's line;
+  ///   when it could not write its report, a tool failure;
   /// - any other exit 1: Yosys stopped on the design (a reader or
   ///   `hierarchy` error), [CheckrtlDesignError];
   /// - any other exit status (139, or a negative signal number): a crash.
   ///
-  /// [marker] and [guardPhrase] exist for the mutation proof
+  /// [marker], [guardPhrase] and [refusal] exist for the mutation proof
   /// (`test/services/engines/checkrtl/checkrtl_mapping_mutation_test.dart`);
-  /// every caller leaves them at [endOfReportMarker] and
-  /// [versionGuardPhrase].
+  /// every caller leaves them at [endOfReportMarker], [versionGuardPhrase]
+  /// and the reading of checkrtl's own error line.
   @visibleForTesting
   static CheckrtlRunOutcome classify({
     required int exitCode,
@@ -505,6 +568,8 @@ class CheckrtlEngine implements LintEngine {
     required String reportJson,
     @visibleForTesting String marker = endOfReportMarker,
     @visibleForTesting String guardPhrase = versionGuardPhrase,
+    @visibleForTesting
+    String? Function(String stderr) refusal = _checkrtlRefusal,
   }) {
     if (exitCode == 0) {
       if (!log.contains(marker)) {
@@ -538,6 +603,15 @@ class CheckrtlEngine implements LintEngine {
           'the plugin file does not provide the checkrtl command.',
         );
       }
+      final refused = refusal(stderr);
+      if (refused != null) {
+        // checkrtl could not write its report: nothing to do with the design
+        // or the arguments.
+        if (refused.contains('cannot write')) {
+          return CheckrtlToolFailure(refused);
+        }
+        return CheckrtlOptionError(refused);
+      }
       return CheckrtlDesignError(stderr);
     }
     return CheckrtlToolFailure(
@@ -545,6 +619,35 @@ class CheckrtlEngine implements LintEngine {
       crashed: true,
     );
   }
+
+  /// The error the checkrtl pass itself stopped with, in its own words:
+  /// a line `ERROR: checkrtl: ...` or `ERROR: checkrtl -<option> ...` (the
+  /// plugin's messages for an unknown rule or a bad option value), or Yosys's
+  /// `Command syntax error` when the command it quotes is `checkrtl` (an
+  /// option the plugin does not take). `null` when the error is another
+  /// command's, such as the reader's or `hierarchy`'s.
+  static String? _checkrtlRefusal(String stderr) {
+    final lines = stderr.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].trim();
+      final own = _checkrtlErrorLine.firstMatch(line);
+      if (own != null) return own.group(1)!.trim();
+      if (line.startsWith('ERROR: Command syntax error') &&
+          i + 1 < lines.length &&
+          _checkrtlCommandLine.hasMatch(lines[i + 1])) {
+        final command = lines[i + 1].replaceFirst(RegExp(r'^>\s*'), '');
+        return '${line.substring('ERROR: '.length).trim()} '
+            '(in: ${command.trim()})';
+      }
+    }
+    return null;
+  }
+
+  static final RegExp _checkrtlErrorLine = RegExp(
+    r'^ERROR:\s*(checkrtl(?::| -).*)$',
+  );
+
+  static final RegExp _checkrtlCommandLine = RegExp(r'^>\s*checkrtl\s');
 
   /// The text of [stderr] from the `ERROR:` line holding [phrase] to the
   /// end, trimmed; `null` when no such line exists.
@@ -623,11 +726,13 @@ class CheckrtlEngine implements LintEngine {
         ..writeAsStringSync(probeDesign);
       final report = File(p.join(work.path, 'probe.json'));
       final log = File(p.join(work.path, 'probe.log'));
+      // Yosys runs in the scratch directory, so the report is named relative
+      // to it: a bare name whatever the scratch directory's path holds.
       final script =
           '${YosysScriptCommands.readVerilog(<String>[design.path])}; '
           '${YosysScriptCommands.hierarchy(probeTop)}; '
           'checkrtl -rule cdc -max-violations 0 '
-          '-json ${_bare(report.path, 'The probe report path')}';
+          '-json ${p.basename(report.path)}';
       final ProcessRunResult result;
       try {
         result = await _runYosys(
@@ -661,6 +766,11 @@ class CheckrtlEngine implements LintEngine {
           ok: false,
           yosysVersion: version,
           failure: reason,
+        ),
+        CheckrtlOptionError(:final message) => CheckrtlProbeResult(
+          ok: false,
+          yosysVersion: version,
+          failure: message,
         ),
         CheckrtlDesignError(:final stderr) => CheckrtlProbeResult(
           ok: false,
@@ -850,6 +960,16 @@ final class CheckrtlDesignError extends CheckrtlRunOutcome {
 
   /// Yosys's diagnostic text.
   final String stderr;
+}
+
+/// checkrtl refused its arguments before it checked anything: no answer
+/// about the design, and nothing wrong with it either.
+final class CheckrtlOptionError extends CheckrtlRunOutcome {
+  /// Creates the outcome.
+  const CheckrtlOptionError(this.message);
+
+  /// The plugin's or Yosys's own line, without its `ERROR:` prefix.
+  final String message;
 }
 
 /// The plugin or Yosys failed: no answer about the design.

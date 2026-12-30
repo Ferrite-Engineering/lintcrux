@@ -1,0 +1,3 @@
+ERROR: Command syntax error: Unknown option or option in arguments.
+> checkrtl -rule clocks -all -max-violations 0 -nosuchoption x -json unknown_option.json
+>                                              ^

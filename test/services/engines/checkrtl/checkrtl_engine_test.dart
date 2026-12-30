@@ -55,6 +55,9 @@ class _StubYosys implements ProcessRunner {
   final List<String?> workingDirectories = <String?>[];
   final List<String> slangCommandFiles = <String>[];
 
+  /// The `-json` argument of every run, as the script names it.
+  final List<String> reportArguments = <String>[];
+
   @override
   Future<ProcessRunResult> run(
     String executable,
@@ -77,15 +80,24 @@ class _StubYosys implements ProcessRunner {
     calls.add(<String>[executable, ...arguments]);
     workingDirectories.add(workingDirectory);
     final script = arguments[arguments.indexOf('-p') + 1];
+    // A relative path in the script is resolved where Yosys runs, as
+    // checkrtl and read_slang resolve it.
+    String resolve(String path) =>
+        p.isAbsolute(path) || workingDirectory == null
+        ? path
+        : p.join(workingDirectory, path);
     final slang = RegExp('read_slang -f ([^;]+);').firstMatch(script);
     if (slang != null) {
-      slangCommandFiles.add(File(slang.group(1)!).readAsStringSync());
+      slangCommandFiles.add(
+        File(resolve(slang.group(1)!)).readAsStringSync(),
+      );
     }
     final log = arguments[arguments.indexOf('-l') + 1];
     File(log).writeAsStringSync(answer.log);
     final report = RegExp(r'-json (\S+)').firstMatch(script)!.group(1)!;
+    reportArguments.add(report);
     if (answer.reportJson != null) {
-      File(report).writeAsStringSync(answer.reportJson!);
+      File(resolve(report)).writeAsStringSync(answer.reportJson!);
     }
     return ProcessRunResult(
       exitCode: answer.exitCode,
@@ -453,6 +465,59 @@ void main() {
       );
     });
 
+    test('checkrtl refusing a rule is a bad option, not the design', () async {
+      // Recorded: the plugin at 8c22b051 asked for `-rule nosuchrule`, as an
+      // older plugin answers a rule added after it.
+      final yosys = _StubYosys(<_Answer>[
+        _Answer(exitCode: 1, stderr: _fixture('unknown_rule.stderr')),
+      ]);
+      final out = await _engine(yosys).run(_request()).toList();
+      expect(out, hasLength(1));
+      expect(out.single.ruleId, 'checkrtl/bad-option');
+      expect(out.single.raw[Violation.analysisFailedKey], isTrue);
+      expect(
+        out.single.message,
+        "checkrtl refused its arguments: checkrtl: unknown rule 'nosuchrule'.",
+      );
+      expect(out.single.message, isNot(contains('could not read the design')));
+    });
+
+    test('an option checkrtl does not take is a bad option', () async {
+      final yosys = _StubYosys(<_Answer>[
+        _Answer(exitCode: 1, stderr: _fixture('unknown_option.stderr')),
+      ]);
+      final out = await _engine(yosys).run(_request()).toList();
+      expect(out.single.ruleId, 'checkrtl/bad-option');
+      expect(out.single.raw[Violation.analysisFailedKey], isTrue);
+      expect(
+        out.single.message,
+        allOf(
+          contains('Unknown option or option in arguments.'),
+          contains('(in: checkrtl -rule clocks -all -max-violations 0 '),
+          contains('-nosuchoption x'),
+        ),
+      );
+    });
+
+    test('checkrtl unable to write its report fails the engine', () async {
+      final yosys = _StubYosys(<_Answer>[
+        const _Answer(
+          exitCode: 1,
+          stderr: "ERROR: checkrtl: cannot write '/r/report.json'.\n",
+        ),
+      ]);
+      await expectLater(
+        _engine(yosys).run(_request()).toList(),
+        throwsA(
+          isA<EngineRunFailedException>().having(
+            (e) => e.reason,
+            'reason',
+            contains("cannot write '/r/report.json'"),
+          ),
+        ),
+      );
+    });
+
     test(
       'a crash (exit 139) fails the run and is told apart by the probe',
       () async {
@@ -562,6 +627,106 @@ void main() {
           (d) => p.basename(d.path).startsWith('lintcrux_checkrtl_'),
         ),
         isEmpty,
+      );
+    });
+  });
+
+  group('a temp directory whose path has a space', () {
+    // As on Windows for a user named "First Last": the system temp directory
+    // is under C:\Users\First Last\. checkrtl keeps the quotes of a quoted
+    // path, so the report goes in bare, relative to where Yosys runs.
+    late Directory profile;
+    late Directory temp;
+    late Directory project;
+
+    setUp(() {
+      profile = _scratch.createTempSync('First Last ');
+      temp = Directory(p.join(profile.path, 'Temp'))..createSync();
+      project = Directory(p.join(profile.path, 'project'))..createSync();
+    });
+
+    LintRunRequest inProject() => LintRunRequest(
+      sourceFiles: <String>[p.join(_fixtures, 'cdc_two_flop.v')],
+      binary: EngineBinaryConfig(
+        source: EngineBinarySource.custom,
+        path: _plugin,
+      ),
+      language: HdlLanguage.verilog,
+      topModule: 'cdc_two_flop',
+      projectRoot: project.path,
+    );
+
+    test('a run names the report relative to the project', () async {
+      final yosys = _StubYosys(<_Answer>[_twoFlop]);
+      final out = await CheckrtlEngine(
+        processRunner: yosys,
+        tempDirectory: temp,
+      ).run(inProject()).toList();
+      expect(out.where((v) => v.ruleId == 'checkrtl/cdc'), hasLength(1));
+      expect(out.last.ruleId, 'checkrtl/summary');
+      expect(yosys.workingDirectories.single, project.path);
+      final report = yosys.reportArguments.single;
+      expect(report, isNot(contains(' ')));
+      expect(p.isRelative(report), isTrue);
+      expect(
+        p.split(report).take(2).toList(),
+        <String>['..', 'Temp'],
+      );
+    });
+
+    test('the probe names its report relative to its own directory', () async {
+      final yosys = _StubYosys(<_Answer>[_twoFlop]);
+      final result = await CheckrtlEngine(
+        processRunner: yosys,
+        tempDirectory: temp,
+      ).probe(plugin: _plugin, yosysBinary: const EngineBinaryConfig.system());
+      expect(result.ok, isTrue, reason: result.failure);
+      expect(yosys.reportArguments.single, 'probe.json');
+      expect(yosys.workingDirectories.single, contains('First Last'));
+    });
+
+    test('with nothing in common, the run is not started', () async {
+      final yosys = _StubYosys(<_Answer>[_twoFlop]);
+      await expectLater(
+        CheckrtlEngine(
+          processRunner: yosys,
+          tempDirectory: temp,
+        ).run(_request()).toList(),
+        throwsA(
+          isA<EngineRunFailedException>().having(
+            (e) => e.reason,
+            'reason',
+            allOf(contains('not started'), contains('TMP')),
+          ),
+        ),
+      );
+      expect(yosys.calls, isEmpty);
+    });
+
+    test('scriptPath keeps a bare path and refuses what it cannot carry', () {
+      expect(
+        CheckrtlEngine.scriptPath(
+          '/tmp/a/report.json',
+          workingDirectory: '/p',
+          what: 'x',
+        ),
+        '/tmp/a/report.json',
+      );
+      expect(
+        CheckrtlEngine.scriptPath(
+          p.join(temp.path, 'r.json'),
+          workingDirectory: project.path,
+          what: 'x',
+        ),
+        p.join('..', 'Temp', 'r.json'),
+      );
+      expect(
+        () => CheckrtlEngine.scriptPath(
+          p.join(temp.path, 'r.json'),
+          workingDirectory: null,
+          what: 'x',
+        ),
+        throwsArgumentError,
       );
     });
   });

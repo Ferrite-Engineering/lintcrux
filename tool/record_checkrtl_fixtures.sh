@@ -70,6 +70,14 @@ run_case ghost_clock_sdc \
 run_case syntax_error \
   "read_verilog syntax_error.v; hierarchy -check -top syntax_error; ${CHECK} -json syntax_error.json"
 
+# checkrtl refusing its own arguments: a rule this plugin does not know, as
+# an older plugin answers a newer rule, and an option it does not take.
+# Exit 1, no report, and nothing wrong with the design.
+run_case unknown_rule \
+  "read_verilog cdc_two_flop.v; hierarchy -check -top cdc_two_flop; checkrtl_models; checkrtl -rule clocks -rule nosuchrule -all -max-violations 0 -json unknown_rule.json"
+run_case unknown_option \
+  "read_verilog cdc_two_flop.v; hierarchy -check -top cdc_two_flop; ${CHECK} -nosuchoption x -json unknown_option.json"
+
 # The plugin loaded into another Yosys: its version guard stops the run.
 if [[ -n "${OTHER_YOSYS}" ]]; then
   echo "==> version_mismatch"

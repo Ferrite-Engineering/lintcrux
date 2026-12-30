@@ -41,13 +41,29 @@ Uri? bundledRuleHelpUri(String engineId, String localRuleId) {
     'constraints' => Uri.parse(
       'https://docs.lintcrux.app/pin-constraints/#$id',
     ),
-    // The plugin's own rule table, at the commit the database was taken
-    // from.
-    'checkrtl' => Uri.parse(
-      'https://github.com/chipsalliance/uhdm2rtlil/blob/'
-      '8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/'
-      'rules.md#$id',
-    ),
+    'checkrtl' => _checkrtlHelpUri(localRuleId),
     _ => null,
   };
 }
+
+/// The rules LintCrux itself reports under the checkrtl engine: the run did
+/// not happen, or its summary. The plugin's documents do not describe them.
+const Set<String> _checkrtlLintCruxRules = <String>{
+  'unsupported-sources',
+  'bad-option',
+  'elaboration-failed',
+  'summary',
+};
+
+/// The plugin's rule table at the commit the database was taken from. Its
+/// rules are rows of one table under the heading "Rules", with no anchor of
+/// their own, so every plugin rule links to that heading. LintCrux's own
+/// rules link to the engine's section of the LintCrux documentation.
+Uri _checkrtlHelpUri(String localRuleId) =>
+    _checkrtlLintCruxRules.contains(localRuleId)
+    ? Uri.parse('https://docs.lintcrux.app/projects-and-engines/#checkrtl')
+    : Uri.parse(
+        'https://github.com/chipsalliance/uhdm2rtlil/blob/'
+        '8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/'
+        'rules.md#rules',
+      );

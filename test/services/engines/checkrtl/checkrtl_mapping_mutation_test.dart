@@ -99,7 +99,7 @@ typedef _Classify =
       required String reportJson,
     });
 
-enum _Want { complete, designError, toolFailure }
+enum _Want { complete, designError, optionError, toolFailure }
 
 List<String> _completionOracle(_Classify classify) {
   final log = _fixture('cdc_two_flop.yosys-log.txt');
@@ -146,6 +146,26 @@ List<String> _completionOracle(_Classify classify) {
       ),
     ),
     (
+      'recorded unknown rule',
+      _Want.optionError,
+      classify(
+        exitCode: 1,
+        stderr: _fixture('unknown_rule.stderr'),
+        log: '',
+        reportJson: '',
+      ),
+    ),
+    (
+      'recorded unknown option',
+      _Want.optionError,
+      classify(
+        exitCode: 1,
+        stderr: _fixture('unknown_option.stderr'),
+        log: '',
+        reportJson: '',
+      ),
+    ),
+    (
       'exit 139 after a full report',
       _Want.toolFailure,
       classify(exitCode: 139, stderr: '', log: log, reportJson: json),
@@ -156,6 +176,7 @@ List<String> _completionOracle(_Classify classify) {
     final ok = switch (want) {
       _Want.complete => got is CheckrtlCompleted,
       _Want.designError => got is CheckrtlDesignError,
+      _Want.optionError => got is CheckrtlOptionError,
       _Want.toolFailure => got is CheckrtlToolFailure,
     };
     if (!ok) problems.add('$name: ${got.runtimeType}, not $want');
@@ -165,6 +186,11 @@ List<String> _completionOracle(_Classify classify) {
       !(guard.reason.contains('built for: ') &&
           guard.reason.contains('running: '))) {
     problems.add('the version guard failure lost a version line');
+  }
+  final unknownRule = cases[5].$3;
+  if (unknownRule is CheckrtlOptionError &&
+      unknownRule.message != "checkrtl: unknown rule 'nosuchrule'.") {
+    problems.add('the unknown rule lost the plugin line');
   }
   return problems;
 }
@@ -234,6 +260,19 @@ void main() {
             log: log,
             reportJson: reportJson,
             guardPhrase: '<never printed>',
+          ),
+      'checkrtl refusing its arguments read as a design error':
+          ({
+            required exitCode,
+            required stderr,
+            required log,
+            required reportJson,
+          }) => CheckrtlEngine.classify(
+            exitCode: exitCode,
+            stderr: stderr,
+            log: log,
+            reportJson: reportJson,
+            refusal: (_) => null,
           ),
       'the exit status ignored':
           ({

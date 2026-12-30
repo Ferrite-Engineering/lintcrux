@@ -112,6 +112,67 @@ void main() {
     expect(result.yosysVersion, startsWith('Yosys '));
   });
 
+  test('a temp directory and a project whose paths have a space', () async {
+    // As under C:\Users\First Last\ on Windows: the scratch directory is
+    // under the profile, and so is the project.
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final profile = Directory(p.join(_work.path, 'First Last'))..createSync();
+    final temp = Directory(p.join(profile.path, 'Temp'))..createSync();
+    final project = Directory(p.join(profile.path, 'project'))..createSync();
+    final source = File(
+      p.join(_fixtures, 'cdc_two_flop.v'),
+    ).copySync(p.join(project.path, 'cdc_two_flop.v')).path;
+    final engine = CheckrtlEngine(tempDirectory: temp);
+    final yosys = EngineBinaryConfig(
+      source: EngineBinarySource.custom,
+      path: _yosys,
+    );
+
+    final probe = await engine.probe(plugin: _plugin!, yosysBinary: yosys);
+    expect(probe.failure, isNull);
+    expect(probe.ok, isTrue);
+
+    final out = await engine
+        .run(
+          LintRunRequest(
+            sourceFiles: <String>[source],
+            binary: EngineBinaryConfig(
+              source: EngineBinarySource.custom,
+              path: _plugin,
+            ),
+            hostBinary: yosys,
+            language: HdlLanguage.verilog,
+            topModule: 'cdc_two_flop',
+            projectRoot: project.path,
+          ),
+        )
+        .toList();
+    final v = out.singleWhere((v) => v.ruleId == 'checkrtl/cdc');
+    expect(v.location.file, source);
+    expect(v.location.line, 14);
+    expect(out.last.ruleId, 'checkrtl/summary');
+  });
+
+  test('an argument checkrtl refuses is a bad option, not the RTL', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final sources = _copy(<String>['cdc_two_flop.v']);
+    // checkrtl takes 0 or 1 after -testmode <pin>=.
+    final out = await CheckrtlEngine(
+      argumentHook: (_) => const <String>['-testmode', 'd=2'],
+    ).run(_request(sources, 'cdc_two_flop')).toList();
+    expect(out.single.ruleId, 'checkrtl/bad-option');
+    expect(out.single.isAnalysisFailure, isTrue);
+    expect(out.single.message, contains('checkrtl -testmode d=2'));
+  });
+
   test('a one-flop crossing is one cdc error on the capturing block', () async {
     final skip = _skip();
     if (skip != null) {

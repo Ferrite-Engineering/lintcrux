@@ -328,7 +328,7 @@ class CdcEngine implements LintEngine {
       // indistinguishable from one the analysis never saw.
       if (crossing.syncKind == CdcSyncKind.reviewed) {
         reviewed++;
-        yield counted(_reviewedNoteFor(crossing, fallback, paths, module));
+        yield counted(_reviewedNoteFor(crossing, fallback, paths));
         continue;
       }
       if (!crossing.isUnsafe) {
@@ -600,7 +600,6 @@ class CdcEngine implements LintEngine {
     CdcCrossing crossing,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-    String? module,
   ) {
     final location = _toLocation(crossing.destSpan, paths) ?? fallback;
     final related = <SourceLocation>[
@@ -620,7 +619,10 @@ class CdcEngine implements LintEngine {
       location: location,
       relatedLocations: related,
       raw: <String, dynamic>{
-        ..._rawFor(crossing, module),
+        // No merge_key: another engine does not know about the review and
+        // still reports this register as an error, so the note and that error
+        // stay two rows rather than the note merging into an error.
+        ..._rawFor(crossing, null),
         'review_reason': crossing.reviewReason,
       },
     );

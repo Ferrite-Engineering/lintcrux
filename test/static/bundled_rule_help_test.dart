@@ -42,6 +42,30 @@ void main() {
     expect(checked, greaterThan(100), reason: 'the sweep covered nothing');
   });
 
+  test('checkrtl links to anchors that exist', () {
+    // The plugin's docs/rules.md at 8c22b051 has the headings "Rules",
+    // "Output", "Phases" and "What is left out by default"; its rules are rows
+    // of the table under "Rules", with no anchor each. LintCrux's own four
+    // rules are not in that document: they link to the engine's section of
+    // the LintCrux documentation (projects-and-engines.md, `{#checkrtl}`).
+    const table =
+        'https://github.com/chipsalliance/uhdm2rtlil/blob/'
+        '8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/'
+        'rules.md#rules';
+    const ours = 'https://docs.lintcrux.app/projects-and-engines/#checkrtl';
+    for (final rule in <String>['cdc', 'rstglitch', 'xctrl', 'sdc']) {
+      expect(bundledRuleHelpUri('checkrtl', rule), Uri.parse(table));
+    }
+    for (final rule in <String>[
+      'summary',
+      'elaboration-failed',
+      'bad-option',
+      'unsupported-sources',
+    ]) {
+      expect(bundledRuleHelpUri('checkrtl', rule), Uri.parse(ours));
+    }
+  });
+
   test('an engine without a convention yields no link', () {
     expect(bundledRuleHelpUri('nonesuch', 'rule'), isNull);
     expect(bundledRuleHelpUri('verilator', ''), isNull);
