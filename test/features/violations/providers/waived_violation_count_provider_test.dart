@@ -172,7 +172,7 @@ void main() {
             cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
-          home: Scaffold(body: LintcruxStatusBarBody()),
+          home: Scaffold(body: LintcruxStatusBar()),
         ),
       ),
     );

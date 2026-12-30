@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxFocusRegion;
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'package:lintcrux/features/violations/providers/violation_table_provider.
 import 'package:lintcrux/features/violations/widgets/violation_table.dart';
 import 'package:lintcrux/features/workspace/providers/workspace_provider.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_docks.dart';
+import 'package:lintcrux/features/workspace/widgets/lintcrux_status_bar.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/plugins/per_tab_startup_providers.dart';
 import 'package:lintcrux/services/bookmarks/bookmark_freshness.dart';
@@ -244,19 +246,32 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
     // is root configuration; re-binding is a no-op when it is unchanged.
     _bindStartupHooks(ref.watch(perTabStartupProvidersProvider));
     final loadError = ref.watch(configLoadErrorProvider);
-    if (loadError != null) {
-      return _ProjectLoadErrorView(error: loadError);
-    }
-    // Each region is a CruxDock: Rules and Source render as titled headers
-    // (the auto-hiding strip); the right dock tabs Details with the
-    // on-demand Cross-Probe panel.
-    return AutoReloadHost(
-      child: LintcruxIdeLayout(
-        ruleBrowserBuilder: (context, _) => const LintcruxLeftDock(),
-        violationsBuilder: (context, _) => const ViolationTable(),
-        violationDetailsBuilder: (context, _) => const LintcruxRightDock(),
-        runLogBuilder: (context, _) => const LintcruxBottomDock(),
-      ),
+    return Column(
+      children: [
+        Expanded(
+          child: loadError != null
+              ? _ProjectLoadErrorView(error: loadError)
+              // Each region is a CruxDock: Rules and Source render as titled
+              // headers (the auto-hiding strip); the right dock tabs Details
+              // with the on-demand Cross-Probe panel.
+              : AutoReloadHost(
+                  child: LintcruxIdeLayout(
+                    ruleBrowserBuilder: (context, _) =>
+                        const LintcruxLeftDock(),
+                    violationsBuilder: (context, _) => const ViolationTable(),
+                    violationDetailsBuilder: (context, _) =>
+                        const LintcruxRightDock(),
+                    runLogBuilder: (context, _) => const LintcruxBottomDock(),
+                  ),
+                ),
+        ),
+        // The tab's own status bar, as in WaveCrux, NetCrux and SimCrux: with
+        // two panes split each pane shows its own project and tally. Inside
+        // this tab's one scope, so it reads this tab's providers directly.
+        // Its own keyboard region: F6 reaches it after the tab's panes, in
+        // reading order, as WaveCrux's tab bottom chrome.
+        const CruxFocusRegion(child: LintcruxStatusBar()),
+      ],
     );
   }
 }

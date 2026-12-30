@@ -304,7 +304,7 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 - Below the subtitle: "Recent projects" heading; if no projects have been opened, the placeholder "No recent projects" renders. Open a project (picker or command line), close its tab, quit and relaunch: the project is listed first, and clicking it reopens it. An entry whose file has been deleted is removed from the list when clicked, with an error toast naming the file. An entry whose project file has been moved or deleted is shown greyed, with the line "Project file not found" and a "not available" icon, before it is clicked. Every row has a trailing X button ("Remove from Recent Projects") that drops that entry only. `File > Clear Recent Projects` (also in the command palette, no shortcut) empties the list and shows "Recent projects cleared."; the list stays empty after a relaunch, and a project opened afterwards is listed again. The list is the suite's shared Recent list (`CruxRecentList`, in `lib/features/workspace/providers/recent_lists.dart`) under the same preference key as before, so a list saved by an earlier release is still read. `[Coverage: UNIT]` (`test/features/workspace/services/open_project_in_workspace_test.dart`, `test/features/workspace/widgets/workspace_root_test.dart`; the list's own behaviour is the shared suite's, `crux-shared/packages/crux_workspace/test/recent/`) + `[Coverage: WIDGET]` (`test/features/workspace/widgets/empty_canvas_content_test.dart`, `test/features/workspace/widgets/viewer_scaffold_test.dart`) + `[Coverage: MANUAL]` (the menu entry and the relaunch).
 - No "Recent workspaces" section is shown: LintCrux keeps no recent-workspaces list, so the welcome screen offers none.
 - Four primary buttons: **Open Project…** (filled), **Open Workspace…** (outlined), **Open Session…** (outlined), **New Project…** (outlined).
-- Toolbar / status bar / menu bar / settings are reachable without opening a project.
+- Toolbar / status bar / menu bar / settings are reachable without opening a project. The status bar under the empty canvas says "No project open".
 - Locale sweep: switch to zh_CN / ja / ko via system locale or build-flag — every label renders in the chosen locale.
 
 **Edge cases:**
@@ -347,6 +347,8 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 **Expected:**
 - **View → Split Pane Right** (or `Cmd/Ctrl+\`) creates a second pane; the active tab moves into the new pane.
 - Each pane has its own tab bar filtered to its own tabs.
+- Each pane has its own status bar along its bottom edge, as in WaveCrux, NetCrux and SimCrux: the pane's tab's project file as a bare file name (for example `b.lintcrux`, no label before it) and that tab's own tally (`N total · E errors · W warnings · n notes · M waived`). Run the engines in one pane only: only that pane's bar shows the spinner and changes its counts. There is no window-wide bar below the panes.
+- Press F6 repeatedly: focus visits the toolbar, the docks of both panes, then the left pane's status bar, then the right pane's, when a bar holds a control (the EDU chip under an educational licence, a Pro extension). Shift+F6 goes the other way.
 - Cross-pane tab drag — drag tab from pane 1's tab bar onto pane 2's tab bar — moves the tab.
 - The non-active pane shows a subtle border accent indicating it's not active; clicking inside it focuses it.
 - **View → Close Pane** closes the active pane and merges its tabs into the surviving pane.
@@ -356,7 +358,7 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 - Closing the last tab in a non-active pane auto-collapses to single-pane.
 - Phone-width / phone-landscape device classes do not render split-pane (LintCrux is desktop-only, so this is a structural floor).
 
-**Automation status:** split-pane affordances rely on `crux_workspace`'s own widget tests. The mutation contract (split creates a second pane, `moveTabToPane` reassigns tabs, an emptied pane collapses back to single-pane) is covered end-to-end on a live macOS build by `integration_test/workspace/split_pane_test.dart`. Interactive drag-and-drop UX is manual.
+**Automation status:** split-pane affordances rely on `crux_workspace`'s own widget tests. One status bar per tab (two panes split, two bars with their own file and counts; a kept-alive tab's bar offstage; no tab container mounted twice; the idle bar on the empty canvas; the F6 order) is covered by `test/features/workspace/widgets/per_tab_status_bar_test.dart`. The mutation contract (split creates a second pane, `moveTabToPane` reassigns tabs, an emptied pane collapses back to single-pane) is covered end-to-end on a live macOS build by `integration_test/workspace/split_pane_test.dart`. Interactive drag-and-drop UX is manual.
 
 ### 6.5.4 Workspace auto-save and restore
 
@@ -2792,8 +2794,9 @@ ship free; this is a distribution surface, not a monetization one.
 What a screen reader announces as keyboard focus moves, and how far the
 keyboard alone gets a user. The workspace screen, the imported-report viewer
 and the web viewer are each divided into keyboard regions — toolbar or app
-bar, the four IDE panes, the status bar, and on the workspace screen the
-start canvas — and **F6** / **Shift+F6** jump between them; with focus in a
+bar, the four IDE panes, the status bar (on the workspace screen one per
+tab, at the bottom of its pane), and on the workspace screen the start
+canvas — and **F6** / **Shift+F6** jump between them; with focus in a
 side or bottom pane, **Ctrl+Shift+Arrow** (**Cmd+Shift+Arrow** on macOS)
 resizes it. At launch focus lands on the start canvas's **Open Project…**
 button, so a screen reader has something to say. Focus that falls out of
@@ -2828,7 +2831,7 @@ report; one with many violations across several engines exercises the most.
 2. Press Tab through the start screen: every stop is announced with a name,
    and Tab returns to Open Project… after the toolbar.
 3. Press F6 repeatedly: focus moves between the toolbar and the start canvas
-   (and the status bar when it holds a control).
+   (and the idle status bar under it when it holds a control).
 4. Import the SARIF report (toolbar or start canvas). In the viewer, press
    Tab from **Import another…**: the rule browser costs one stop for the
    list (plus its documentation link), not one per rule.

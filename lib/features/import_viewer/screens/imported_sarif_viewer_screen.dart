@@ -95,14 +95,13 @@ class _ImportedSarifViewerBody extends ConsumerWidget {
             child: appBar,
           ),
         ),
-        // This route is its own window: the workspace's LintcruxStatusBar is not
-        // above it, and the violation table no longer carries a footer summary
-        // of its own. It mounts the status-bar *body* directly — the same
-        // segments the workspace bar renders for the active tab — so the
-        // imported report gets the same tally, in the same chrome, at the same
-        // place as every other product's window bottom. The screen's provider
-        // overrides put the imported store in the ambient scope, which is
-        // exactly what the body reads.
+        // This route is its own window, outside the workspace's tabs, and the
+        // violation table carries no footer summary of its own. It mounts the
+        // same status bar a workspace tab mounts, so the imported report gets
+        // the same tally, in the same chrome, at the same place as every other
+        // product's window bottom. The screen's provider overrides put the
+        // imported store in the ambient scope, which is exactly what the bar
+        // reads.
         body: Column(
           children: [
             Expanded(
@@ -113,7 +112,7 @@ class _ImportedSarifViewerBody extends ConsumerWidget {
                 runLogBuilder: (context, _) => const SourcePreviewPane(),
               ),
             ),
-            const CruxFocusRegion(child: LintcruxStatusBarBody()),
+            const CruxFocusRegion(child: LintcruxStatusBar()),
           ],
         ),
       ),
