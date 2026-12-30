@@ -119,6 +119,42 @@ class CliArgsParser {
       }
     }
 
+    // `--liberty <file>` and `--liberty-group <name>=<file>`. A file without
+    // a Liberty extension, or a group without a name, is a usage error: a
+    // run that silently dropped a corner would report its cells as missing,
+    // or pass a library it never read.
+    final libertyFiles = <String>[
+      ...(results[kLibertyOption] as List<String>? ?? const <String>[]),
+    ];
+    final libertyGroups = <String, List<String>>{};
+    for (final raw
+        in results[kLibertyGroupOption] as List<String>? ?? const <String>[]) {
+      final eq = raw.indexOf('=');
+      if (eq <= 0 || eq == raw.length - 1) {
+        return CliArgsParseResult(
+          error:
+              'Option "--$kLibertyGroupOption" expects NAME=FILE, got "$raw".',
+          usage: usage,
+        );
+      }
+      (libertyGroups[raw.substring(0, eq)] ??= <String>[]).add(
+        raw.substring(eq + 1),
+      );
+    }
+    for (final file in <String>[
+      ...libertyFiles,
+      for (final files in libertyGroups.values) ...files,
+    ]) {
+      if (!isLibertyPath(file)) {
+        return CliArgsParseResult(
+          error:
+              'Option "--$kLibertyOption" takes a Liberty file '
+              '(${kLibertyExtensions.join(', ')}), got "$file".',
+          usage: usage,
+        );
+      }
+    }
+
     // `--param NAME=VALUE`, under the same rules as the project file's
     // `parameters` map. A malformed one is a usage error: run with it
     // dropped, the job would lint the default configuration and pass.
@@ -212,6 +248,11 @@ class CliArgsParser {
       offset: page[kOffsetOption],
       parameters: Map<String, String>.unmodifiable(parameters),
       constraintFiles: List<String>.unmodifiable(constraintFiles),
+      libertyFiles: List<String>.unmodifiable(libertyFiles),
+      libertyGroups: <String, List<String>>{
+        for (final e in libertyGroups.entries)
+          e.key: List<String>.unmodifiable(e.value),
+      },
       paths: List<String>.unmodifiable(results.rest),
       configPath: results['config'] as String?,
       sarifOutputPath: exportFormat == kSarifExportFormat ? exportOut : null,
@@ -262,6 +303,27 @@ class CliArgsParser {
 
   /// The repeatable option naming a constraint file to check.
   static const String kConstraintsOption = 'constraints';
+
+  /// The repeatable option naming a Liberty file of the `default` group.
+  static const String kLibertyOption = 'liberty';
+
+  /// The repeatable option naming a Liberty file of a named group,
+  /// `NAME=FILE`.
+  static const String kLibertyGroupOption = 'liberty-group';
+
+  /// The extensions a Liberty file may have, lowercase.
+  static const List<String> kLibertyExtensions = <String>[
+    '.lib',
+    '.lib.gz',
+    '.liberty',
+    '.liberty.gz',
+  ];
+
+  /// Whether [path] has one of [kLibertyExtensions].
+  static bool isLibertyPath(String path) {
+    final lower = path.toLowerCase();
+    return kLibertyExtensions.any(lower.endsWith);
+  }
 
   /// The option naming the checkrtl Yosys plugin file for this run.
   static const String kCheckrtlPluginOption = 'checkrtl-plugin';
@@ -330,6 +392,7 @@ Usage: lintcrux [options] [path...]
        lintcrux rule <engine>/<rule> --json
        lintcrux waivers <project.lintcrux> --json
        lintcrux baseline set|clear [options] <project>
+       lintcrux liberty-diff <old> <new> [--json] [--fail-on-change]
        lintcrux mcp [--root <dir>]
 
 Aggregate Verilog/SystemVerilog/VHDL lint output across multiple
@@ -344,9 +407,10 @@ With --json the findings are written to stdout as one JSON document, the
 same document `lintcrux mcp` returns to an agent; the exit codes below
 are unchanged. `rule` describes one rule, `waivers` lists the waivers in
 force for a project, `baseline set` runs the lint and freezes its findings
-into the baseline file (`baseline clear` deletes it), and `mcp` serves
-lint, rule and waivers as Model Context Protocol tools on stdin and stdout
-(`lintcrux <command> --help`).
+into the baseline file (`baseline clear` deletes it), `liberty-diff`
+lists what changed between two releases of a Liberty library, and `mcp`
+serves lint, rule and waivers as Model Context Protocol tools on stdin and
+stdout (`lintcrux <command> --help`).
 
 Positional arguments:
   path                  One or more files to lint. May be:
@@ -355,6 +419,8 @@ Positional arguments:
                             source files forming an ad-hoc project.
                         A positional that is neither is reported as an
                         error and exits 64, never silently ignored.
+                        With --liberty or --liberty-group and no path,
+                        the run checks the Liberty files alone.
 
 ${_parser.usage}
 Exit codes:
@@ -383,6 +449,10 @@ Examples:
   lintcrux top.v --top top --constraints pins.pcf
   lintcrux top.v --top top --constraints board.xdc
   lintcrux top.sv --top top --test-mode test_mode=0
+  lintcrux --liberty hd_tt.lib --liberty hd_ss.lib --liberty hd_ff.lib
+  lintcrux --liberty-group std=hd_tt.lib --liberty-group std=hd_ss.lib \\
+           --liberty-group sram=sram_tt.lib
+  lintcrux liberty-diff old/hd_tt.lib new/hd_tt.lib
 ''';
 
   static ArgParser _buildParser() {
@@ -433,7 +503,8 @@ Examples:
         valueHelp: 'id',
         help:
             'Run only this engine (repeatable). One of verilator, '
-            'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl, netlist. '
+            'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl, '
+            'netlist, liberty. '
             "Overrides the project's enabledEngineIds for this invocation: "
             'the usual shape for a CI image that only installs one engine. '
             'netlist runs the rules the project turns on under '
@@ -463,6 +534,31 @@ Examples:
             "loops. Added to the project's own constraintFiles. Needs a top "
             'module: pass --top, or set it in the project. A run with no top '
             'module did not run (exit 3), it is never clean.',
+      )
+      ..addMultiOption(
+        kLibertyOption,
+        valueHelp: 'file',
+        splitCommas: false,
+        help:
+            'Check this Liberty library file (.lib, .lib.gz, .liberty, '
+            '.liberty.gz) as one corner of the library named default '
+            '(repeatable, in order: the first is the reference corner the '
+            'others are compared with). Each file is checked on its own '
+            '(related power and ground pins, function expressions, duplicate '
+            'cells) and the corners against the first (pins, pg_pins, '
+            "dont_use, missing cells). Added to the project's own "
+            'libertyFiles. Needs no source file.',
+      )
+      ..addMultiOption(
+        kLibertyGroupOption,
+        valueHelp: 'name=file',
+        splitCommas: false,
+        help:
+            'Add this Liberty file as a corner of the library group NAME '
+            '(repeatable; files with one NAME form one library, in the order '
+            'given). Groups are checked separately and never compared with '
+            "each other. Adds to the project's libertyGroups entry of that "
+            'name.',
       )
       ..addFlag(
         kCdcStrictFlag,

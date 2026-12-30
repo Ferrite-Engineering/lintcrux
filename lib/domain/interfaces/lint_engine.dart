@@ -102,7 +102,28 @@ class LintRunRequest {
     this.constraintFiles = const <String>[],
     this.hostBinary,
     this.testModePins = const <String, int>{},
+    this.libertyGroups = const <String, List<String>>{},
   });
+
+  /// Liberty files as absolute paths, by library group: group name to the
+  /// files of its corners in the order given, the first the reference
+  /// corner (`LintProject.libertyCornerGroups`). The project's
+  /// `libertyFiles` and `--liberty` form the group `default`;
+  /// `libertyGroups` and `--liberty-group` the rest.
+  ///
+  /// Only the `liberty` engine reads them, and it compares files only
+  /// within one group. They are not sources: no language router sees them.
+  final Map<String, List<String>> libertyGroups;
+
+  /// Every Liberty file of every group, in group order, each once.
+  List<String> get libertyFiles {
+    final seen = <String>{};
+    return <String>[
+      for (final files in libertyGroups.values)
+        for (final file in files)
+          if (seen.add(file)) file,
+    ];
+  }
 
   /// Test pins held at a constant, port name to 0 or 1
   /// (`LintProject.testModePins` with any `--test-mode` on top). The cdc
@@ -206,8 +227,10 @@ class LintRunRequest {
     List<String>? constraintFiles,
     EngineBinaryConfig? hostBinary,
     Map<String, int>? testModePins,
+    Map<String, List<String>>? libertyGroups,
   }) {
     return LintRunRequest(
+      libertyGroups: libertyGroups ?? this.libertyGroups,
       hostBinary: hostBinary ?? this.hostBinary,
       testModePins: testModePins ?? this.testModePins,
       constraintFiles: constraintFiles ?? this.constraintFiles,
@@ -376,7 +399,21 @@ class EngineCapabilities {
     this.elaboratesWithYosys = false,
     this.pluginOf,
     this.runsOnlyWithEnabledRules = false,
+    this.readsLibertyFiles = false,
   });
+
+  /// Whether the engine checks the run's Liberty files
+  /// ([LintRunRequest.libertyGroups]) and reads no source file (the
+  /// `liberty` engine).
+  ///
+  /// `EngineRunPlanner` gives such an engine no sources and no language
+  /// routing: it runs when the project or the command line names Liberty
+  /// files, whatever the sources and whether or not the project's
+  /// `enabledEngineIds` names it (naming the files is the request), and is
+  /// left out of the plan entirely when none is named, so a run without
+  /// Liberty files has no status row for it. Only `--engine`, which replaces
+  /// the selection for one run, can leave it out while files are named.
+  final bool readsLibertyFiles;
 
   /// The engine whose binary this engine loads into, when the engine is a
   /// plugin rather than a program (`checkrtl` is a Yosys plugin: `yosys`).

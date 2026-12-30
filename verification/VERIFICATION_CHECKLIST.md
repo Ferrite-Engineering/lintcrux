@@ -500,6 +500,19 @@ See `VERIFICATION_GUIDE.md` §21. Needs a real `verible-verilog-lint`
 
 ---
 
+## Liberty library checks, `liberty` engine, and `liberty-diff` (guide §27, 2.1)
+
+- [ ] The three-corner run over `test/fixtures/liberty/` reports exactly the README's 16 findings, gzipped or not, with each decision's mutation proof — `[Coverage: UNIT]` (`liberty_checks_test.dart`, `liberty_checks_mutation_test.dart`, `liberty_engine_test.dart`)
+- [ ] `--liberty` and `--liberty-group` group as declared, refuse a non-Liberty extension, a group without `NAME=FILE` or a missing file with exit `64`, and run with no design — `[Coverage: UNIT]` (`cli_args_parser_test.dart`, `lintcrux_cli_liberty_test.dart`)
+- [ ] `libertyFiles` and `libertyGroups` round-trip through `.lintcrux`, resolve against the project file, and are refused over MCP outside the root — `[Coverage: UNIT]` (`project_file_codec_test.dart`, `project_path_resolver_test.dart`, `mcp_server_test.dart`)
+- [ ] An unreadable Liberty file fails the run (exit `3`), never clean — `[Coverage: UNIT]` (`lintcrux_cli_liberty_test.dart`)
+- [ ] The Sources panel lists **Liberty files** and removes one from every group after confirmation — `[Coverage: WIDGET]` (`sources_panel_test.dart`) + `[Coverage: MANUAL]`
+- [ ] `lintcrux liberty-diff` prints `test/fixtures/liberty/diff/expected.txt`, writes the `liberty-diff` document with `--json`, exits `1` on a change with `--fail-on-change` and `65` on an unreadable file — `[Coverage: UNIT]` (`liberty_diff_test.dart`, `liberty_diff_command_test.dart`)
+- [ ] The large-library bound holds on Linux CI (the test prints its time) — `[Coverage: UNIT]` (`liberty_checks_performance_test.dart`)
+- [ ] **Tier:** Open Core, identical under both `kBetaPeriod` values — `[Coverage: MANUAL]`
+
+---
+
 ## Flow timing findings imported as SARIF (guide §25)
 
 - [ ] Real flow SARIF imports with the finding on the right file, line and column, the path start as a related location, rule `flow/timing-path` or `flow/clock-constraint`, warning severity — `[Coverage: UNIT]` (`flow_sarif_fixture_test.dart`)

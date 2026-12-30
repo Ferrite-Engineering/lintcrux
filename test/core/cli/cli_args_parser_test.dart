@@ -177,6 +177,66 @@ void main() {
       });
     });
 
+    group('--liberty and --liberty-group', () {
+      test('are empty by default', () {
+        final args = parser.parse(const []).args!;
+        expect(args.libertyFiles, isEmpty);
+        expect(args.libertyGroups, isEmpty);
+      });
+
+      test('keep their order, and group by name', () {
+        final r = parser.parse(const [
+          '--liberty',
+          'tt.lib',
+          '--liberty',
+          'SS.LIB.GZ',
+          '--liberty-group',
+          'std=hd_tt.liberty',
+          '--liberty-group',
+          'sram=sram.lib',
+          '--liberty-group',
+          'std=hd_ss.liberty.gz',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.libertyFiles, <String>['tt.lib', 'SS.LIB.GZ']);
+        expect(r.args!.libertyGroups, <String, List<String>>{
+          'std': <String>['hd_tt.liberty', 'hd_ss.liberty.gz'],
+          'sram': <String>['sram.lib'],
+        });
+        expect(r.args!.paths, isEmpty);
+      });
+
+      test('a file that is not Liberty is a usage error', () {
+        for (final argv in <List<String>>[
+          const ['--liberty', 'cells.v'],
+          const ['--liberty-group', 'std=cells.db'],
+        ]) {
+          final r = parser.parse(argv);
+          expect(r.isSuccess, isFalse, reason: '$argv');
+          expect(r.error, contains('.lib, .lib.gz, .liberty, .liberty.gz'));
+        }
+      });
+
+      test('a group without NAME=FILE is a usage error', () {
+        for (final value in const ['hd_tt.lib', '=hd_tt.lib', 'std=']) {
+          final r = parser.parse(<String>['--liberty-group', value]);
+          expect(r.isSuccess, isFalse, reason: value);
+          expect(r.error, contains('NAME=FILE'));
+        }
+      });
+
+      test('a comma in a file name is kept, not split', () {
+        final r = parser.parse(const ['--liberty', 'a,b.lib']);
+        expect(r.args!.libertyFiles, <String>['a,b.lib']);
+      });
+
+      test('are documented, with liberty-diff', () {
+        expect(parser.usage, contains('--liberty'));
+        expect(parser.usage, contains('--liberty-group'));
+        expect(parser.usage, contains('lintcrux liberty-diff'));
+      });
+    });
+
     group('--sarif-root', () {
       test('is absent by default, leaving the writer its own detection', () {
         expect(parser.parse(const []).args!.sarifRoot, isNull);

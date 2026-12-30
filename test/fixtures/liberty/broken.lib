@@ -1,0 +1,14 @@
+/* Hand-written Liberty fixture: a cell group that is never closed, so the
+   file cannot be read. Not a real library. */
+library (broken_tt) {
+  time_unit : "1ns" ;
+
+  cell (INV) {
+    area : 1.25 ;
+    pin (A) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!A" ;
+    }

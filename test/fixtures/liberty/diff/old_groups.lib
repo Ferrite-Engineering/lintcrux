@@ -1,0 +1,37 @@
+/* Hand-written Liberty fixture: leakage as leakage_power groups only, with
+   no cell_leakage_power, as some open PDKs write it. Old release. Not a
+   real library. */
+library (diffy_groups) {
+  time_unit : "1ns" ;
+  leakage_power_unit : "1nW" ;
+
+  cell (NAND2) {
+    area : 2.0 ;
+    pg_pin (VDD) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VSS) {
+      pg_type : primary_ground ;
+    }
+    leakage_power () {
+      when : "A&B" ;
+      related_pg_pin : VDD ;
+      value : 1.0 ;
+    }
+    leakage_power () {
+      when : "!A&!B" ;
+      related_pg_pin : VDD ;
+      value : 0.5 ;
+    }
+    pin (A) {
+      direction : input ;
+    }
+    pin (B) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!(A&B)" ;
+    }
+  }
+}

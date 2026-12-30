@@ -153,6 +153,7 @@ abstract final class FindingMerge {
     'cdc',
     'netlist',
     'constraints',
+    'liberty',
   ];
 
   /// The order in which engines' findings are kept: [firstPartyPrecedence]

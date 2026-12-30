@@ -24,7 +24,8 @@ import 'package:path/path.dart' as p;
 ///    without knowing the author's checkout layout. This mirrors the
 ///    headless `HeadlessInputResolver`, so a design lints identically in
 ///    the desktop app and in CI.
-///  - `sourceFiles`, `includePaths`, `constraintFiles`, and the keys of
+///  - `sourceFiles`, `includePaths`, `constraintFiles`, `libertyFiles`,
+///    every file of `libertyGroups`, and the keys of
 ///    `sourceFileLanguages`: made absolute against that base so engines
 ///    resolve them regardless of the process working directory (a
 ///    Finder/Dock launch inherits CWD `/`, where every relative path is
@@ -60,6 +61,11 @@ LintProject resolveProjectPaths(
     sourceFiles: <String>[for (final f in project.sourceFiles) abs(f)],
     includePaths: <String>[for (final d in project.includePaths) abs(d)],
     constraintFiles: <String>[for (final f in project.constraintFiles) abs(f)],
+    libertyFiles: <String>[for (final f in project.libertyFiles) abs(f)],
+    libertyGroups: <String, List<String>>{
+      for (final e in project.libertyGroups.entries)
+        e.key: <String>[for (final f in e.value) abs(f)],
+    },
     sourceFileLanguages: <String, ProjectSourceFileLanguage>{
       for (final e in project.sourceFileLanguages.entries) abs(e.key): e.value,
     },

@@ -25,6 +25,7 @@ const List<String> kShippedRuleDatabaseEngineIds = <String>[
   'constraints',
   'checkrtl',
   'netlist',
+  'liberty',
 ];
 
 /// Riverpod provider exposing the app-wide [RuleDatabase].

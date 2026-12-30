@@ -43,6 +43,8 @@ class LintProject {
     this.constraintFiles = const <String>[],
     this.testModePins = const <String, int>{},
     this.projectId,
+    this.libertyFiles = const <String>[],
+    this.libertyGroups = const <String, List<String>>{},
   });
 
   /// Human-readable project name. Surfaced in the title bar and the
@@ -163,6 +165,53 @@ class LintProject {
   /// `kProjectIdPattern` (`project_identity.dart`).
   final String? projectId;
 
+  /// Liberty (`.lib`, `.lib.gz`, `.liberty`, `.liberty.gz`) files, beside
+  /// [sourceFiles] and never part of it: the `libertyFiles` key of the
+  /// `.lintcrux` file.
+  ///
+  /// They are the corners of one library, the group named `default`, in the
+  /// order given: the first is the reference corner the `liberty` engine
+  /// compares the others with. Older `.lintcrux` files load with the empty
+  /// default unchanged.
+  final List<String> libertyFiles;
+
+  /// Further Liberty libraries, each checked on its own: group name to the
+  /// files of its corners, in order (the `libertyGroups` key of the
+  /// `.lintcrux` file). A group named `default` adds to [libertyFiles].
+  ///
+  /// Grouping is declared, never inferred from file or library names, so
+  /// two libraries are compared only when the project says they are one.
+  final Map<String, List<String>> libertyGroups;
+
+  /// The name of the group [libertyFiles] form.
+  static const String defaultLibertyGroup = 'default';
+
+  /// Every Liberty group of the project, as the `liberty` engine receives
+  /// them: [defaultLibertyGroup] first ([libertyFiles], then the files of a
+  /// `libertyGroups` entry of that name), then every other group in
+  /// declaration order. Each group lists a file once; empty groups are left
+  /// out.
+  Map<String, List<String>> get libertyCornerGroups {
+    final out = <String, List<String>>{};
+    void add(String name, Iterable<String> files) {
+      final list = out.putIfAbsent(name, () => <String>[]);
+      for (final file in files) {
+        if (!list.contains(file)) list.add(file);
+      }
+    }
+
+    add(defaultLibertyGroup, libertyFiles);
+    for (final entry in libertyGroups.entries) {
+      add(entry.key, entry.value);
+    }
+    out.removeWhere((_, files) => files.isEmpty);
+    return out;
+  }
+
+  /// Whether the project names any Liberty file.
+  bool get hasLibertyFiles =>
+      libertyFiles.isNotEmpty || libertyGroups.values.any((f) => f.isNotEmpty);
+
   /// Returns each entry of [sourceFiles] as a typed
   /// [ProjectSourceFile], applying the override in [sourceFileLanguages]
   /// when present. Used by the engine-routing layer.
@@ -196,6 +245,8 @@ class LintProject {
     List<String>? constraintFiles,
     Map<String, int>? testModePins,
     String? projectId,
+    List<String>? libertyFiles,
+    Map<String, List<String>>? libertyGroups,
   }) {
     return LintProject(
       name: name ?? this.name,
@@ -216,6 +267,8 @@ class LintProject {
       constraintFiles: constraintFiles ?? this.constraintFiles,
       testModePins: testModePins ?? this.testModePins,
       projectId: projectId ?? this.projectId,
+      libertyFiles: libertyFiles ?? this.libertyFiles,
+      libertyGroups: libertyGroups ?? this.libertyGroups,
     );
   }
 
@@ -240,7 +293,9 @@ class LintProject {
         _mapEq(other.sourceFileProvenance, sourceFileProvenance) &&
         _listEq(other.constraintFiles, constraintFiles) &&
         _mapEq(other.testModePins, testModePins) &&
-        other.projectId == projectId;
+        other.projectId == projectId &&
+        _listEq(other.libertyFiles, libertyFiles) &&
+        _groupsEq(other.libertyGroups, libertyGroups);
   }
 
   @override
@@ -278,6 +333,12 @@ class LintProject {
       Object.hashAll(constraintFiles),
       hashMap(testModePins),
       projectId,
+      Object.hashAll(libertyFiles),
+      Object.hashAll(
+        libertyGroups.entries.expand(
+          (e) => <Object?>[e.key, Object.hashAll(e.value)],
+        ),
+      ),
     );
   }
 
@@ -291,6 +352,20 @@ bool _listEq<T>(List<T> a, List<T> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
     if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// Liberty groups are equal when they name the same groups in the same
+/// order, each with the same files in the same order: the order decides the
+/// reference corner.
+bool _groupsEq(Map<String, List<String>> a, Map<String, List<String>> b) {
+  if (a.length != b.length) return false;
+  final ae = a.entries.toList();
+  final be = b.entries.toList();
+  for (var i = 0; i < ae.length; i++) {
+    if (ae[i].key != be[i].key) return false;
+    if (!_listEq(ae[i].value, be[i].value)) return false;
   }
   return true;
 }

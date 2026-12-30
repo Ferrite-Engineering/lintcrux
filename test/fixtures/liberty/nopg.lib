@@ -1,0 +1,32 @@
+/* Hand-written Liberty fixture: a library without power pins, as some open
+   PDKs ship. A cell with no pg_pin needs no related power or ground pin.
+   Not a real library. */
+library (nopg_typ) {
+  time_unit : "1ns" ;
+  leakage_power_unit : "1pW" ;
+
+  cell (INV) {
+    area : 1.0 ;
+    pin (A) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!A" ;
+    }
+  }
+
+  cell (NAND2) {
+    area : 2.0 ;
+    pin (A) {
+      direction : input ;
+    }
+    pin (B) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!(A&B)" ;
+    }
+  }
+}

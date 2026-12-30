@@ -182,10 +182,13 @@ class HeadlessRunner {
   /// [HeadlessRunResult.problems].
   Future<HeadlessRunResult> run(CliArgs args) async {
     // ── 1. Resolve the input ───────────────────────────────────────
-    final resolution = await inputResolver.resolve(
-      args.paths,
-      topModule: args.topModule,
-    );
+    // Liberty files with no positional are a library check alone.
+    final libertyOnly =
+        args.paths.isEmpty &&
+        (args.libertyFiles.isNotEmpty || args.libertyGroups.isNotEmpty);
+    final resolution = libertyOnly
+        ? HeadlessInputResolver.libertyOnly(topModule: args.topModule)
+        : await inputResolver.resolve(args.paths, topModule: args.topModule);
     if (!resolution.isSuccess) {
       // Distinguish "you typed something unusable" (usage) from "the
       // thing you named is broken" (run failure). Both used to be a
@@ -265,6 +268,51 @@ class HeadlessRunner {
           for (final f in absolute)
             if (!project.constraintFiles.contains(f)) f,
         ],
+      );
+    }
+
+    // ── 2b'. Add --liberty and --liberty-group ─────────────────────
+    // Named relative to the working directory like every other path on the
+    // command line; one that does not exist is a mis-wired command line.
+    if (args.libertyFiles.isNotEmpty || args.libertyGroups.isNotEmpty) {
+      String abs(String f) => p.normalize(p.absolute(f));
+      final missing = <String>[
+        for (final f in <String>[
+          ...args.libertyFiles,
+          for (final files in args.libertyGroups.values) ...files,
+        ])
+          if (!File(abs(f)).existsSync()) abs(f),
+      ];
+      if (missing.isNotEmpty) {
+        final problems = <String>[
+          for (final f in missing) 'Liberty file not found: $f',
+        ];
+        return HeadlessRunResult.failed(
+          code: CliExitCode.usage,
+          problems: problems,
+          failures: <HeadlessFailure>[
+            for (final problem in problems)
+              HeadlessFailure(HeadlessFailureKind.usage, 'usage', problem),
+          ],
+          project: project,
+          projectFilePath: projectFilePath,
+        );
+      }
+      List<String> merged(List<String> theirs, List<String> ours) => <String>[
+        ...theirs,
+        for (final f in ours)
+          if (!theirs.contains(abs(f))) abs(f),
+      ];
+      final groups = <String, List<String>>{...project.libertyGroups};
+      for (final entry in args.libertyGroups.entries) {
+        groups[entry.key] = merged(
+          groups[entry.key] ?? const <String>[],
+          entry.value,
+        );
+      }
+      project = project.copyWith(
+        libertyFiles: merged(project.libertyFiles, args.libertyFiles),
+        libertyGroups: groups,
       );
     }
 
@@ -384,8 +432,11 @@ class HeadlessRunner {
 
     final diagnostics = <String>[
       for (final id in plan.addedByMandate) _addedByMandateMessage(id),
-      for (final id in plan.enginesWithoutSources)
-        'engine "$id" received no compatible source files and was skipped',
+      // A library check with no design has no sources for any engine to
+      // skip over: saying so for every engine would be noise.
+      if (project.sourceFiles.isNotEmpty)
+        for (final id in plan.enginesWithoutSources)
+          'engine "$id" received no compatible source files and was skipped',
     ];
 
     if (plan.pairs.isEmpty) {

@@ -19,6 +19,7 @@ void main() {
       'constraints',
       'checkrtl',
       'netlist',
+      'liberty',
     ]);
   });
 

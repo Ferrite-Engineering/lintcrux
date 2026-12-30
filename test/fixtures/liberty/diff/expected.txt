@@ -1,0 +1,8 @@
+  library: leakage_power_unit changed: 1nW -> 1pW
+  cell OLD1: removed
+  cell NEW1: added
+  cell NAND2: pin C added
+  cell NAND2: function of Y changed: !(A&B) -> !(A&B&C)
+  cell NAND2: area changed: 3.75 -> 4 (+6.67%, area compared as written)
+  cell NAND2: leakage changed: 2e-9 W -> 2.5e-9 W (+25%)
+7 changes

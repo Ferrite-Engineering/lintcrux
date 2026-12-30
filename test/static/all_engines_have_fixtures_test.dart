@@ -30,6 +30,11 @@ const Map<String, String> _exempt = <String, String>{
       'output.txt to capture; its rules are covered by '
       'test/services/engines/netlist/ against the Yosys netlists recorded in '
       'test/fixtures/systemverilog/netlist_initial_value/',
+  'liberty':
+      'reads Liberty library files, starts no program and so has no engine '
+      'text output to capture; its checks are covered by '
+      'test/services/engines/liberty/ against the hand-written libraries in '
+      'test/fixtures/liberty/',
 };
 
 /// Static guardrail: every engine in the shipped

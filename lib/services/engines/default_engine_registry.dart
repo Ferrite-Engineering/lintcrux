@@ -9,6 +9,7 @@ import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/ghdl/ghdl_engine.dart';
+import 'package:lintcrux/services/engines/liberty/liberty_engine.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
 import 'package:lintcrux/services/engines/slang/slang_engine.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_engine.dart';
@@ -79,5 +80,9 @@ EngineRegistry defaultEngineRegistry({
     // default; the planner runs the engine only when the project turns one
     // on (`perEngineOptions.netlist.rules`).
     NetlistEngine(),
+    // Liberty library checks, on each file and across the corners of each
+    // library. Starts no program; runs only when the run names Liberty
+    // files.
+    LibertyEngine(),
   ]);
 }

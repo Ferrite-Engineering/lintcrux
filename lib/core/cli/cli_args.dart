@@ -13,6 +13,7 @@ import 'package:meta/meta.dart';
 ///          [--export <format> --out <path>] [--sarif <out.sarif>]
 ///          [--baseline <file>] [--exit-code] [--fail-on-new-violations]
 ///          [--constraints <file>]... [--cdc-strict]
+///          [--liberty <file>]... [--liberty-group <name>=<file>]...
 ///          [--test-mode <port>[=0|1]]...
 ///          [--cdc-async-input <port>]...
 ///          [--allow-missing-engines] [--quiet] [--help] [--version]
@@ -73,6 +74,8 @@ class CliArgs {
     this.cdcStrict = false,
     this.testModePins = const <String, int>{},
     this.cdcAsyncInputs = const <String>[],
+    this.libertyFiles = const <String>[],
+    this.libertyGroups = const <String, List<String>>{},
   });
 
   /// Empty/default args — equivalent to `lintcrux` with no flags.
@@ -316,6 +319,16 @@ class CliArgs {
   /// `perEngineOptions.cdc.asyncInputs`. A name may use `*` and `?`.
   final List<String> cdcAsyncInputs;
 
+  /// Liberty files supplied by repeating `--liberty <file>`, in order: the
+  /// corners of the `default` library group, added after the project's own
+  /// `libertyFiles` for this run.
+  final List<String> libertyFiles;
+
+  /// Liberty files supplied by repeating `--liberty-group <name>=<file>`,
+  /// group name to files in order, added to the project's `libertyGroups`
+  /// for this run.
+  final Map<String, List<String>> libertyGroups;
+
   /// Returns a copy with overridden fields.
   CliArgs copyWith({
     List<String>? paths,
@@ -351,8 +364,12 @@ class CliArgs {
     bool? cdcStrict,
     Map<String, int>? testModePins,
     List<String>? cdcAsyncInputs,
+    List<String>? libertyFiles,
+    Map<String, List<String>>? libertyGroups,
   }) {
     return CliArgs(
+      libertyFiles: libertyFiles ?? this.libertyFiles,
+      libertyGroups: libertyGroups ?? this.libertyGroups,
       testModePins: testModePins ?? this.testModePins,
       cdcStrict: cdcStrict ?? this.cdcStrict,
       cdcAsyncInputs: cdcAsyncInputs ?? this.cdcAsyncInputs,
@@ -443,6 +460,18 @@ class CliArgs {
     for (var i = 0; i < constraintFiles.length; i++) {
       if (other.constraintFiles[i] != constraintFiles[i]) return false;
     }
+    if (other.libertyFiles.length != libertyFiles.length) return false;
+    for (var i = 0; i < libertyFiles.length; i++) {
+      if (other.libertyFiles[i] != libertyFiles[i]) return false;
+    }
+    if (other.libertyGroups.length != libertyGroups.length) return false;
+    for (final entry in libertyGroups.entries) {
+      final theirs = other.libertyGroups[entry.key];
+      if (theirs == null || theirs.length != entry.value.length) return false;
+      for (var i = 0; i < theirs.length; i++) {
+        if (theirs[i] != entry.value[i]) return false;
+      }
+    }
     if (other.engineIds.length != engineIds.length) return false;
     for (var i = 0; i < engineIds.length; i++) {
       if (other.engineIds[i] != engineIds[i]) return false;
@@ -491,6 +520,12 @@ class CliArgs {
         ),
         Object.hashAll(mandatoryEngineIds),
         Object.hashAll(constraintFiles),
+        Object.hashAll(libertyFiles),
+        Object.hashAllUnordered(
+          libertyGroups.entries.map(
+            (e) => Object.hash(e.key, Object.hashAll(e.value)),
+          ),
+        ),
         Object.hash(
           json,
           limit,
@@ -522,5 +557,6 @@ class CliArgs {
       'relativeTo: $relativeTo, constraints: $constraintFiles, '
       'parameters: $parameters, cdcStrict: $cdcStrict, '
       'testModePins: $testModePins, '
-      'cdcAsyncInputs: $cdcAsyncInputs)';
+      'cdcAsyncInputs: $cdcAsyncInputs, liberty: $libertyFiles, '
+      'libertyGroups: $libertyGroups)';
 }

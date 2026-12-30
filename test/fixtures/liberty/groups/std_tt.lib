@@ -1,0 +1,52 @@
+/* Hand-written Liberty fixture: the typical corner of a clean standard-cell
+   library std. Not a real library. */
+library (std_tt) { /* @std-tt-library */
+  time_unit : "1ns" ;
+
+  cell (INV) {
+    area : 1.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!A" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (NAND2) {
+    area : 2.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (B) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!(A&B)" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+}

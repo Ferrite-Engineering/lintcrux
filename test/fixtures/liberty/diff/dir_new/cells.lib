@@ -1,0 +1,18 @@
+/* Hand-written Liberty fixture: identical in dir_old/ and dir_new/. Not a
+   real library. */
+library (dircells) {
+  time_unit : "1ns" ;
+  leakage_power_unit : "1nW" ;
+
+  cell (INV) {
+    area : 1.0 ;
+    cell_leakage_power : 1.0 ;
+    pin (A) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!A" ;
+    }
+  }
+}

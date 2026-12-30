@@ -2287,6 +2287,28 @@
       }
     }
   },
+  "libertyFilesCount": "{count, plural, =1{1 Liberty file} other{{count} Liberty files}}",
+  "@libertyFilesCount": {
+    "description": "Section header count of Liberty (.lib) library files in the sources panel. Liberty is a file format name and stays untranslated.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libertyRemoveConfirmTitle": "Remove Liberty file?",
+  "@libertyRemoveConfirmTitle": {
+    "description": "Title of the confirmation dialog for removing a Liberty (.lib) library file from a project."
+  },
+  "libertyRemoveConfirmBody": "{file} will be removed from this project and its library groups. The file itself is not deleted.",
+  "@libertyRemoveConfirmBody": {
+    "description": "Body of the remove-Liberty-file confirmation. Says the file on disk is untouched.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "rulesPanelSearchHint": "Search rules…",
   "@rulesPanelSearchHint": {
     "description": "Placeholder in the rule browser's search field."

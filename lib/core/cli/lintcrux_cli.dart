@@ -16,6 +16,7 @@ import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/lint_baseline.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/headless/liberty_diff_command.dart';
 import 'package:lintcrux/headless/lint_document.dart';
 import 'package:lintcrux/headless/lintcrux_mcp.dart';
 import 'package:lintcrux/headless/rule_command.dart';
@@ -63,10 +64,12 @@ typedef LintWithheldParts =
 /// — but a contract this load-bearing should not be reachable only
 /// through a build step.)
 ///
-/// Besides the bare lint command line it answers four subcommands: `rule`
+/// Besides the bare lint command line it answers five subcommands: `rule`
 /// and `waivers` (`lib/headless/`), each with `--json` writing `crux_mcp`'s
 /// document; `baseline set` and `baseline clear`, which write and delete the
-/// baseline file `--fail-on-new-violations` reads; and `mcp`, which serves
+/// baseline file `--fail-on-new-violations` reads; `liberty-diff`, which
+/// lists what changed between two releases of a Liberty library
+/// (`lib/headless/liberty_diff_command.dart`); and `mcp`, which serves
 /// `lint`, `rule` and `waivers` as Model Context Protocol tools on stdio.
 /// Each tool runs the command's own code here, so its text is byte for byte
 /// what the command writes. No tool writes a baseline.
@@ -207,6 +210,7 @@ class LintcruxCli {
     kRuleCommand,
     kWaiversCommand,
     kBaselineCommand,
+    kLibertyDiffCommand,
     'mcp',
   ];
 
@@ -293,6 +297,13 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
     }
     if (subcommand == kBaselineCommand) {
       return await _baseline(
+        args.sublist(1),
+        stdoutSink: stdoutSink,
+        stderrSink: stderrSink,
+      );
+    }
+    if (subcommand == kLibertyDiffCommand) {
+      return _libertyDiff(
         args.sublist(1),
         stdoutSink: stdoutSink,
         stderrSink: stderrSink,
@@ -853,6 +864,37 @@ Every lint option in `lintcrux --help` is accepted as well, except --json.''';
         ].join('  '),
       '${body['total']} waivers',
     ];
+  }
+
+  // ── liberty-diff ──────────────────────────────────────────────────
+
+  /// `lintcrux liberty-diff <old> <new>`: the document with `--json`, else
+  /// one line per change; the exit code is the suite's for the outcome.
+  int _libertyDiff(
+    List<String> args, {
+    required void Function(String line) stdoutSink,
+    required void Function(String line) stderrSink,
+  }) {
+    if (args.contains('--help') || args.contains('-h')) {
+      stdoutSink(kLibertyDiffUsage);
+      stdoutSink('');
+      stdoutSink(libertyDiffParser().usage);
+      return CliExitCode.clean;
+    }
+    final document = libertyDiffDocument(program: program, args: args);
+    if (args.contains('--${CliArgsParser.kJsonFlag}')) {
+      _writeDocument(stdoutSink, document);
+    } else {
+      final body = document.body;
+      if (body != null) describeLibertyDiff(body).forEach(stdoutSink);
+    }
+    for (final d in document.diagnostics) {
+      stderrSink(
+        'lintcrux $kLibertyDiffCommand: ${d.severity.name}: '
+        '${d.message}',
+      );
+    }
+    return McpExitCodes.suite.exitCodeFor(document.outcome);
   }
 
   // ── mcp ───────────────────────────────────────────────────────────

@@ -51,6 +51,14 @@ class ProjectFileCodec {
       // files encodes byte-for-byte as it did before the key existed.
       if (project.constraintFiles.isNotEmpty)
         'constraintFiles': List<String>.from(project.constraintFiles),
+      // Written only when there are some, like constraintFiles.
+      if (project.libertyFiles.isNotEmpty)
+        'libertyFiles': List<String>.from(project.libertyFiles),
+      if (project.libertyGroups.isNotEmpty)
+        'libertyGroups': <String, List<String>>{
+          for (final e in project.libertyGroups.entries)
+            e.key: List<String>.from(e.value),
+        },
       'includePaths': List<String>.from(project.includePaths),
       'defines': Map<String, String>.from(project.defines),
       // Written only when there are some, like constraintFiles.
@@ -162,7 +170,37 @@ class ProjectFileCodec {
       sourceFileProvenance: _stringMap(raw, 'sourceFileProvenance'),
       constraintFiles: _stringList(raw, 'constraintFiles'),
       testModePins: _testModePinMap(raw, 'testModePins'),
+      libertyFiles: _stringList(raw, 'libertyFiles'),
+      libertyGroups: _libertyGroupMap(raw, 'libertyGroups'),
     );
+  }
+
+  /// The `libertyGroups` map: group name to a list of Liberty files, in
+  /// order. A malformed entry fails the load: a corner silently left out of
+  /// its group would report its cells as missing, or a group silently
+  /// merged with another would compare two libraries with each other.
+  static Map<String, List<String>> _libertyGroupMap(
+    Map<String, dynamic> m,
+    String key,
+  ) {
+    final v = m[key];
+    if (v == null) return const {};
+    if (v is! Map) {
+      throw ProjectFileException('"$key" must be a JSON object');
+    }
+    final out = <String, List<String>>{};
+    v.forEach((name, files) {
+      if (name is! String || name.isEmpty) {
+        throw ProjectFileException('"$key" group names must be non-empty');
+      }
+      if (files is! List || files.any((f) => f is! String)) {
+        throw ProjectFileException(
+          '"$key.$name" must be a JSON array of file paths',
+        );
+      }
+      out[name] = List<String>.unmodifiable(files.cast<String>());
+    });
+    return out;
   }
 
   /// The `projectId` declared by the `.lintcrux` JSON in [jsonString], or

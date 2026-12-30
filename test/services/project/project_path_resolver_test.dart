@@ -59,6 +59,26 @@ void main() {
       ]);
     });
 
+    test('Liberty files resolve against the project file directory', () {
+      final resolved = resolveProjectPaths(
+        projectWith().copyWith(
+          libertyFiles: <String>['lib/tt.lib', r'lib\ss.lib.gz'],
+          libertyGroups: <String, List<String>>{
+            'sram': <String>['../ip/sram.lib'],
+          },
+        ),
+        posixDir,
+        pathContext: posix,
+      );
+      expect(resolved.libertyFiles, <String>[
+        '$posixDir/lib/tt.lib',
+        '$posixDir/lib/ss.lib.gz',
+      ]);
+      expect(resolved.libertyGroups, <String, List<String>>{
+        'sram': <String>['/home/dev/designs/ip/sram.lib'],
+      });
+    });
+
     test('a file written with / opens under both styles', () {
       final project = projectWith(
         sources: <String>['rtl/top.sv', '../ip/f.sv'],

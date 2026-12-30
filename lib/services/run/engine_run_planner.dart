@@ -41,6 +41,10 @@ import 'package:meta/meta.dart';
 ///     selection when the project sets `perEngineOptions.<id>.rules` to
 ///     anything but an empty list, and is dropped from the "every
 ///     registered engine" default when it does not.
+///   - An engine that checks Liberty files
+///     ([EngineCapabilities.readsLibertyFiles]) joins the selection when the
+///     project names Liberty files and is dropped from it when it names
+///     none; it receives no sources, only the project's Liberty groups.
 ///   - Each engine receives only the project source files whose
 ///     effective language is in its
 ///     [EngineCapabilities.supportedLanguages].
@@ -101,6 +105,7 @@ class EngineRunPlanner {
 
     final unknown = <String>[];
     final candidates = <LintEngine>[];
+    final libertyEngines = <LintEngine>[];
     for (final id in requested) {
       final engine = registry.get(id);
       if (engine == null) {
@@ -110,7 +115,13 @@ class EngineRunPlanner {
         unknown.add(id);
         continue;
       }
-      candidates.add(engine);
+      // An engine that reads Liberty files instead of sources has no
+      // language routing: it is never "an engine without sources".
+      if (engine.capabilities.readsLibertyFiles) {
+        libertyEngines.add(engine);
+      } else {
+        candidates.add(engine);
+      }
     }
 
     const router = EngineLanguageRouter();
@@ -157,6 +168,26 @@ class EngineRunPlanner {
           ),
           sourcesUsed: selection.sourcesUsed.length,
           sourcesTotal: selection.sourcesTotal,
+        ),
+      );
+    }
+
+    final libertyGroups = project.libertyCornerGroups;
+    for (final engine in libertyEngines) {
+      pairs.add(
+        EngineRunPair(
+          engine: engine,
+          request: LintRunRequest(
+            sourceFiles: const <String>[],
+            binary: binaryConfigFor(binaryEngineIdFor(engine.id)),
+            language: project.language,
+            topModule: effectiveTop,
+            options: project.perEngineOptions[engine.id] ?? const {},
+            projectRoot: project.rootPath,
+            libertyGroups: libertyGroups,
+          ),
+          sourcesUsed: 0,
+          sourcesTotal: project.sourceFiles.length,
         ),
       );
     }
@@ -210,25 +241,32 @@ class EngineRunPlanner {
     if (engineIdsOverride.isNotEmpty) return engineIdsOverride;
     // An engine whose rules are all off by default runs when the project
     // turned one on, and only then, whatever else the project selects.
-    // Named in `enabledEngineIds` it is an explicit request and stays.
+    // Named in `enabledEngineIds` it is an explicit request and stays. An
+    // engine that reads Liberty files follows the same rule with the files
+    // as the request.
     final base = project.enabledEngineIds.isEmpty
         ? <String>[
             for (final id in registry.engineIds)
               if ((binaryConfigFor == null ||
                       !_isUnconfiguredPlugin(id, registry, binaryConfigFor)) &&
-                  (!_isOptIn(registry, id) || _hasEnabledRules(project, id)))
+                  (!_isOptIn(registry, id) || _hasEnabledRules(project, id)) &&
+                  (!_readsLiberty(registry, id) || project.hasLibertyFiles))
                 id,
           ]
         : project.enabledEngineIds;
     return <String>[
       ...base,
       for (final id in registry.engineIds)
-        if (_isOptIn(registry, id) &&
-            _hasEnabledRules(project, id) &&
+        if (((_isOptIn(registry, id) && _hasEnabledRules(project, id)) ||
+                (_readsLiberty(registry, id) && project.hasLibertyFiles)) &&
             !base.contains(id))
           id,
     ];
   }
+
+  /// Whether [id] is an engine that checks Liberty files, not sources.
+  static bool _readsLiberty(EngineRegistry registry, String id) =>
+      registry.get(id)?.capabilities.readsLibertyFiles ?? false;
 
   /// Whether [id] is an engine whose rules are all off by default.
   static bool _isOptIn(EngineRegistry registry, String id) =>

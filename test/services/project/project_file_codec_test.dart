@@ -324,6 +324,68 @@ void main() {
       expect(codec.encode(project), isNot(contains('constraintFiles')));
     });
 
+    group('Liberty files', () {
+      test('round-trip libertyFiles and libertyGroups, order kept', () {
+        const project = LintProject(
+          name: 'lib',
+          rootPath: '/r',
+          libertyFiles: ['/r/tt.lib', '/r/ss.lib.gz'],
+          libertyGroups: {
+            'sram': ['/r/sram_tt.lib', '/r/sram_ss.lib'],
+            'io': ['/r/io.liberty'],
+          },
+        );
+        final decoded = codec.decode(codec.encode(project));
+        expect(decoded.libertyFiles, project.libertyFiles);
+        expect(decoded.libertyGroups.keys, <String>['sram', 'io']);
+        expect(decoded.libertyGroups['sram'], project.libertyGroups['sram']);
+        expect(decoded, project);
+      });
+
+      test('a project without Liberty files encodes without the keys', () {
+        const project = LintProject(name: 'p', rootPath: '/r');
+        final json = codec.encode(project);
+        expect(json, isNot(contains('libertyFiles')));
+        expect(json, isNot(contains('libertyGroups')));
+      });
+
+      test('the order of a group decides equality: it names the reference', () {
+        const a = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          libertyGroups: {
+            'g': ['/r/a.lib', '/r/b.lib'],
+          },
+        );
+        const b = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          libertyGroups: {
+            'g': ['/r/b.lib', '/r/a.lib'],
+          },
+        );
+        expect(a, isNot(b));
+      });
+
+      test('decode rejects a malformed libertyGroups', () {
+        for (final value in <String>[
+          '"tt.lib"',
+          '{"g": "tt.lib"}',
+          '{"g": [3]}',
+          '{"": ["tt.lib"]}',
+        ]) {
+          expect(
+            () => codec.decode(
+              '{"version": 1, "name": "x", "rootPath": "/y", '
+              '"libertyGroups": $value}',
+            ),
+            throwsA(isA<ProjectFileException>()),
+            reason: value,
+          );
+        }
+      });
+    });
+
     test(
       'decode of an older file without constraintFiles defaults to empty',
       () {

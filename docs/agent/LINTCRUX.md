@@ -3,7 +3,8 @@
 LintCrux lints Verilog, SystemVerilog and VHDL with the engines a project
 configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, and LintCrux's own
 structural CDC, FPGA constraint and netlist checks over PCF, LPF, CST, CCF,
-SDC and XDC files) and answers from the command line or
+SDC and XDC files, and Liberty library checks over `.lib` files) and answers
+from the command line or
 over the Model Context Protocol. This file is for an agent, and for the person
 who configures one: when to call LintCrux, how to read what it returns, and how
 to cite it so a person can check the answer.
@@ -16,8 +17,8 @@ lintcrux mcp --root <project directory>
 
 The server speaks MCP over stdin and stdout. Every path a tool receives must be
 inside `--root` (the working directory when omitted), and so must every
-source, include directory and Verilator configuration file a `.lintcrux`
-project names. A path outside it, a symbolic link that leads outside it, or a
+source, include directory, Liberty file and Verilator configuration file a
+`.lintcrux` project names. A path outside it, a symbolic link that leads outside it, or a
 network path is refused, and nothing is run. A project that hands an engine
 raw flags (`extraOptions`) is refused too: run it from the command line. The
 server writes nothing into the project and opens no listening socket.
@@ -177,8 +178,20 @@ give. It also still matches a Yosys logic loop or latch that 2.0 placed at
 `<yosys>` or `<module:name>` and 2.1 places at its source line, whose
 `signature` changed with its file.
 
+**Liberty findings.** A project that lists Liberty files (`libertyFiles`, or
+`libertyGroups` for several libraries) gets `liberty/...` findings, each at a
+line of its own `.lib`: the cell, pin or attribute. Files in one group are the
+corners of one library, and every corner is compared with the group's first
+file; a cross-corner finding gives the first file's line in
+`relatedLocations`, and `raw` names the `cell`, the `pin` and the
+`liberty_group`. A `liberty/parse-failed` finding means a file could not be
+read and its group was not compared, so the run is `engine_error`, never
+clean. What changed between two releases of a library is the command line's
+`lintcrux liberty-diff <old> <new> --json`, which no tool serves.
+
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
-`cdc`, `constraints` or `netlist` rule, and for `svlint/parse-limitation`, its
+`cdc`, `constraints`, `netlist` or `liberty` rule, and for
+`svlint/parse-limitation`, its
 `description` is one sentence saying what the rule checks; for any other
 engine it is empty, so read the engine's page at `help_uri`.
 
@@ -253,8 +266,8 @@ with a golden document for every outcome each tool can produce under
 **Cite every finding as `file:line`,** from its `location`, which every agent
 host, terminal and editor makes clickable. Give the rule as the finding names
 it (`verilator/WIDTH`) and its severity. Report what the document says: every
-finding is an engine's, or LintCrux's own CDC, constraint or netlist
-check's, and LintCrux adds no verdict of its own.
+finding is an engine's, or LintCrux's own CDC, constraint, netlist or
+Liberty check's, and LintCrux adds no verdict of its own.
 
 ## Never
 

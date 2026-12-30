@@ -22,8 +22,17 @@ const Map<String, String> _kSharedBinaryEngineIds = <String, String>{
 String binaryEngineIdFor(String engineId) =>
     _kSharedBinaryEngineIds[engineId] ?? engineId;
 
+/// Engines that start no program at all: the `liberty` engine's checks are
+/// Dart over the Liberty reader.
+const Set<String> _kNoBinaryEngineIds = <String>{'liberty'};
+
 /// Whether [engineId] has a binary configuration of its own.
 ///
 /// Settings > Engines shows a binary row only for these, so a user is never
 /// offered a path that the engine does not read.
-bool hasOwnBinary(String engineId) => binaryEngineIdFor(engineId) == engineId;
+bool hasOwnBinary(String engineId) =>
+    binaryEngineIdFor(engineId) == engineId && !startsNoProgram(engineId);
+
+/// Whether [engineId] starts no program at all, its own or another
+/// engine's: it has no binary setting and no `--<id>-path` flag.
+bool startsNoProgram(String engineId) => _kNoBinaryEngineIds.contains(engineId);

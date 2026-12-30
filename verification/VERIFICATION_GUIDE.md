@@ -3276,6 +3276,43 @@ Fully automated except the editor hand-off.
 
 ---
 
+## 27. Liberty library checks (`liberty` engine) and `liberty-diff` (from LintCrux 2.1)
+
+### 27.1 What it does (plain language)
+
+LintCrux checks Liberty (`.lib`) libraries: each file on its own (signal pins of a powered cell without a related power or ground pin, a related pin that names no power pin, a `function` that does not parse or names something the cell does not have, a cell declared twice), and the corners of one library against the first corner (pins, power pins and `dont_use` that differ, cells missing from a corner). The corners of a library are declared, never guessed from names: `--liberty` files (and a project's `libertyFiles`) are one library, and `--liberty-group NAME=FILE` (a project's `libertyGroups`) keeps several apart. `lintcrux liberty-diff <old> <new>` lists what changed between two releases of a library. Every finding cites a line of the `.lib` it is about.
+
+### 27.2 Setup
+
+The hand-written libraries in `test/fixtures/liberty/` (no vendor library); its `README.md` lists every finding each run must give.
+
+### 27.3 Step-by-step expected behavior
+
+- `lintcrux --liberty fx_tt.lib --liberty fx_ss.lib --liberty fx_ff.lib` (no design) reports exactly the 16 findings of the README, each at its `@`-marker line, and exits 0; `--exit-code` exits 1. `[Coverage: UNIT]` (`liberty_checks_test.dart`, `liberty_engine_test.dart`, `lintcrux_cli_liberty_test.dart`)
+- The same run with `fx_tt.lib` gzipped gives the same 16 at the `.gz` path. `[Coverage: UNIT]` (`liberty_checks_test.dart`)
+- `!(A&B)` in one corner and `!A+!B` in another is no finding; `TIEHI` and `TIELO` need only the rail their constant uses. `[Coverage: UNIT]` (`liberty_checks_mutation_test.dart` proves each decision is tested)
+- `--liberty-group std=std_tt.lib --liberty-group std=std_ss.lib --liberty-group macro=sram.lib` gives one `single-corner` note for `macro`; the same three as plain `--liberty` give one `group-mismatch`; a project with `libertyGroups` gives what the flags give. `[Coverage: UNIT]` (`lintcrux_cli_liberty_test.dart`)
+- In the desktop app, open a project that lists Liberty files: the Sources panel shows them in a "Liberty files" section, each once, with the remove button; Run All reports the `liberty/` findings in the table, the inspector shows the reference corner's line under related locations, and clicking a finding opens the `.lib` at its line. `[Coverage: UNIT]` (`sources_panel_test.dart`); `[Coverage: MANUAL]` the table, inspector and source preview.
+- `lintcrux liberty-diff test/fixtures/liberty/diff/old.lib test/fixtures/liberty/diff/new.lib` prints `test/fixtures/liberty/diff/expected.txt` under a header and exits 0; with `--json` the document's command is `liberty-diff`; with `--fail-on-change` it exits 1; two directories pair files by name and report the unpaired one. `[Coverage: UNIT]` (`liberty_diff_test.dart`, `liberty_diff_command_test.dart`)
+
+### 27.4 Edge cases
+
+- A file that cannot be read is `liberty/parse-failed`, its group is not compared, and the run exits 3, never clean. `liberty-diff` on it exits 65. `[Coverage: UNIT]`
+- A Liberty file that does not exist is a usage error (64) on the command line, and a failed load (3) when a project lists it. `[Coverage: UNIT]` (`lintcrux_cli_liberty_test.dart`)
+- Over MCP, a project naming a Liberty file outside the root is refused and nothing runs. `[Coverage: UNIT]` (`mcp_server_test.dart`)
+- Leakage is compared in watts: `1.5` at `1nW` and `1500` at `1pW` are equal; area is compared as written. `[Coverage: UNIT]` (`liberty_diff_test.dart`)
+- A large library (two corners of 6,000 cells, one gzipped) is checked within the bound in `liberty_checks_performance_test.dart`, which prints its time. `[Coverage: UNIT]`
+
+### 27.5 Tier-gate scenarios
+
+None. Open core and never gated.
+
+### 27.6 Automation Assessment
+
+Fully automated except the desktop table, inspector and source preview walk in 27.3.
+
+---
+
 ## 9+. Subsequent phases **(placeholder)**
 
 Add a new top-level section the same day the corresponding phase ships its first deliverable.

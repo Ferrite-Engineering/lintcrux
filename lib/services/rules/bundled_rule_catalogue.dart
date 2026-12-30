@@ -135,6 +135,19 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'ghdl/unused': 'warning',
   'ghdl/useless': 'warning',
   'ghdl/vital-generic': 'warning',
+  'liberty/parse-failed': 'error',
+  'liberty/single-corner': 'note',
+  'liberty/group-mismatch': 'error',
+  'liberty/cell-missing-from-corner': 'warning',
+  'liberty/pin-mismatch-across-corners': 'error',
+  'liberty/cell-attribute-mismatch-across-corners': 'warning',
+  'liberty/pg-pin-mismatch-across-corners': 'error',
+  'liberty/missing-related-power-pin': 'warning',
+  'liberty/missing-related-ground-pin': 'warning',
+  'liberty/unknown-related-pin': 'error',
+  'liberty/function-unparseable': 'error',
+  'liberty/function-unknown-name': 'error',
+  'liberty/duplicate-cell': 'warning',
   'netlist/initial-value': 'warning',
   'netlist/unreset-control': 'warning',
   'netlist/strobe-from-logic': 'warning',
@@ -836,6 +849,32 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Yosys could not elaborate the design, or the elaborated design has no module named like the top module, so nothing was checked.',
   'constraints/constraint-file-unreadable':
       'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.',
+  'liberty/parse-failed':
+      'A Liberty file cannot be read, so its library was not checked; the run does not pass.',
+  'liberty/single-corner':
+      'A Liberty group has one file, so no corners of that library were compared.',
+  'liberty/group-mismatch':
+      'Two files of one Liberty group share no cell, so they are not corners of one library.',
+  'liberty/cell-missing-from-corner':
+      'A cell is in one corner of a library and missing from another.',
+  'liberty/pin-mismatch-across-corners':
+      "A cell's pin differs between corners: present in one only, or its direction, range, clock, function or three_state differs.",
+  'liberty/cell-attribute-mismatch-across-corners':
+      'A cell is dont_use in some corners of a library and not in others.',
+  'liberty/pg-pin-mismatch-across-corners':
+      "A cell's pg_pin is in one corner only, or its pg_type differs between corners.",
+  'liberty/missing-related-power-pin':
+      'A signal pin of a cell that declares pg_pins has no related_power_pin.',
+  'liberty/missing-related-ground-pin':
+      'A signal pin of a cell that declares pg_pins has no related_ground_pin.',
+  'liberty/unknown-related-pin':
+      'A related_power_pin or related_ground_pin names a pin the cell does not declare as a pg_pin.',
+  'liberty/function-unparseable':
+      'A function, three_state or storage expression is not a Liberty Boolean expression.',
+  'liberty/function-unknown-name':
+      'An expression names something that is neither a pin of the cell nor a state variable of its storage group.',
+  'liberty/duplicate-cell':
+      'A cell is declared twice in one Liberty file; only the first declaration is used.',
   'netlist/initial-value':
       'A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.',
   'netlist/unreset-control':

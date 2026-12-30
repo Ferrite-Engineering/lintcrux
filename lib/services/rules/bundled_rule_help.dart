@@ -43,6 +43,7 @@ Uri? bundledRuleHelpUri(String engineId, String localRuleId) {
     ),
     'checkrtl' => _checkrtlHelpUri(localRuleId),
     'netlist' => Uri.parse('https://docs.lintcrux.app/netlist-rules/#$id'),
+    'liberty' => Uri.parse('https://docs.lintcrux.app/liberty/#$id'),
     _ => null,
   };
 }

@@ -138,6 +138,20 @@ class HeadlessInputResolver {
     return await _resolveAdHoc(sourcePaths, topModule: topModule);
   }
 
+  /// The input of a run that names Liberty files (`--liberty`,
+  /// `--liberty-group`) and no positional: a library check with no design,
+  /// as an empty ad-hoc project rooted at the working directory, which is
+  /// where the files are named from. The runner adds the files.
+  static HeadlessInputResolution libertyOnly({String? topModule}) =>
+      HeadlessInputResolution.ok(
+        project: LintProject(
+          name: 'liberty',
+          rootPath: p.normalize(p.absolute('.')),
+          topModule: topModule,
+        ),
+        projectFilePath: null,
+      );
+
   Future<HeadlessInputResolution> _resolveProject(
     String projectPath, {
     required String? topModule,
@@ -183,7 +197,9 @@ class HeadlessInputResolver {
       for (final f in project.sourceFiles)
         if (!File(f).existsSync()) f,
     ];
-    if (project.sourceFiles.isEmpty) {
+    // A project of Liberty files alone is a library check, which reads no
+    // source; any other project with no sources would lint nothing.
+    if (project.sourceFiles.isEmpty && !project.hasLibertyFiles) {
       return HeadlessInputResolution.failed(
         <String>['Project "${project.name}" declares no source files.'],
         kind: HeadlessInputFailureKind.loadFailed,
@@ -193,13 +209,22 @@ class HeadlessInputResolver {
       for (final f in project.constraintFiles)
         if (!File(f).existsSync()) f,
     ];
-    if (missing.isNotEmpty || missingConstraints.isNotEmpty) {
+    final missingLiberty = <String>[
+      for (final files in project.libertyCornerGroups.values)
+        for (final f in files)
+          if (!File(f).existsSync()) f,
+    ];
+    if (missing.isNotEmpty ||
+        missingConstraints.isNotEmpty ||
+        missingLiberty.isNotEmpty) {
       return HeadlessInputResolution.failed(
         <String>[
           for (final f in missing)
             'Source file listed in the project is missing: $f',
           for (final f in missingConstraints)
             'Constraint file listed in the project is missing: $f',
+          for (final f in missingLiberty)
+            'Liberty file listed in the project is missing: $f',
         ],
         kind: HeadlessInputFailureKind.loadFailed,
       );
@@ -238,6 +263,15 @@ class HeadlessInputResolver {
       constraintFiles: <String>[
         for (final f in loaded.constraintFiles) _absoluteAgainst(base, f),
       ],
+      libertyFiles: <String>[
+        for (final f in loaded.libertyFiles) _absoluteAgainst(base, f),
+      ],
+      libertyGroups: <String, List<String>>{
+        for (final entry in loaded.libertyGroups.entries)
+          entry.key: <String>[
+            for (final f in entry.value) _absoluteAgainst(base, f),
+          ],
+      },
       sourceFileLanguages: <String, ProjectSourceFileLanguage>{
         for (final entry in loaded.sourceFileLanguages.entries)
           _absoluteAgainst(base, entry.key): entry.value,

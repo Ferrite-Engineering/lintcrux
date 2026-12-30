@@ -23,6 +23,10 @@ enum ProjectFileKind {
 
   /// FPGA pin-constraint files (`LintProject.constraintFiles`).
   constraint,
+
+  /// Liberty library files (`LintProject.libertyFiles` and every
+  /// `LintProject.libertyGroups` entry).
+  liberty,
 }
 
 /// Removes [absolutePath] from the open project, after confirming.
@@ -41,7 +45,8 @@ enum ProjectFileKind {
 /// being wrong about that is somebody's RTL.
 ///
 /// [kind] picks which of the project's file lists the entry leaves: its
-/// sources, or its pin-constraint files. Everything else is the same path.
+/// sources, its pin-constraint files, or its Liberty files (every group).
+/// Everything else is the same path.
 Future<void> removeSourceFromProject(
   BuildContext context,
   WidgetRef ref, {
@@ -53,15 +58,19 @@ Future<void> removeSourceFromProject(
   final project = ref.read(currentProjectProvider);
   if (project == null) return;
 
-  final isConstraint = kind == ProjectFileKind.constraint;
+  final name = p.basename(absolutePath);
   final confirmed = await confirmCruxDestructiveAction(
     context,
-    title: isConstraint
-        ? l10n.constraintsRemoveConfirmTitle
-        : l10n.sourcesRemoveConfirmTitle,
-    body: isConstraint
-        ? l10n.constraintsRemoveConfirmBody(p.basename(absolutePath))
-        : l10n.sourcesRemoveConfirmBody(p.basename(absolutePath)),
+    title: switch (kind) {
+      ProjectFileKind.source => l10n.sourcesRemoveConfirmTitle,
+      ProjectFileKind.constraint => l10n.constraintsRemoveConfirmTitle,
+      ProjectFileKind.liberty => l10n.libertyRemoveConfirmTitle,
+    },
+    body: switch (kind) {
+      ProjectFileKind.source => l10n.sourcesRemoveConfirmBody(name),
+      ProjectFileKind.constraint => l10n.constraintsRemoveConfirmBody(name),
+      ProjectFileKind.liberty => l10n.libertyRemoveConfirmBody(name),
+    },
     confirmLabel: l10n.sourcesRemoveConfirmAction,
     cancelLabel: l10n.dialogCancel,
   );
@@ -87,21 +96,41 @@ Future<void> removeSourceFromProject(
   // Match on the RESOLVED path, not the authored string. The panel shows what
   // the running tab holds (absolute), the file stores what the author wrote
   // (usually relative), and comparing those directly removes nothing.
-  final authoredList = isConstraint
-      ? authored.constraintFiles
-      : authored.sourceFiles;
-  final remaining = <String>[
-    for (final authoredPath in authoredList)
-      if (p.canonicalize(
-            p.join(projectDir, projectEntryForReading(authoredPath)),
-          ) !=
-          p.canonicalize(absolutePath))
-        authoredPath,
+  bool keeps(String authoredPath) =>
+      p.canonicalize(
+        p.join(projectDir, projectEntryForReading(authoredPath)),
+      ) !=
+      p.canonicalize(absolutePath);
+  List<String> kept(List<String> list) => <String>[
+    for (final authoredPath in list)
+      if (keeps(authoredPath)) authoredPath,
   ];
-  LintProject without(LintProject from) => isConstraint
-      ? from.copyWith(constraintFiles: remaining)
-      : from.copyWith(sourceFiles: remaining);
-  if (remaining.length == authoredList.length) {
+  int countOf(LintProject of) => switch (kind) {
+    ProjectFileKind.source => of.sourceFiles.length,
+    ProjectFileKind.constraint => of.constraintFiles.length,
+    ProjectFileKind.liberty =>
+      of.libertyFiles.length +
+          of.libertyGroups.values.fold<int>(0, (n, l) => n + l.length),
+  };
+  // A Liberty file leaves libertyFiles and every group that names it; a group
+  // left empty is dropped rather than kept as an empty list.
+  LintProject without(LintProject from) => switch (kind) {
+    ProjectFileKind.source => from.copyWith(
+      sourceFiles: kept(from.sourceFiles),
+    ),
+    ProjectFileKind.constraint => from.copyWith(
+      constraintFiles: kept(from.constraintFiles),
+    ),
+    ProjectFileKind.liberty => from.copyWith(
+      libertyFiles: kept(from.libertyFiles),
+      libertyGroups: <String, List<String>>{
+        for (final entry in from.libertyGroups.entries)
+          if (kept(entry.value) case final files when files.isNotEmpty)
+            entry.key: files,
+      },
+    ),
+  };
+  if (countOf(without(authored)) == countOf(authored)) {
     // Nothing matched. Better to say so than to report a success that changed
     // no file and leave the user wondering why the entry is still listed.
     if (!context.mounted) return;
