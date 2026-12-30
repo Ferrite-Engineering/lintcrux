@@ -1,6 +1,6 @@
 # Netlist rules
 
-From LintCrux 2.1, the `netlist` engine runs LintCrux's own rules over the netlist Yosys elaborates from your design. Every netlist rule is off until a project turns it on: a project that turns none on runs the engine not at all, so it adds no run, no row in the run status and no Yosys requirement. The findings are ordinary violations: they land in the same table as your Verilator and Verible findings, sit on the line of the signal or register they are about, and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
+From LintCrux 2.1, the `netlist` engine runs LintCrux's own rules over the netlist Yosys elaborates from your design. Every netlist rule is off until a project turns it on: a project that turns none on runs the engine not at all, so it adds no run, no row in the run status and no Yosys requirement. The findings are ordinary violations: they land in the same table as your Verilator and Verible findings, sit on the source line the rule names (a declaration, the block that writes a register, or the logic that drives a signal), and filter, waive, baseline and export to SARIF the same way. The engine is Open core.
 
 ## Turning a rule on {#turning-on}
 
@@ -24,6 +24,8 @@ The engine needs `yosys`, found the same way the [CDC engine](cdc.md#running) fi
 |---|---|---|
 | [`netlist/initial-value`](#initial-value) | Warning | The declaration of each signal that starts from an initial value |
 | [`netlist/unreset-control`](#unreset-control) | Warning | The block that writes each register with no reset whose value reaches a control input |
+| [`netlist/strobe-from-logic`](#strobe-from-logic) | Warning | The logic that drives a tick, strobe or clock enable, found by name |
+| [`netlist/enable-from-logic`](#enable-from-logic) | Warning | The logic that drives a shared enable, found by structure |
 
 ### netlist/initial-value {#initial-value}
 
@@ -80,9 +82,56 @@ One finding per register, at the block that writes it, naming the first control 
 
 checkrtl's `xctrl` rule, when it is configured and turned on, reports the same kind of register. A run with both shows one finding per register of the top module, from the netlist engine, with checkrtl named under **Reported by**. checkrtl does not recognise the qualified case, so a register it reports that this rule does not stays a checkrtl finding.
 
+### netlist/strobe-from-logic {#strobe-from-logic}
+
+A tick, strobe or clock enable that logic drives, not a flop:
+
+```systemverilog
+logic [3:0] cnt;
+logic       tick_ok, tick_bad;
+always_ff @(posedge clk) begin
+  cnt     <= (cnt == 4'd9) ? '0 : cnt + 4'd1;
+  tick_ok <= (cnt == 4'd8);                    // pass: a flop, one count early
+end
+assign tick_bad = (cnt == 4'd9);               // reported: a compare
+always_ff @(posedge clk) if (tick_ok & run) a <= a + 1'b1;  // pass: logic at use
+always_ff @(posedge clk) if (tick_bad) b <= b + 1'b1;
+```
+
+A shared enable fans out to many flip-flops, and a compare in its place sits in the path of every one of them. A flop costs nothing (compute it one count early), cuts the compare out of those paths, and does not glitch, which a clock-domain crossing needs.
+
+The rule finds these signals by name. A signal passes when every bit of it is a flip-flop's output, a constant or an input of the top module; otherwise it is reported once, at the line of the logic that drives it, with its declaration as a related location. The message names the signal, what drives it (a compare, a multiplexer, other logic, with the Yosys cell type) and its fan-out: the cell inputs that read it, among them the enables of how many registers and flip-flops. Logic at the point of use, such as `if (tick_ok & run)`, has no name and is never checked.
+
+The names are a project setting, `perEngineOptions.netlist.strobeNames`, a list of patterns matched against the last part of a signal's name (`tick` in `u_uart.tick`), ignoring case:
+
+- a pattern with `*` or `?` is matched against the whole name: `strobe*` matches `strobe` and `strobe_54`, `*_ce` matches `mul_ce`;
+- a pattern without them is a word, matched against the parts of the name between underscores: `tick` matches `tick`, `tick_1us`, `btn_tick` and `tick_bad` but not `ticker`, and `clk_en` matches `core_clk_en`.
+
+A name with a counting part, `cnt`, `count`, `counter` or `ticks`, is never a strobe: `tick_cnt` counts ticks. Without the setting the patterns are `tick`, `*_tick`, `strobe*`, `*_stb`, `*_ce` and `clk_en`. Set it in the project file or in the **Signal names** field under the rule's switch in `Settings → Engines → Rules off by default`:
+
+```json
+"perEngineOptions": { "netlist": { "rules": ["strobe-from-logic"], "strobeNames": ["tick", "*_stb", "pulse"] } }
+```
+
+The rule reads the design after Yosys flattens it, so a module instantiated twice is checked in both instances; the same line in several instances is one finding that counts them.
+
+### netlist/enable-from-logic {#enable-from-logic}
+
+The same problem found by structure, whatever the signal is called. Yosys turns `if (en) q <= d;` into a flip-flop with an enable pin. The rule counts, for each net that reaches enable pins, the registers it enables, and reports a net driven by logic, not by a flop, a constant or an input, that is the enable of at least the threshold:
+
+```json
+"perEngineOptions": { "netlist": { "rules": ["enable-from-logic"], "enableFanOut": 4 } }
+```
+
+`enableFanOut` is a whole number of 1 or more, 4 when absent, and can also be set in the **Fan-out threshold** field under the rule's switch. It counts registers, not flip-flops: a 32-bit register written behind its own address decode is one register, logic at the point of use, and not a shared enable. Logic at the point of use, written once per consumer (`if (tick & run)`), is a separate net for each consumer, so it stays below any threshold above one.
+
+Some shared enables are logic by design: a pipeline stall, a `valid & ready` handshake. Raise the threshold, or waive the finding, where that is what the design means. The default of 4 is a starting point: on a RISC-V core whose enables are stalls and handshakes, it reports the two widest.
+
+A finding sits at the line of the logic that drives the net and names the net when the design gave it a name, what drives it, the registers and flip-flops it enables, and the threshold. With both rules on, a named strobe that is also a wide shared enable is reported once by each.
+
 ### Runs that did not happen {#did-not-run}
 
-Five more ids report that the rules did not run. Each carries the analysis-failed marker, so the headless binary exits `3` on it: a project that cannot be checked is never a clean one.
+Six more ids report that the rules did not run. Each carries the analysis-failed marker, so the headless binary exits `3` on it: a project that cannot be checked is never a clean one.
 
 #### netlist/no-rules-enabled {#no-rules-enabled}
 
@@ -91,6 +140,10 @@ The engine was named on its own (`--engine netlist`, `enabledEngineIds`, or an o
 #### netlist/unknown-rule {#unknown-rule}
 
 `perEngineOptions.netlist.rules` names a rule the engine does not have, most often a typo, or is not a list of names at all (`"rules": "initial-value"` instead of `"rules": ["initial-value"]`). The message names the entry, or says the value must be a list, and lists the rules there are. No rule runs, so a mistake there is never a rule silently skipped.
+
+#### netlist/invalid-option {#invalid-option}
+
+A setting an enabled rule reads has a value it cannot use: `strobeNames` that is not a list of patterns or names none, or an `enableFanOut` that is not a whole number of 1 or more. The message names the setting and its value. A setting for a rule that is off is not checked.
 
 #### netlist/unsupported-sources {#unsupported-sources}
 

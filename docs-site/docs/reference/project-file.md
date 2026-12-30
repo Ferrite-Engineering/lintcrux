@@ -193,6 +193,8 @@ Svlint has no structured output mode; LintCrux parses its default report, which 
 | Key | Type | Meaning |
 |---|---|---|
 | `rules` | list of strings | From LintCrux 2.1. The [netlist rules](../netlist-rules.md) this project turns on, by name (`initial-value` and `unreset-control`, or with the prefix, `netlist/initial-value`). Every netlist rule is off by default; with the list absent or empty the engine does not run. A name that is no rule, or a value that is not a list, fails the run (`netlist/unknown-rule`). |
+| `strobeNames` | list of strings | From LintCrux 2.1. The signal-name patterns [`netlist/strobe-from-logic`](../netlist-rules.md#strobe-from-logic) checks: a word matches the parts of a name between underscores, a pattern with `*` or `?` the whole name. Absent: `tick`, `*_tick`, `strobe*`, `*_stb`, `*_ce`, `clk_en`. A value that is not a list of strings, or names no pattern, fails the run while that rule is on (`netlist/invalid-option`). |
+| `enableFanOut` | integer | From LintCrux 2.1. How many registers a net driven by logic must enable for [`netlist/enable-from-logic`](../netlist-rules.md#enable-from-logic) to report it. Absent: 4. Anything but a whole number of 1 or more fails the run while that rule is on (`netlist/invalid-option`). |
 | `workingDirectory` | string | As for `yosys`: the netlist engine drives Yosys and resolves memory images the same way. |
 
 The Yosys-backed engines read each source under the language the project resolved for it (a declared language, else the extension), and pass the project's `includePaths` and `defines`.
