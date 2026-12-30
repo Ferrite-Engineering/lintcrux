@@ -375,7 +375,10 @@ void main() {
     // Riverpod flushes a container from inside each of its scopes' builds, so
     // whichever of the two built first notified the other's widgets mid-build
     // and tripped Flutter's "setState() or markNeedsBuild() called during
-    // build" assertion.
+    // build" assertion. The same guard on the real workspace screen, that
+    // exactly one scope mounts each tab's container (an offstage tab's
+    // included) and one bar sits in each tab, is in
+    // per_tab_status_bar_test.dart ("exactly one bar per tab").
     testWidgets('shares the tab scope with the tab content without marking '
         'it dirty mid-build', (tester) async {
       final root = _rootContainer();
