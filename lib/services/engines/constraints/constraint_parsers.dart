@@ -6,16 +6,21 @@ import 'dart:convert';
 
 import 'package:lintcrux/domain/enums/constraint_format.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_model.dart';
+import 'package:lintcrux/services/engines/constraints/tcl_constraint_reader.dart';
 
 // Pure Dart: no Flutter, no dart:io. The headless binary imports this.
 //
-// Each reader accepts what nextpnr's own reader accepts, at the revision
+// Each pin reader accepts what nextpnr's own reader accepts, at the revision
 // recorded in each case's PROVENANCE.md under
-// verification/fixtures/engines/constraints/captured/:
+// verification/fixtures/engines/constraints/captured/ (nextpnr commit
+// 6b438a1c9ab83cfb872fea21d9545d7d0bb8573f):
 //
 // - PCF: ice40/pcf.cc `apply_pcf`
 // - LPF: ecp5/lpf.cc `Arch::apply_lpf`
 // - CST: himbaechel/uarch/gowin/cst.cc `GowinCstReader::run`
+// - CCF: himbaechel/uarch/gatemate/ccf.cc `GateMateCCFReader::run`
+//
+// SDC and XDC go through the Tcl subset reader (tcl_constraint_reader.dart).
 //
 // A line none of them reads is reported in
 // [ConstraintParseResult.unparsed], never dropped.
@@ -67,21 +72,25 @@ ConstraintParseResult parseConstraintText(
   return reader.finish();
 }
 
-_Reader _readerFor(ConstraintFormat format) => switch (format) {
+ConstraintLineReader _readerFor(ConstraintFormat format) => switch (format) {
   ConstraintFormat.pcf => _PcfReader(),
   ConstraintFormat.lpf => _LpfReader(),
   ConstraintFormat.cst => _CstReader(),
+  ConstraintFormat.ccf => _CcfReader(),
+  ConstraintFormat.sdc || ConstraintFormat.xdc => TclConstraintReader(format),
 };
 
 /// A whitespace-delimited word and where it starts (1-based line and column).
 typedef _Word = ({String text, int column, int line});
 
-abstract class _Reader {
+abstract class _Reader implements ConstraintLineReader {
   final List<ConstraintEntry> entries = <ConstraintEntry>[];
   final List<UnparsedConstraintLine> unparsed = <UnparsedConstraintLine>[];
 
+  @override
   void line(String raw, int number);
 
+  @override
   void tooLong(int number) {
     unparsed.add(
       UnparsedConstraintLine(
@@ -92,6 +101,7 @@ abstract class _Reader {
     );
   }
 
+  @override
   ConstraintParseResult finish() => ConstraintParseResult(
     entries: List<ConstraintEntry>.unmodifiable(entries),
     unparsed: List<UnparsedConstraintLine>.unmodifiable(unparsed),
@@ -110,7 +120,7 @@ abstract class _Reader {
 
   /// Adds an entry for [word] naming a port, optionally placed on [pin].
   void addEntry(_Word word, String? pin) {
-    final (port, bit) = _splitBit(word.text);
+    final (port, bit) = splitPortBit(word.text);
     entries.add(
       ConstraintEntry(
         port: port,
@@ -123,19 +133,9 @@ abstract class _Reader {
   }
 }
 
-/// `led[3]` gives (`led`, 3); anything else is a name with no index.
-///
-/// nextpnr names the cell of a port bit `led[3]`, so the brackets are part of
-/// the name it looks up. Nothing is unescaped: a backslash stays in the name.
-(String, int?) _splitBit(String name) {
-  final match = _bitPattern.firstMatch(name);
-  if (match == null) return (name, null);
-  final bit = int.tryParse(match.group(2)!);
-  if (bit == null) return (name, null);
-  return (match.group(1)!, bit);
-}
-
-final RegExp _bitPattern = RegExp(r'^(.+)\[(\d+)\]$');
+// A name and its bit index are split by `splitPortBit`: nextpnr names the cell
+// of a port bit `led[3]`, so the brackets are part of the name it looks up.
+// Nothing is unescaped: a backslash stays in the name.
 
 /// Splits [text] on whitespace the way `std::stringstream >>` does.
 List<_Word> _words(String text, int line) {
@@ -370,5 +370,214 @@ class _CstReader extends _Reader {
     }
     if (text.startsWith('//')) return;
     addUnparsed(number, 1, text);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CCF
+// ---------------------------------------------------------------------------
+
+/// Cologne Chip GateMate CCF, as nextpnr-himbaechel's `GateMateCCFReader`
+/// reads it. `//` and `#` start a comment. Lines are joined with nothing
+/// between them until a `;` ends a statement. A statement is `|`-separated:
+/// its first part is a type, a quoted name and up to three more words that
+/// are joined into the first parameter (`Loc = "IO_SB_A8"`); the rest are
+/// `NAME=VALUE` parameters. `Net`, `Pin_in`, `Pin_out` and `Pin_inout` name a
+/// port, placed on the pin its `LOC` gives; `default_GPIO` sets defaults and
+/// names none. Lines between `start floorplanning` and `end floorplanning`
+/// place regions, not ports, and are skipped as nextpnr reads them.
+class _CcfReader extends _Reader {
+  /// The parameter names nextpnr's `parse_params` accepts; any other is an
+  /// error there.
+  static const Set<String> _parameters = <String>{
+    'LOC',
+    'DIE',
+    'SCHMITT_TRIGGER',
+    'PULLUP',
+    'PULLDOWN',
+    'KEEPER',
+    'FF_IBF',
+    'FF_OBF',
+    'LVDS_BOOST',
+    'LVDS_RTERM',
+    'SLEW',
+    'DRIVE',
+    'DELAY_IBF',
+    'DELAY_OBF',
+  };
+
+  /// Parameters that must have a value; nextpnr defaults any other to `1`.
+  static const Set<String> _needsValue = <String>{
+    'LOC',
+    'DRIVE',
+    'DELAY_IBF',
+    'DELAY_OBF',
+    'DIE',
+  };
+
+  final StringBuffer _buffer = StringBuffer();
+
+  /// Where each line joined into [_buffer] starts: its offset in the whole
+  /// joined text and its line number.
+  final List<(int, int)> _segments = <(int, int)>[];
+
+  /// How much of the joined text earlier statements used.
+  int _consumed = 0;
+  bool _floorplanning = false;
+
+  @override
+  void line(String raw, int number) {
+    var text = raw;
+    final slashes = text.indexOf('//');
+    if (slashes >= 0) text = text.substring(0, slashes);
+    final hash = text.indexOf('#');
+    if (hash >= 0) text = text.substring(0, hash);
+    if (text.trim().isEmpty) return;
+
+    final lower = text.toLowerCase();
+    if (lower.contains('start floorplanning')) {
+      _floorplanning = true;
+      _reset();
+      return;
+    }
+    if (lower.contains('end floorplanning')) {
+      _floorplanning = false;
+      _reset();
+      return;
+    }
+    if (_floorplanning) {
+      _reset();
+      return;
+    }
+
+    _segments.add((_consumed + _buffer.length, number));
+    _buffer.write(text);
+    var pending = _buffer.toString();
+    var semicolon = pending.indexOf(';');
+    while (semicolon >= 0) {
+      _statement(pending.substring(0, semicolon), _consumed);
+      _consumed += semicolon + 1;
+      pending = pending.substring(semicolon + 1);
+      semicolon = pending.indexOf(';');
+    }
+    _buffer
+      ..clear()
+      ..write(pending);
+  }
+
+  void _reset() {
+    _consumed += _buffer.length;
+    _buffer.clear();
+  }
+
+  @override
+  ConstraintParseResult finish() {
+    final rest = _buffer.toString();
+    if (rest.trim().isNotEmpty) {
+      final (line, column) = _at(_consumed + _firstNonSpace(rest));
+      addUnparsed(line, column, '$rest (no terminating ";")');
+      _buffer.clear();
+    }
+    return super.finish();
+  }
+
+  static int _firstNonSpace(String text) {
+    for (var i = 0; i < text.length; i++) {
+      if (!_isSpace(text.codeUnitAt(i))) return i;
+    }
+    return 0;
+  }
+
+  /// The line and column of offset [at] in the joined text.
+  (int, int) _at(int at) {
+    var segment = _segments.isEmpty ? (0, 1) : _segments.first;
+    for (final s in _segments) {
+      if (s.$1 <= at) segment = s;
+    }
+    return (segment.$2, at - segment.$1 + 1);
+  }
+
+  void _statement(String content, int offset) {
+    final (line, column) = _at(offset + _firstNonSpace(content));
+    void unparsed() => addUnparsed(line, column, '$content;');
+
+    final params = content.split('|');
+    final words = _words(params.first, line);
+    if (words.isEmpty) {
+      unparsed();
+      return;
+    }
+    final type = words.first.text.toLowerCase();
+    switch (type) {
+      case 'default_gpio':
+        if (words.length != 1 || !_paramsValid(params.sublist(1))) unparsed();
+      case 'net' || 'pin_in' || 'pin_out' || 'pin_inout':
+        if (words.length < 3 || words.length > 5) {
+          unparsed();
+          return;
+        }
+        final written = words[1].text;
+        final quoted = written.startsWith('"');
+        if (quoted && (written.length < 2 || !written.endsWith('"'))) {
+          unparsed();
+          return;
+        }
+        final name = quoted
+            ? written.substring(1, written.length - 1)
+            : written;
+        // The words after the name are joined with nothing between them, as
+        // nextpnr's stringstream does, into the first parameter.
+        final first = words.sublist(2).map((w) => w.text).join();
+        final all = [first, ...params.sublist(1)];
+        if (!_paramsValid(all)) {
+          unparsed();
+          return;
+        }
+        final (nameLine, nameColumn) = _at(
+          offset + words[1].column - 1 + (quoted ? 1 : 0),
+        );
+        addEntry((text: name, column: nameColumn, line: nameLine), _loc(all));
+      case 'start' || 'end':
+        if (words.length < 2 ||
+            words[1].text.toLowerCase() != 'floorplanning') {
+          unparsed();
+        }
+      default:
+        unparsed();
+    }
+  }
+
+  /// Whether every parameter has a name nextpnr knows, and a value where it
+  /// needs one.
+  static bool _paramsValid(List<String> params) {
+    for (final param in params) {
+      final parts = param.split('=');
+      final name = parts.first.trim().toUpperCase();
+      if (!_parameters.contains(name)) return false;
+      if (parts.length != 2) {
+        if (_needsValue.contains(name)) return false;
+        continue;
+      }
+      if (parts[1].isEmpty) return false;
+      if (parts[1].startsWith('"') &&
+          (parts[1].length < 2 || !parts[1].endsWith('"'))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// The pin `LOC` gives, upper case as nextpnr compares it, or `null`.
+  static String? _loc(List<String> params) {
+    String? pin;
+    for (final param in params) {
+      final parts = param.split('=');
+      if (parts.length != 2) continue;
+      if (parts.first.trim().toUpperCase() != 'LOC') continue;
+      var value = parts[1];
+      if (value.startsWith('"')) value = value.substring(1, value.length - 1);
+      pin = value.trim().toUpperCase();
+    }
+    return pin;
   }
 }

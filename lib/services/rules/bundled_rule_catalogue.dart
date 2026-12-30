@@ -26,6 +26,10 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'constraints/pin-reused': 'error',
   'constraints/port-reassigned': 'warning',
   'constraints/unparsed-line': 'note',
+  'constraints/object-not-found': 'warning',
+  'constraints/unknown-clock': 'note',
+  'constraints/missing-io-delay': 'note',
+  'constraints/combinational-loop': 'warning',
   'constraints/no-top-module': 'error',
   'constraints/unsupported-sources': 'error',
   'constraints/elaboration-failed': 'error',
@@ -716,6 +720,14 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'One port, or one bit of a bus, is placed on two different pins.',
   'constraints/unparsed-line':
       'A constraint line that none of the readers recognizes, reported so that a misspelled command is not silently ignored.',
+  'constraints/object-not-found':
+      'An SDC or XDC object query, or a bare object name, matches no port, net, cell or pin of the elaborated design, so the constraint applies to nothing.',
+  'constraints/unknown-clock':
+      'An SDC or XDC names a clock that no create_clock or create_generated_clock in the constraint files declares.',
+  'constraints/missing-io-delay':
+      'One summary of the top-level ports that have no set_input_delay or set_output_delay, reported when the project has an SDC or XDC file.',
+  'constraints/combinational-loop':
+      'A combinational loop, named by the nets on it, reported when the project has an SDC or XDC file.',
   'constraints/no-top-module':
       'Constraint files are listed but no top module is set, so there are no ports to check them against.',
   'constraints/unsupported-sources':
@@ -723,7 +735,7 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'constraints/elaboration-failed':
       'Yosys could not elaborate the design, or the elaborated design has no module named like the top module, so nothing was checked.',
   'constraints/constraint-file-unreadable':
-      'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf or .cst.',
+      'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.',
   'svlint/parse-limitation':
       'svlint could not parse a file that another engine in the same run parsed without a syntax error, so svlint did not lint that file.',
 };

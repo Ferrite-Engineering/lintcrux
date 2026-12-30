@@ -2,7 +2,8 @@
 
 LintCrux lints Verilog, SystemVerilog and VHDL with the engines a project
 configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, and LintCrux's own
-structural CDC and pin-constraint checks) and answers from the command line or
+structural CDC and FPGA constraint checks over PCF, LPF, CST, CCF, SDC and
+XDC files) and answers from the command line or
 over the Model Context Protocol. This file is for an agent, and for the person
 who configures one: when to call LintCrux, how to read what it returns, and how
 to cite it so a person can check the answer.
@@ -177,7 +178,7 @@ with a golden document for every outcome each tool can produce under
 **Cite every finding as `file:line`,** from its `location`, which every agent
 host, terminal and editor makes clickable. Give the rule as the finding names
 it (`verilator/WIDTH`) and its severity. Report what the document says: every
-finding is an engine's, or LintCrux's own CDC and pin-constraint check's, and
+finding is an engine's, or LintCrux's own CDC and constraint check's, and
 LintCrux adds no verdict of its own.
 
 ## Never

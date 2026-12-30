@@ -22,9 +22,10 @@ import 'package:path/path.dart' as p;
 /// basename is what distinguishes two entries and a column of long absolute
 /// paths distinguishes nothing at the point the eye lands.
 ///
-/// Constraint files (`.pcf`, `.lpf`, `.cst`) are listed in their own section
-/// beneath the sources, filled from `.lintcrux`, an EDAM import and the CLI,
-/// with the same per-row remove. There is no add action here.
+/// Constraint files (`.pcf`, `.lpf`, `.cst`, `.ccf`, `.sdc`, `.xdc`) are
+/// listed in their own section beneath the sources, filled from `.lintcrux`,
+/// an EDAM import and the CLI, with the same per-row remove. There is no add
+/// action here.
 class SourcesPanel extends ConsumerWidget {
   /// Creates the panel.
   const SourcesPanel({super.key});

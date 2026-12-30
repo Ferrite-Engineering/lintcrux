@@ -14,6 +14,7 @@ import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_checks.dart';
+import 'package:lintcrux/services/engines/constraints/constraint_design.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_parsers.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
@@ -24,9 +25,13 @@ import 'package:path/path.dart' as p;
 /// is not one from being read at all.
 const int kMaxConstraintFileBytes = 4 * 1024 * 1024;
 
-/// Checks FPGA pin-constraint files against the top module's ports.
+/// Checks FPGA constraint files against the elaborated design: pin files
+/// (PCF, LPF, CST, CCF) and XDC `PACKAGE_PIN` against the top module's ports,
+/// and SDC and XDC object queries against its ports, nets, cells and pins,
+/// with a summary of ports that have no I/O delay and a check for
+/// combinational loops.
 ///
-/// The ports come from the Yosys elaboration the CDC engine uses
+/// The design comes from the Yosys elaboration the CDC engine uses
 /// ([elaborateDesign]); the checks are Dart over the parsed files
 /// (`checkConstraints`). Findings are ordinary [Violation]s on the constraint
 /// file's own line and column, so waivers, trends, SARIF export and
@@ -201,7 +206,13 @@ class ConstraintsEngine implements LintEngine {
         return;
     }
 
-    final ports = readTopModulePorts(rawJson, topModule);
+    Object? doc;
+    try {
+      doc = jsonDecode(rawJson);
+    } on FormatException {
+      doc = null;
+    }
+    final ports = readTopModulePortsFrom(doc, topModule);
     if (ports == null) {
       yield didNotRun(
         'elaboration-failed',
@@ -212,10 +223,17 @@ class ConstraintsEngine implements LintEngine {
       return;
     }
 
+    // Nets, cells, pins and loops matter only to SDC and XDC: a pin file
+    // names ports alone.
+    final timing = parsed.any((f) => f.format.isTcl);
     final findings = checkConstraints(
       ports: ports,
       files: parsed,
       topModule: topModule,
+      design: timing
+          ? ConstraintDesign.fromNetlist(doc, topModule, ports)
+          : null,
+      loops: timing ? findCombinationalLoops(doc) : const <CombinationalLoop>[],
     );
     for (final finding in findings) {
       yield _violationFor(finding, firstConstraint);
@@ -244,7 +262,9 @@ class ConstraintsEngine implements LintEngine {
       raw: <String, dynamic>{
         if (finding.port != null) 'port': finding.port,
         if (finding.pin != null) 'pin': finding.pin,
+        if (finding.object != null) 'object': finding.object,
         if (finding.file != null) 'constraint_file': finding.file,
+        ...finding.extra,
       },
     );
   }

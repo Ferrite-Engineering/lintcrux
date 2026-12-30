@@ -97,7 +97,7 @@ class CliArgsParser {
     }
 
     // The format of a constraint file is its extension. An extension that is
-    // not one of the three is a usage error, not a guess: a file read under
+    // not one of the six is a usage error, not a guess: a file read under
     // the wrong grammar would report every line as unrecognised, or none.
     final constraintFiles = <String>[
       ...(results[kConstraintsOption] as List<String>? ?? const <String>[]),
@@ -226,7 +226,7 @@ class CliArgsParser {
   /// written relative to.
   static const String kRelativeToOption = 'relative-to';
 
-  /// The repeatable option naming a pin-constraint file to check.
+  /// The repeatable option naming a constraint file to check.
   static const String kConstraintsOption = 'constraints';
 
   /// The repeatable option setting one top-level parameter, `NAME=VALUE`.
@@ -333,6 +333,7 @@ Examples:
   lintcrux baseline set project.lintcrux
   lintcrux project.lintcrux --config ci-overrides.lintcrux --exit-code
   lintcrux top.v --top top --constraints pins.pcf
+  lintcrux top.v --top top --constraints board.xdc
 ''';
 
   static ArgParser _buildParser() {
@@ -393,11 +394,14 @@ Examples:
         kConstraintsOption,
         valueHelp: 'file',
         help:
-            'Check this FPGA pin-constraint file (.pcf, .lpf or .cst) against '
-            "the top module's ports (repeatable). Added to the project's own "
-            'constraintFiles. Needs a top module: pass --top, or set it in the '
-            'project. A run with no top module did not run (exit 3), it is '
-            'never clean.',
+            'Check this FPGA constraint file against the design (repeatable). '
+            "Pin files (.pcf, .lpf, .cst, .ccf) and an XDC's PACKAGE_PIN are "
+            "checked against the top module's ports; SDC and XDC object "
+            'queries against its ports, nets, cells and pins, with a summary '
+            'of ports that have no I/O delay and a check for combinational '
+            "loops. Added to the project's own constraintFiles. Needs a top "
+            'module: pass --top, or set it in the project. A run with no top '
+            'module did not run (exit 3), it is never clean.',
       )
       ..addOption(
         'export',

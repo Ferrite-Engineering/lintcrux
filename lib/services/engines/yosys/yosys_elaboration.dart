@@ -300,6 +300,12 @@ List<ElaboratedPort>? readTopModulePorts(String rawJson, String? topModule) {
   } on FormatException {
     return null;
   }
+  return readTopModulePortsFrom(doc, topModule);
+}
+
+/// [readTopModulePorts] over a document already decoded, for a caller that
+/// reads more of it.
+List<ElaboratedPort>? readTopModulePortsFrom(Object? doc, String? topModule) {
   if (doc is! Map<String, Object?>) return null;
   final modules = doc['modules'];
   if (modules is! Map<String, Object?>) return null;

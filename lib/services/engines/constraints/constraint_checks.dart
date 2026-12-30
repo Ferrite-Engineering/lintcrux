@@ -4,12 +4,14 @@
 import 'package:lintcrux/domain/enums/constraint_format.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
+import 'package:lintcrux/services/engines/constraints/constraint_design.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_model.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:path/path.dart' as p;
 
-// Pure Dart: no Flutter, no dart:io. The six checks the `constraints` engine
-// makes over parsed constraint files and the top module's ports.
+// Pure Dart: no Flutter, no dart:io. The checks the `constraints` engine
+// makes over parsed constraint files, the top module's ports and, for SDC and
+// XDC, the design's nets, cells and pins.
 
 /// One parsed constraint file.
 class ParsedConstraintFile {
@@ -43,6 +45,8 @@ class ConstraintFinding {
     this.declaration,
     this.port,
     this.pin,
+    this.object,
+    this.extra = const <String, Object?>{},
   });
 
   /// The rule's local id, without the `constraints/` prefix.
@@ -72,9 +76,15 @@ class ConstraintFinding {
 
   /// The pin the finding is about, for the `raw` map.
   final String? pin;
+
+  /// The object pattern the finding is about, for the `raw` map.
+  final String? object;
+
+  /// Further `raw` entries.
+  final Map<String, Object?> extra;
 }
 
-/// Local ids of the six rules, as `lib/data/rules/constraints.json` lists
+/// Local ids of the design rules, as `lib/data/rules/constraints.json` lists
 /// them.
 abstract final class ConstraintRuleIds {
   /// A constraint names a port the top module does not have.
@@ -94,25 +104,58 @@ abstract final class ConstraintRuleIds {
 
   /// A line no reader recognised.
   static const String unparsedLine = 'unparsed-line';
+
+  /// An SDC or XDC query, or a bare name, matches no port, net, cell or pin.
+  static const String objectNotFound = 'object-not-found';
+
+  /// An SDC or XDC names a clock no `create_clock` or
+  /// `create_generated_clock` declares.
+  static const String unknownClock = 'unknown-clock';
+
+  /// Ports with no `set_input_delay` or `set_output_delay`: one summary.
+  static const String missingIoDelay = 'missing-io-delay';
+
+  /// A combinational loop, named by its nets.
+  static const String combinationalLoop = 'combinational-loop';
 }
 
 /// The longest list of bits one `unconstrained-port` message spells out.
 const int kMaxListedBits = 16;
 
-/// Checks [files] against [ports], the ports of the module [topModule].
+/// The longest list of ports one `missing-io-delay` message spells out per
+/// direction.
+const int kMaxListedPorts = 10;
+
+/// The longest list of nets one `combinational-loop` message spells out.
+const int kMaxListedLoopNets = 8;
+
+/// Checks [files] against [ports], the ports of the module [topModule], and
+/// the SDC and XDC object queries against [design] (nets, cells and pins are
+/// not judged when it is `null`). [loops] are the design's combinational
+/// loops, reported last. [matcher] decides whether a name matches a pattern;
+/// a test hands in a broken one to prove the checks depend on it.
 ///
-/// Findings come back in file order, then the unconstrained ports in
-/// declaration order. Pins and ports are compared within one format: a pin
-/// number in a `.pcf` and one in a `.cst` belong to different devices.
+/// Findings come back in file order (each file's pin findings, then its
+/// object findings, then its unrecognized lines), then the unconstrained
+/// ports in declaration order, then the I/O delay summary, then the loops.
+/// Pins and ports are compared within one format: a pin number in a `.pcf`
+/// and one in a `.cst` belong to different devices.
 List<ConstraintFinding> checkConstraints({
   required List<ElaboratedPort> ports,
   required List<ParsedConstraintFile> files,
   required String topModule,
+  ConstraintDesign? design,
+  List<CombinationalLoop> loops = const <CombinationalLoop>[],
+  NameMatcher matcher = matchObjectName,
 }) {
   final byName = <String, ElaboratedPort>{
     for (final port in ports) port.name: port,
   };
   final findings = <ConstraintFinding>[];
+  final clocks = _declaredClocks(files);
+  final portNames =
+      (design ?? ConstraintDesign(ports: ports, cells: {}, nets: {}, pins: {}))
+          .portNames;
 
   // Per format: the first owner of each pin, the first pin of each port bit,
   // and which bits have a pin at all.
@@ -210,6 +253,21 @@ List<ConstraintFinding> checkConstraints({
       }
     }
 
+    for (final query in file.result.queries) {
+      findings.addAll(
+        _checkQuery(
+          query,
+          file: file.path,
+          topModule: topModule,
+          byName: byName,
+          portNames: portNames,
+          clocks: clocks,
+          design: design,
+          matcher: matcher,
+        ),
+      );
+    }
+
     for (final unparsed in file.result.unparsed) {
       findings.add(
         ConstraintFinding(
@@ -228,8 +286,19 @@ List<ConstraintFinding> checkConstraints({
 
   // The ports with no pin, once per format, so a project with a `.pcf` and a
   // `.cst` is judged against each.
+  // SDC places no pin, and an XDC that places none is a timing file, not a
+  // pin file: neither is judged for unconstrained ports.
   final formats = <ConstraintFormat>[];
   for (final file in files) {
+    if (file.format == ConstraintFormat.sdc) continue;
+    if (file.format == ConstraintFormat.xdc &&
+        !files.any(
+          (f) =>
+              f.format == ConstraintFormat.xdc &&
+              f.result.entries.any((e) => e.pin != null),
+        )) {
+      continue;
+    }
     if (!formats.contains(file.format)) formats.add(file.format);
   }
   for (final format in formats) {
@@ -260,7 +329,499 @@ List<ConstraintFinding> checkConstraints({
       );
     }
   }
+  final summary = _ioDelaySummary(ports, files, matcher);
+  if (summary != null) findings.add(summary);
+
+  for (final loop in loops) {
+    findings.add(_loopFinding(loop, files.first.path));
+  }
   return findings;
+}
+
+// ---------------------------------------------------------------------------
+// Object queries (SDC, XDC)
+// ---------------------------------------------------------------------------
+
+/// Every clock name the files declare.
+Set<String> _declaredClocks(List<ParsedConstraintFile> files) => <String>{
+  for (final file in files) ...[
+    for (final c in file.result.clocks) ?c.effectiveName,
+    for (final c in file.result.generatedClocks) ?c.effectiveName,
+  ],
+};
+
+String _noun(ConstraintObjectKind? kind) => switch (kind) {
+  ConstraintObjectKind.port => 'port',
+  ConstraintObjectKind.pin => 'pin',
+  ConstraintObjectKind.net => 'net',
+  ConstraintObjectKind.cell => 'cell',
+  ConstraintObjectKind.clock => 'clock',
+  ConstraintObjectKind.design => 'design',
+  null => 'port, pin, net, cell or clock',
+};
+
+/// Whether [pattern] is a single name rather than a pattern.
+bool _literal(ObjectQuery q, String pattern) =>
+    !q.regexp && !hasGlobWildcard(pattern);
+
+List<ConstraintFinding> _checkQuery(
+  ObjectQuery query, {
+  required String file,
+  required String topModule,
+  required Map<String, ElaboratedPort> byName,
+  required Map<String, String> portNames,
+  required Set<String> clocks,
+  required ConstraintDesign? design,
+  required NameMatcher matcher,
+}) {
+  if (query.quiet || query.kind == ConstraintObjectKind.design) {
+    return const <ConstraintFinding>[];
+  }
+  if (query.ofObjects != null || query.matchesAll && query.filter == null) {
+    return const <ConstraintFinding>[];
+  }
+  ConstraintFinding at(
+    String ruleId,
+    Severity severity,
+    String message,
+    String pattern, {
+    bool port = false,
+  }) => ConstraintFinding(
+    ruleId: ruleId,
+    severity: severity,
+    message: message,
+    file: file,
+    line: query.line,
+    column: query.column,
+    port: port ? unescapeGlob(pattern) : null,
+    object: pattern,
+  );
+
+  String notFound(String pattern) {
+    final where = query.command.isEmpty
+        ? '`$pattern`'
+        : '`$pattern` (`${query.command}`)';
+    return 'No ${_noun(query.kind)} in the elaborated design matches $where, '
+        'so the constraint applies to nothing there.';
+  }
+
+  final out = <ConstraintFinding>[];
+  switch (query.kind) {
+    case ConstraintObjectKind.port:
+      final judged = _judgePorts(query, portNames, matcher);
+      if (judged == null) return out;
+      for (final pattern in judged) {
+        if (query.checkedAsEntries && _literal(query, pattern)) continue;
+        if (_literal(query, pattern)) {
+          final finding = _literalPort(
+            unescapeGlob(pattern),
+            byName,
+            topModule,
+          );
+          if (finding != null) {
+            final (rule, message) = finding;
+            out.add(at(rule, Severity.error, message, pattern, port: true));
+          }
+          continue;
+        }
+        out.add(
+          at(
+            ConstraintRuleIds.objectNotFound,
+            Severity.warning,
+            notFound(pattern),
+            pattern,
+          ),
+        );
+      }
+    case ConstraintObjectKind.clock:
+      if (query.filter != null) return out;
+      for (final pattern in query.patterns) {
+        final found = clocks.any(
+          (c) => _safeMatch(matcher, pattern, c, query) ?? true,
+        );
+        if (found) continue;
+        out.add(
+          at(
+            ConstraintRuleIds.unknownClock,
+            Severity.note,
+            'No clock named `${unescapeGlob(pattern)}` is declared by a '
+            'create_clock or create_generated_clock in the constraint files; '
+            'a clock a tool derives from an MMCM or PLL output is not one '
+            'LintCrux can see.',
+            pattern,
+          ),
+        );
+      }
+    case ConstraintObjectKind.net ||
+        ConstraintObjectKind.cell ||
+        ConstraintObjectKind.pin:
+      if (design == null) return out;
+      final judged = judgeDesignQuery(query, design, matcher: matcher);
+      if (judged is! Judged) return out;
+      for (final pattern in judged.unmatched) {
+        out.add(
+          at(
+            ConstraintRuleIds.objectNotFound,
+            Severity.warning,
+            notFound(pattern),
+            pattern,
+          ),
+        );
+      }
+    case null:
+      // A bare name: any kind of object will do.
+      for (final pattern in query.patterns) {
+        final name = unescapeGlob(pattern);
+        final (base, bit) = _splitIndex(name);
+        final port = byName[name] ?? byName[base];
+        if (port != null && (bit == null || port.hasIndex(bit))) continue;
+        if (portNames.keys.any(
+          (n) => _safeMatch(matcher, pattern, n, query) ?? true,
+        )) {
+          continue;
+        }
+        if (clocks.any((c) => _safeMatch(matcher, pattern, c, query) ?? true)) {
+          continue;
+        }
+        if (design == null || !design.complete) continue;
+        var found = false;
+        for (final kind in const [
+          ConstraintObjectKind.net,
+          ConstraintObjectKind.cell,
+          ConstraintObjectKind.pin,
+        ]) {
+          final judged = judgeDesignQuery(
+            ObjectQuery(
+              command: '',
+              kind: kind,
+              line: query.line,
+              column: query.column,
+              patterns: [pattern],
+              scope: query.scope,
+            ),
+            design,
+            matcher: matcher,
+          );
+          if (judged is! Judged || judged.unmatched.isEmpty) {
+            found = true;
+            break;
+          }
+        }
+        if (found) continue;
+        out.add(
+          at(
+            ConstraintRuleIds.objectNotFound,
+            Severity.warning,
+            notFound(pattern),
+            pattern,
+          ),
+        );
+      }
+    case ConstraintObjectKind.design:
+      break;
+  }
+  return out;
+}
+
+/// [matcher] on one name, or `null` when the pattern does not compile.
+bool? _safeMatch(
+  NameMatcher matcher,
+  String pattern,
+  String name,
+  ObjectQuery q,
+) {
+  try {
+    return matcher(
+      pattern,
+      name,
+      hierarchical: q.hierarchical,
+      regexp: q.regexp,
+      nocase: q.nocase,
+    );
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The patterns of port query [q] to report: each literal pattern (judged
+/// against the ports by [_literalPort]) and each other pattern that matches
+/// no port. `null` when the query cannot be judged (a `-filter` on a
+/// property LintCrux does not read, a regular expression that does not
+/// compile).
+List<String>? _judgePorts(
+  ObjectQuery q,
+  Map<String, String> portNames,
+  NameMatcher matcher,
+) {
+  final filter = q.filter == null
+      ? null
+      : ObjectFilter.parse(q.filter!, const {'NAME', 'DIRECTION'});
+  if (q.filter != null && filter == null) return null;
+  bool passes(MapEntry<String, String> port) =>
+      filter == null ||
+      filter.accepts({'NAME': port.key, 'DIRECTION': port.value});
+  if (q.patterns.isEmpty) {
+    return portNames.entries.any(passes) ? const <String>[] : const ['*'];
+  }
+  final out = <String>[];
+  for (final pattern in q.patterns) {
+    if (_literal(q, pattern) && filter == null) {
+      out.add(pattern);
+      continue;
+    }
+    var found = false;
+    for (final port in portNames.entries) {
+      if (!passes(port)) continue;
+      final match = _safeMatch(matcher, pattern, port.key, q);
+      if (match == null) return null;
+      if (match) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) out.add(pattern);
+  }
+  return out;
+}
+
+/// The finding for a literal port name, or `null` when the top module has
+/// that port, that bit of it, or (a bus named whole) that bus.
+(String, String)? _literalPort(
+  String name,
+  Map<String, ElaboratedPort> byName,
+  String topModule,
+) {
+  final exact = byName[name];
+  if (exact != null) return null;
+  final (base, bit) = _splitIndex(name);
+  final port = byName[base];
+  if (port != null && bit != null) {
+    if (port.hasIndex(bit)) return null;
+    return (
+      ConstraintRuleIds.bitOutOfRange,
+      port.isBus
+          ? '`$name` is out of range: `${port.name}` is declared '
+                '${_range(port)}.'
+          : '`$name` is out of range: `${port.name}` is a single bit.',
+    );
+  }
+  return (
+    ConstraintRuleIds.unknownPort,
+    'Port `$name` is not a port of `$topModule`.'
+        '${_didYouMean(base, byName.keys)}',
+  );
+}
+
+(String, int?) _splitIndex(String name) {
+  final match = RegExp(r'^(.+)\[(\d+)\]$').firstMatch(name);
+  if (match == null) return (name, null);
+  return (match.group(1)!, int.tryParse(match.group(2)!));
+}
+
+// ---------------------------------------------------------------------------
+// I/O delays
+// ---------------------------------------------------------------------------
+
+/// Each bit key of [port]: `clk`, or `led[0]`, `led[1]`...
+List<String> _bitKeys(ElaboratedPort port) => port.isBus
+    ? [for (final index in port.indexes) '${port.name}[$index]']
+    : [port.name];
+
+/// The port bit keys [list] names, or `null` when it names something LintCrux
+/// cannot resolve to ports (pins, an `-of_objects`, a filter it does not
+/// read).
+Set<String>? _portBits(
+  ObjectList list,
+  List<ElaboratedPort> ports,
+  NameMatcher matcher,
+) {
+  Set<String>? bitsOf(ObjectQuery q) {
+    if (q.ofObjects != null) return null;
+    if (q.command == 'all_inputs') {
+      return {
+        for (final port in ports)
+          if (port.direction != 'output') ..._bitKeys(port),
+      };
+    }
+    if (q.command == 'all_outputs') {
+      return {
+        for (final port in ports)
+          if (port.direction != 'input') ..._bitKeys(port),
+      };
+    }
+    if (q.kind != ConstraintObjectKind.port && q.kind != null) return null;
+    final filter = q.filter == null
+        ? null
+        : ObjectFilter.parse(q.filter!, const {'NAME', 'DIRECTION'});
+    if (q.filter != null && filter == null) return null;
+    final out = <String>{};
+    for (final port in ports) {
+      final direction = switch (port.direction) {
+        'input' => 'IN',
+        'output' => 'OUT',
+        _ => 'INOUT',
+      };
+      for (final key in _bitKeys(port)) {
+        if (filter != null &&
+            !filter.accepts({'NAME': key, 'DIRECTION': direction})) {
+          continue;
+        }
+        if (q.patterns.isEmpty) {
+          if (q.kind == null) continue;
+          out.add(key);
+          continue;
+        }
+        for (final pattern in q.patterns) {
+          final whole = _safeMatch(matcher, pattern, port.name, q);
+          final bit = _safeMatch(matcher, pattern, key, q);
+          if (whole == null || bit == null) return null;
+          if (whole || bit) {
+            out.add(key);
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  final out = <String>{};
+  for (final q in list.queries) {
+    final bits = bitsOf(q);
+    if (bits == null) return null;
+    out.addAll(bits);
+  }
+  for (final q in list.removed) {
+    final bits = bitsOf(q);
+    if (bits == null) return null;
+    out.removeAll(bits);
+  }
+  return out;
+}
+
+/// One note naming the ports with no input or output delay, or `null` when
+/// every port has one, when no file is SDC or XDC, or when a delay names
+/// something LintCrux cannot resolve to ports (then a port reported missing
+/// might be covered).
+///
+/// A port that is a clock's source needs no delay; neither does an input a
+/// `set_false_path -from` names, or an output a `set_false_path -to` names.
+ConstraintFinding? _ioDelaySummary(
+  List<ElaboratedPort> ports,
+  List<ParsedConstraintFile> files,
+  NameMatcher matcher,
+) {
+  final tcl = [
+    for (final f in files)
+      if (f.format.isTcl) f,
+  ];
+  if (tcl.isEmpty) return null;
+
+  final covered = {
+    IoDelayDirection.input: <String>{},
+    IoDelayDirection.output: <String>{},
+  };
+  final unknown = <IoDelayDirection>{};
+  final excusedIn = <String>{};
+  final excusedOut = <String>{};
+  for (final file in tcl) {
+    for (final delay in file.result.ioDelays) {
+      final bits = _portBits(delay.objects, ports, matcher);
+      if (bits == null) {
+        unknown.add(delay.direction);
+      } else {
+        covered[delay.direction]!.addAll(bits);
+      }
+    }
+    for (final clock in file.result.clocks) {
+      final sources = clock.sources;
+      if (sources == null) continue;
+      final bits = _portBits(sources, ports, matcher);
+      if (bits != null) excusedIn.addAll(bits);
+    }
+    for (final exception in file.result.pathExceptions) {
+      if (exception.kind != PathExceptionKind.falsePath) continue;
+      final from = exception.from;
+      if (from != null) excusedIn.addAll(_portBits(from, ports, matcher) ?? {});
+      final to = exception.to;
+      if (to != null) excusedOut.addAll(_portBits(to, ports, matcher) ?? {});
+    }
+  }
+
+  List<String> missing(IoDelayDirection direction) {
+    if (unknown.contains(direction)) return const <String>[];
+    final wanted = direction == IoDelayDirection.input ? 'output' : 'input';
+    final excused = direction == IoDelayDirection.input
+        ? excusedIn
+        : excusedOut;
+    return [
+      for (final port in ports)
+        if (port.direction != wanted &&
+            _bitKeys(port).any(
+              (k) => !covered[direction]!.contains(k) && !excused.contains(k),
+            ))
+          port.name,
+    ];
+  }
+
+  final inputs = missing(IoDelayDirection.input);
+  final outputs = missing(IoDelayDirection.output);
+  if (inputs.isEmpty && outputs.isEmpty) return null;
+
+  String part(List<String> names, String kind, String command) {
+    final shown = names.take(kMaxListedPorts).map((n) => '`$n`').join(', ');
+    final more = names.length > kMaxListedPorts
+        ? ' and ${names.length - kMaxListedPorts} more'
+        : '';
+    final verb = names.length == 1 ? 'has' : 'have';
+    final noun = names.length == 1 ? 'port' : 'ports';
+    return '${names.length} $kind $noun $verb no $command: $shown$more.';
+  }
+
+  return ConstraintFinding(
+    ruleId: ConstraintRuleIds.missingIoDelay,
+    severity: Severity.note,
+    message: [
+      if (inputs.isNotEmpty) part(inputs, 'input', 'set_input_delay'),
+      if (outputs.isNotEmpty) part(outputs, 'output', 'set_output_delay'),
+    ].join(' '),
+    file: tcl.first.path,
+    extra: <String, Object?>{
+      if (inputs.isNotEmpty) 'inputs_without_delay': inputs,
+      if (outputs.isNotEmpty) 'outputs_without_delay': outputs,
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Combinational loops
+// ---------------------------------------------------------------------------
+
+ConstraintFinding _loopFinding(CombinationalLoop loop, String firstFile) {
+  final String through;
+  if (loop.nets.isEmpty) {
+    through =
+        'through cells of type ${loop.cellTypes.map((t) => '`$t`').join(', ')}';
+  } else {
+    final shown = loop.nets
+        .take(kMaxListedLoopNets)
+        .map((n) => '`$n`')
+        .join(', ');
+    final more = loop.nets.length > kMaxListedLoopNets
+        ? ' and ${loop.nets.length - kMaxListedLoopNets} more'
+        : '';
+    through = 'through $shown$more';
+  }
+  return ConstraintFinding(
+    ruleId: ConstraintRuleIds.combinationalLoop,
+    severity: Severity.warning,
+    message:
+        'Combinational loop in module `${loop.module}` $through. A timing '
+        'tool cannot time a path that feeds itself without a register.',
+    file: loop.span == null ? firstFile : null,
+    declaration: loop.span,
+    extra: <String, Object?>{'module': loop.module, 'loop_nets': loop.nets},
+  );
 }
 
 String _unconstrainedMessage(

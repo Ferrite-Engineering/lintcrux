@@ -193,14 +193,14 @@ void main() {
       expect(v.message, contains('not a regular file'));
     });
 
-    test('an extension that is none of the three', () async {
-      final pins = write('pins.sdc', 'x');
+    test('an extension that is none of the six', () async {
+      final pins = write('pins.ucf', 'x');
       final v = (await run(
         request(constraints: [pins]),
         _FakeYosys(json: _topJson()),
       )).single;
       expect(v.ruleId, 'constraints/constraint-file-unreadable');
-      expect(v.message, contains('.pcf, .lpf, .cst'));
+      expect(v.message, contains('.pcf, .lpf, .cst, .ccf, .sdc, .xdc'));
     });
 
     test('over the size bound', () async {
@@ -314,6 +314,40 @@ void main() {
         isNot(contains('flatten')),
         reason: 'the ports of the top module need no flattening',
       );
+    });
+
+    test('an XDC is checked against the nets of the netlist', () async {
+      final xdc = write(
+        'board.xdc',
+        'create_clock -period 10 [get_ports clk]\n'
+            'set_output_delay -clock clk 1 [get_ports led*]\n'
+            'set_false_path -to [get_nets {led nope}]\n',
+      );
+      final v = (await run(
+        request(constraints: [xdc]),
+        _FakeYosys(json: _topJson()),
+      )).single;
+      expect(v.ruleId, 'constraints/object-not-found');
+      expect(v.severity, Severity.warning);
+      expect(v.location.file, xdc);
+      expect(v.location.line, 3);
+      expect(v.raw['object'], 'nope');
+      expect(v.raw['constraint_file'], xdc);
+    });
+
+    test('an SDC with no delays gets one I/O delay summary', () async {
+      final sdc = write(
+        'timing.sdc',
+        'create_clock -period 10 [get_ports clk]\n',
+      );
+      final v = (await run(
+        request(constraints: [sdc]),
+        _FakeYosys(json: _topJson()),
+      )).single;
+      expect(v.ruleId, 'constraints/missing-io-delay');
+      expect(v.severity, Severity.note);
+      expect(v.message, '1 output port has no set_output_delay: `led`.');
+      expect(v.raw['outputs_without_delay'], ['led']);
     });
   });
 }

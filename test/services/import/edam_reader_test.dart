@@ -181,7 +181,7 @@ version: 0.2.1
 files:
 - {file_type: verilogSource, name: top.v}
 - {file_type: pcf, name: pins.pcf}
-- {file_type: SDC, name: timing.sdc}
+- {file_type: XDC, name: board.xdc}
 ''');
       final imported = const EdamReader().read(edam.path);
       expect(imported.constraintFiles, isEmpty);
@@ -189,6 +189,27 @@ files:
         imported.warnings,
         contains(contains('unsupported file_type "pcf"')),
       );
+      expect(
+        imported.warnings,
+        contains(contains('unsupported file_type "XDC"')),
+      );
+    });
+
+    test('SDC, xdc and CCF are constraint files, as Edalize names them', () {
+      final edam = writeEdam('''
+version: 0.2.1
+files:
+- {file_type: verilogSource, name: top.v}
+- {file_type: SDC, name: timing.sdc}
+- {file_type: xdc, name: board.xdc}
+- {file_type: CCF, name: pins.ccf}
+''');
+      final imported = const EdamReader().read(edam.path);
+      expect(imported.constraintFiles, [
+        _resolved(tmp.path, 'timing.sdc'),
+        _resolved(tmp.path, 'board.xdc'),
+        _resolved(tmp.path, 'pins.ccf'),
+      ]);
     });
 
     test('unsupported file_type warns and skips', () {

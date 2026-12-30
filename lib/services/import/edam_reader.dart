@@ -47,9 +47,10 @@ const String kSupportedEdamVersion = '0.2.1';
 ///   VHDL. `file_type: vlt` is a Verilator waiver/config file and is
 ///   routed to the Verilator engine's `waiverFiles` option — **not**
 ///   into the source list, where every other engine would choke on it.
-/// * `files[].file_type` of `PCF`, `LPF` or `CST` is an FPGA pin-constraint
-///   file and joins [ImportedEdam.constraintFiles] for the constraints
-///   engine, not the source list.
+/// * `files[].file_type` of `PCF`, `LPF`, `CST` or `CCF` (a pin file), or
+///   `SDC` or `xdc` (a timing file), is an FPGA constraint file and joins
+///   [ImportedEdam.constraintFiles] for the constraints engine, not the
+///   source list.
 /// * `files[].is_include_file` → the file's directory (or its explicit
 ///   `include_path`) joins [ImportedEdam.includePaths]; the file itself
 ///   is not passed as a source. Mirrors Edalize's `_add_include_dir`.
@@ -283,9 +284,9 @@ class EdamReader {
       return;
     }
 
-    // A pin-constraint file. Edalize names the type by the format it hands
-    // nextpnr (`PCF`, `LPF`, `CST`) and compares it exactly. It is the
-    // constraints engine's input, not a source.
+    // A constraint file. Edalize names the type by the format it hands the
+    // tool (`PCF`, `LPF`, `CST`, `CCF`, `SDC`, `xdc`) and compares it exactly.
+    // It is the constraints engine's input, not a source.
     if (ConstraintFormat.fromEdamFileType(fileType) != null) {
       if (!constraintFiles.contains(abs)) constraintFiles.add(abs);
       return;
@@ -517,8 +518,8 @@ class ImportedEdam {
   /// Absolute paths of `file_type: vlt` Verilator waiver/config files.
   final List<String> verilatorWaiverFiles;
 
-  /// Absolute paths of the pin-constraint files: `file_type` `PCF`, `LPF` or
-  /// `CST`. They feed the project's `constraintFiles`.
+  /// Absolute paths of the constraint files: `file_type` `PCF`, `LPF`, `CST`,
+  /// `CCF`, `SDC` or `xdc`. They feed the project's `constraintFiles`.
   final List<String> constraintFiles;
 
   /// Human-readable reports of everything skipped or approximated.

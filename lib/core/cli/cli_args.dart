@@ -267,11 +267,12 @@ class CliArgs {
   /// layout. A path outside the directory stays absolute, as in SARIF.
   final String? relativeTo;
 
-  /// Pin-constraint files supplied by repeating `--constraints <file>`, added
-  /// to the project's own `constraintFiles` for this run.
+  /// Constraint files supplied by repeating `--constraints <file>`, added to
+  /// the project's own `constraintFiles` for this run.
   ///
-  /// The format of each follows its extension (`.pcf`, `.lpf`, `.cst`); the
-  /// parser refuses any other extension rather than guessing.
+  /// The format of each follows its extension (`.pcf`, `.lpf`, `.cst`,
+  /// `.ccf`, `.sdc`, `.xdc`); the parser refuses any other extension rather
+  /// than guessing.
   final List<String> constraintFiles;
 
   /// Top-level parameter overrides supplied by repeating

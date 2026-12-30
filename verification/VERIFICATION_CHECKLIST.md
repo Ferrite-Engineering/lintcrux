@@ -489,6 +489,8 @@ See `VERIFICATION_GUIDE.md` §21. Needs a real `verible-verilog-lint`
 - [ ] `constraintFiles` round-trips through `.lintcrux`, an old project loads unchanged, and an EDAM `file_type` of `PCF`, `LPF` or `CST` fills it — `[Coverage: UNIT]` (`project_file_codec_test.dart`, `edam_reader_test.dart`)
 - [ ] The Sources panel lists **Constraint files** beneath the sources and removes one after confirmation, keeping paths relative — `[Coverage: WIDGET]` (`sources_panel_test.dart`) + `[Coverage: MANUAL]`
 - [ ] Each case's `PROVENANCE.md` states what nextpnr does with that file; re-run `tool/capture_constraint_fixtures.py --suite <oss-cad-suite>` when the suite moves — `[Coverage: MANUAL]`
+- [ ] (2.1) The `.ccf` reader accepts what nextpnr's GateMate reader accepts; the SDC and XDC reader reads each command and quoting form and reports any other statement as `constraints/unparsed-line` — `[Coverage: UNIT]` (`constraint_parsers_test.dart`, `tcl_constraint_reader_test.dart`)
+- [ ] (2.1) `object-not-found`, `unknown-clock`, `missing-io-delay` and `combinational-loop` fire as guide §24 describes, an XDC `PACKAGE_PIN` joins the pin checks, and object matching carries its mutation proof — `[Coverage: UNIT]` (`constraint_checks_test.dart`, `constraint_design_test.dart`, `constraint_object_matching_mutation_test.dart`, `constraints_tcl_live_test.dart`, real Yosys)
 - [ ] **Tier:** Open Core, identical under both `kBetaPeriod` values — `[Coverage: MANUAL]`
 
 ---

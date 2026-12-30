@@ -132,10 +132,10 @@ class LintProject {
   /// this project" — consumers must not treat absence as an error.
   final Map<String, String> sourceFileProvenance;
 
-  /// FPGA pin-constraint files (`.pcf`, `.lpf`, `.cst`), beside
-  /// [sourceFiles] and never part of it.
+  /// FPGA constraint files (pin files `.pcf`, `.lpf`, `.cst`, `.ccf`; timing
+  /// files `.sdc`, `.xdc`), beside [sourceFiles] and never part of it.
   ///
-  /// The `constraints` engine checks them against the top module's ports.
+  /// The `constraints` engine checks them against the elaborated design.
   /// The format follows the file extension. Older `.lintcrux` files load with
   /// the empty default unchanged.
   final List<String> constraintFiles;

@@ -136,11 +136,28 @@ void main() {
         },
       );
 
-      test('an extension that is none of the three is a usage error', () {
-        final r = parser.parse(const ['--constraints', 'timing.sdc']);
+      test('SDC, XDC and CCF are constraint files too', () {
+        final r = parser.parse(const [
+          '--constraints',
+          'timing.sdc',
+          '--constraints',
+          'board.XDC',
+          '--constraints',
+          'pins.ccf',
+          'top.v',
+        ]);
+        expect(r.args!.constraintFiles, [
+          'timing.sdc',
+          'board.XDC',
+          'pins.ccf',
+        ]);
+      });
+
+      test('an extension that is none of the six is a usage error', () {
+        final r = parser.parse(const ['--constraints', 'timing.ucf']);
         expect(r.isSuccess, isFalse);
-        expect(r.error, contains('timing.sdc'));
-        expect(r.error, contains('.pcf, .lpf, .cst'));
+        expect(r.error, contains('timing.ucf'));
+        expect(r.error, contains('.pcf, .lpf, .cst, .ccf, .sdc, .xdc'));
       });
 
       test('no extension at all is a usage error, not a guess', () {

@@ -2885,7 +2885,7 @@ Open Core — no gating, identical under both `kBetaPeriod` values.
 
 ---
 
-## 24. Pin-constraint rules (`constraints` engine)
+## 24. Constraint rules (`constraints` engine)
 
 ### 24.1 What it does (plain language)
 
@@ -2903,6 +2903,24 @@ readers accept. Six rules: `constraints/unknown-port`,
 `constraint-file-unreadable`), each carrying the analysis-failed marker so
 the headless binary exits `3`. A project with no constraint files runs the
 engine as a no-op: no findings, no Yosys.
+
+From 2.1 it also reads GateMate `.ccf` pin files (as nextpnr-himbaechel's
+`GateMateCCFReader` does) and the Tcl timing formats `.sdc` and `.xdc`
+through a Tcl subset reader: `create_clock`, `create_generated_clock`,
+`set_clock_groups`, `set_false_path`, `set_max_delay`, `set_min_delay`,
+`set_multicycle_path`, `set_input_delay`, `set_output_delay`,
+`set_case_analysis` and `set_property`, with the queries `get_ports`,
+`get_pins`, `get_nets`, `get_cells`, `get_clocks` (`-hierarchical`,
+wildcards, `-regexp`, `-nocase`, `-filter`, `-of_objects`), `all_inputs`,
+`all_outputs`, `all_clocks`, `all_registers` and `remove_from_collection`.
+Any other statement is one `constraints/unparsed-line`. An XDC
+`PACKAGE_PIN` joins the pin checks. Four more rules:
+`constraints/object-not-found` (a net, cell, pin or port query, or a bare
+name, that matches nothing), `constraints/unknown-clock` (a clock no
+`create_clock` or `create_generated_clock` declares, a note),
+`constraints/missing-io-delay` (one note listing the ports with no I/O
+delay) and `constraints/combinational-loop` (a loop named by its nets). The
+last two need an SDC or XDC file in the run.
 
 ### 24.2 Setup
 
@@ -2928,16 +2946,30 @@ nextpnr does with the file: error, warning or silence).
    Gowin cases report it too even though nextpnr accepts those files
    silently (see each `PROVENANCE.md`).
 4. `--constraints` with no top module exits `3` and names
-   `constraints/no-top-module`; with an extension that is none of the three
-   it exits `64`; with a path that does not exist it exits `64`.
+   `constraints/no-top-module`; with an extension that is none of the six
+   (`.pcf`, `.lpf`, `.cst`, `.ccf`, `.sdc`, `.xdc`) it exits `64`; with a
+   path that does not exist it exits `64`.
 5. A `.lintcrux` with `constraintFiles` lists them under **Constraint
    files** in the Sources panel, below the sources; the remove button asks
    for confirmation, rewrites the project file (paths stay relative) and
    re-runs.
-6. An EDAM file with `file_type: PCF`, `LPF` or `CST` imports those files
-   into `constraintFiles`, not into the sources.
+6. An EDAM file with `file_type: PCF`, `LPF`, `CST`, `CCF`, `SDC` or `xdc`
+   imports those files into `constraintFiles`, not into the sources.
 7. Nothing in the Sources panel adds a constraint file: that is a design
    decision, not an omission.
+8. An XDC with `set_false_path -to [get_cells sync_reg*]`, where the
+   registers sit inside an instance, reports `constraints/object-not-found`:
+   without `-hierarchical` the query looks at the top only, as Vivado's does.
+   The same with `-hierarchical` reports nothing.
+9. An SDC that gives `set_input_delay` to some inputs reports one
+   `constraints/missing-io-delay` note on line 1 naming the others; a clock's
+   source port and a port a `set_false_path` names are not listed.
+10. A design with `assign a = en & b; assign b = ~a;` and any SDC or XDC
+    reports `constraints/combinational-loop` on the line of the first cell,
+    naming `a` and `b`.
+11. An XDC line `set_clock_uncertainty 0.2 [get_clocks sys]` reports
+    `constraints/unparsed-line` naming the command; nothing of it is
+    checked.
 
 ### 24.4 Edge cases
 
@@ -2956,6 +2988,19 @@ nextpnr does with the file: error, warning or silence).
 - No engine canary: LintCrux's CI installs `verilator` and `yosys` only, so
   nothing there runs nextpnr. What nextpnr does is recorded per case and
   re-captured with `tool/capture_constraint_fixtures.py --suite <dir>`.
+- SDC and XDC names are Vivado's: `/` between levels, a register's cell
+  `<net>_reg` (`<net>_reg[3]` for a bit), any common flip-flop pin on it.
+  Names a synthesis tool adds (`clk_IBUF`, `_BUFG`, `_inst`, `_rep`,
+  `_i_1`, `__0`) are accepted, not reported.
+- Not judged, so never reported: a query with `-quiet` or `-of_objects`, a
+  `-filter` on a property other than `NAME` (and `DIRECTION` for ports), a
+  design with more than four million object names, and a `set_input_delay`
+  or `set_output_delay` on anything but ports (that direction's summary is
+  left out).
+- A timing-only XDC (no `PACKAGE_PIN`) and any SDC are not pin files: they
+  never report `constraints/unconstrained-port`.
+- A loop through a module boundary is not found: the loop check is per
+  module. The Yosys check engine's `yosys/logic-loop` names the module only.
 
 ### 24.5 Tier-gate scenarios
 
@@ -2975,6 +3020,11 @@ Open Core, no gating: these are correctness checks. Identical under both
 | EDAM `PCF` / `LPF` / `CST` file types | `[Coverage: UNIT]` | `test/services/import/edam_reader_test.dart` |
 | `--constraints`: unknown extension, missing file, no top module exits `3` | `[Coverage: UNIT]` | `test/core/cli/cli_args_parser_test.dart`, `test/services/headless/headless_runner_test.dart` |
 | Sources panel lists and removes constraint files | `[Coverage: WIDGET]` | `test/features/sources/sources_panel_test.dart` |
+| The Tcl subset reader: each command, each quoting form, unread statements, the MII/BUFGMUX case | `[Coverage: UNIT]` | `test/services/engines/constraints/tcl_constraint_reader_test.dart` |
+| The CCF reader | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_parsers_test.dart` |
+| Design object names, name matching, filters, the loop finder | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_design_test.dart` |
+| Object matching, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_object_matching_mutation_test.dart` |
+| An XDC over a real netlist: missing net, I/O delay summary, loop | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_tcl_live_test.dart` |
 | Engine id in the telemetry vocabulary | `[Coverage: UNIT]` | `test/static/telemetry_catalog_conformance_test.dart` |
 | nextpnr's behaviour per case (error, warning or silence) | `[Coverage: MANUAL]` | each case's `PROVENANCE.md`; `tool/capture_constraint_fixtures.py` |
 
