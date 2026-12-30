@@ -108,6 +108,11 @@ dependencies:
   # LintCrux supplies its own LintcruxAction enum + defaultBindings + labels.
   crux_keybindings:
     path: ./crux-shared/packages/crux_keybindings
+  # The suite's Liberty (.lib) reader, pure Dart: the `liberty` engine's
+  # library checks and `lintcrux liberty-diff` read cells, pins and units
+  # through it, with the line of each, so findings cite the file.
+  crux_liberty:
+    path: ./crux-shared/packages/crux_liberty
   # Cross-suite licensing primitives (LicenseTier vocabulary, FeatureGate,
   # kBetaPeriod / betaPeriodProvider, licenseTierProvider, TierBadge +
   # EducationalBadge widgets, LicenseBadgeStrings adapter interface).
