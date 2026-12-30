@@ -1,6 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:io';
+
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_yosys/crux_yosys.dart';
@@ -116,6 +118,29 @@ void main() {
         expect(find.text('unused wire'), findsOneWidget);
         expect(find.text('/proj/b.v:5'), findsOneWidget);
         expect(find.text('informational note'), findsOneWidget);
+        expect(find.text('<yosys>'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a logic loop and a latch cite the RTL lines Yosys gave them; the '
+      'summary that cites nothing reads <yosys>',
+      (tester) async {
+        // Real Yosys stderr over the RTL beside it. The loop's first cell is
+        // `b | n1` (line 13, column 15) and the latch's process is the
+        // `always @*` on line 15; both read off loop_and_latch.v.
+        final stderr = File(
+          'test/fixtures/engines/yosys/generated/loop_and_latch/output.txt',
+        ).readAsStringSync();
+        final diagnostics = const YosysDiagnosticParser().parse(stderr);
+        await tester.pumpWidget(
+          harness(state: YosysDiagnosticsState(diagnostics: diagnostics)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('loop_and_latch.v:13:15'), findsOneWidget);
+        expect(find.text('loop_and_latch.v:15'), findsOneWidget);
         expect(find.text('<yosys>'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

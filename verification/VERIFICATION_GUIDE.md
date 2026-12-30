@@ -187,7 +187,7 @@ Adds the Yosys check engine (via `crux_yosys`) and the preparatory VHDL scaffold
 
 ### 5.1 What it does (plain language)
 
-`YosysCheckEngine` runs a tightly-scoped script (`read_verilog; hierarchy -check -top; proc; check -assert`), feeds Yosys's stderr through `crux_yosys`'s `YosysDiagnosticParser`, and maps each diagnostic into a `Violation` (with a `<module:modname>` synthetic path when file:line is absent). It is registered default-disabled (opt-in per `.lintcrux` `enabledEngineIds`). The GHDL bundled-binary manifest + `GhdlAvailabilityService` land here (no engine yet); `.lintcrux` gains the per-file `ProjectSourceFileLanguage` (`auto`/`verilog`/`systemVerilog`/`vhdl`) schema with extension-based auto-detection.
+`YosysCheckEngine` runs a tightly-scoped script (`read_verilog; hierarchy -check -top; proc; check -assert`), feeds Yosys's stderr through `crux_yosys`'s `YosysDiagnosticParser`, and maps each diagnostic into a `Violation`. A logic loop is located at its first cell's `source:` span, with the loop's other cells and wires as related locations (SARIF `relatedLocations`); a latch is located at the file and line of the process that infers it. A diagnostic Yosys gives no location keeps a synthetic path: `<module:modname>` when the message names a module, else `<yosys>`, at line 1. It is registered default-disabled (opt-in per `.lintcrux` `enabledEngineIds`). The GHDL bundled-binary manifest + `GhdlAvailabilityService` land here (no engine yet); `.lintcrux` gains the per-file `ProjectSourceFileLanguage` (`auto`/`verilog`/`systemVerilog`/`vhdl`) schema with extension-based auto-detection.
 
 ### 5.2 Setup
 
@@ -195,7 +195,7 @@ Enable `yosys` in a project's `enabledEngineIds`; run against the committed `eng
 
 ### 5.3 Step-by-step expected behavior
 
-1. Run a project with `yosys` enabled — Yosys `Warning:`/`Error:` lines appear as violations under the right module; a warning with no file:line groups under `<module:modname>`.
+1. Run a project with `yosys` enabled — Yosys `Warning:`/`Error:` lines appear as violations under the right module; a warning with no file:line groups under `<module:modname>`. Lint `verification/fixtures/engines/yosys/generated/loop_and_latch/loop_and_latch.v` with `--top loop_and_latch --engine yosys --sarif out.sarif` and a real Yosys: the `yosys/logic-loop` finding sits at line 13, column 15 (`b | n1`) with one related location at line 12, column 15 (`a & n2`); `yosys/latch-inferred` sits at line 15 (the `always @*`); only the `Found 1 problems` summary stays at `<yosys>`. The Tab Diagnostics drawer's Yosys Diagnostics section cites the same file at `:13:15` and `:15` for those two.
 2. Confirm `yosys` is off by default in a fresh `.lintcrux` (must be explicitly enabled).
 3. Add a `.vhd` source and set its language to `vhdl` (or leave `auto` and rely on the extension) — the schema round-trips through `ProjectFileCodec`; the GHDL engine (§6) is what lints it.
 4. Set `Settings > Engines > Yosys check` to **Custom** with a path that does not exist and run — both `yosys` and `cdc` show **Binary not available** (never Completed with 0 violations), and **Probe** reports a probe failure. Point it at a real `yosys` and **Probe** shows that binary's version. The CDC engine has no row of its own: it runs the binary the Yosys check row configures.
