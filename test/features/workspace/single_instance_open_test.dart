@@ -121,6 +121,91 @@ void main() {
     ]);
   });
 
+  testWidgets('each file finishes opening before the next one starts, as the '
+      'command line opens its arguments', (tester) async {
+    // A workspace replaces every tab when it finishes loading, so a project
+    // opened while it loads would be lost. The workspace is held open here
+    // until the test lets it finish.
+    final workspaceGate = Completer<String?>();
+    opener.workspaceGate = workspaceGate;
+    await boot(tester);
+
+    deliveries.add(
+      SingleInstanceFiles(const <String>[
+        '/w/team.lintcrux-workspace',
+        '/w/review.lintcrux-session',
+        '/w/other.lintcrux',
+      ]),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+    expect(
+      opener.calls,
+      <String>['openWorkspace /w/team.lintcrux-workspace'],
+      reason: 'the session and the project wait for the workspace',
+    );
+
+    workspaceGate.complete(null);
+    await tester.pumpAndSettle();
+    expect(opener.calls, <String>[
+      'openWorkspace /w/team.lintcrux-workspace',
+      'openSession /w/review.lintcrux-session',
+      'openProject /w/other.lintcrux',
+    ]);
+  });
+
+  testWidgets('files handed over in two deliveries still open one at a time', (
+    tester,
+  ) async {
+    final workspaceGate = Completer<String?>();
+    opener.workspaceGate = workspaceGate;
+    await boot(tester);
+
+    deliveries
+      ..add(SingleInstanceFiles(const <String>['/w/team.lintcrux-workspace']))
+      ..add(SingleInstanceFiles(const <String>['/w/other.lintcrux']));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+    expect(opener.calls, <String>['openWorkspace /w/team.lintcrux-workspace']);
+
+    workspaceGate.complete(null);
+    await tester.pumpAndSettle();
+    expect(opener.calls, <String>[
+      'openWorkspace /w/team.lintcrux-workspace',
+      'openProject /w/other.lintcrux',
+    ]);
+  });
+
+  testWidgets('a file whose open fails does not stop the files after it', (
+    tester,
+  ) async {
+    final workspaceGate = Completer<String?>();
+    opener.workspaceGate = workspaceGate;
+    await boot(tester);
+
+    deliveries.add(
+      SingleInstanceFiles(const <String>[
+        '/w/team.lintcrux-workspace',
+        '/w/other.lintcrux',
+      ]),
+    );
+    await tester.pump();
+    workspaceGate.completeError(StateError('disk went away'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.takeException(),
+      isA<StateError>(),
+      reason: 'the failure is reported, not swallowed',
+    );
+    expect(opener.calls, <String>[
+      'openWorkspace /w/team.lintcrux-workspace',
+      'openProject /w/other.lintcrux',
+    ]);
+  });
+
   testWidgets('files handed over while the app starts wait for it', (
     tester,
   ) async {
@@ -180,10 +265,14 @@ class _RecordingOpener implements OpenProjectInWorkspace {
     return const OpenProjectFailure('recorded');
   }
 
+  /// When set, [openWorkspace] does not finish until this completes, as a
+  /// workspace read from a slow disk would.
+  Completer<String?>? workspaceGate;
+
   @override
   Future<String?> openWorkspace(String path) async {
     calls.add('openWorkspace $path');
-    return null;
+    return await workspaceGate?.future;
   }
 
   @override

@@ -2564,7 +2564,8 @@ the system hands the file to the running app.
 | A delivered launch ends from `bootstrap` with status 0 before `runApp`; the running instance receives the files | **Yes** | same file, over a real claim in a private directory |
 | A missing file, a `.f` filelist and a stranger are refused by the file policy; the launch runs on its own | **Yes** | same file |
 | A link or an activation request opens nothing (mutation-proved) | **Yes** | same file and `test/features/workspace/single_instance_open_test.dart` |
-| Handed-over files open by kind, in order, through the incoming-file path; a file LintCrux does not open shows the existing refusal; files handed over during startup wait | **Yes** | `test/features/workspace/single_instance_open_test.dart` |
+| Handed-over files open by kind, in order, through the incoming-file path; each finishes opening before the next starts, so a workspace never replaces a tab a later file added; a failed open is reported and the next file still opens (mutation-proved); a file LintCrux does not open shows the existing refusal; files handed over during startup wait | **Yes** | `test/features/workspace/single_instance_open_test.dart` |
+| Only the running instance's claim routes deliveries into the app's incoming files; a delivered or standalone launch, or no claim, adds no override | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
 | An exit request releases the claim | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
 | The window comes forward; real double-clicks; two installed builds | **No** | Manual, steps 1 to 8 above, on Windows and on Linux |
 

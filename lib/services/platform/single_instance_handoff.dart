@@ -10,6 +10,7 @@ import 'package:crux_linux_integration/crux_linux_integration.dart'
 import 'package:crux_single_instance/crux_single_instance.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -188,6 +189,28 @@ class ForwardedIncomingFileSource implements IncomingFileSource {
   /// Stops receiving; files still held are dropped. For tests.
   Future<void> close() => _subscription.cancel();
 }
+
+/// The overrides that route what later launches hand over into the app.
+///
+/// For the running instance ([SingleInstancePrimary]): one override binding
+/// [incomingFileSourceProvider] to a [ForwardedIncomingFileSource] over the
+/// claim's deliveries, which calls [onFiles] once per delivery that carries
+/// files. For any other claim, or none (macOS and the browser), nothing: the
+/// platform's own source stays. Call once per claim; the deliveries stream
+/// takes one listener.
+List<Override> singleInstancePrimaryOverrides(
+  SingleInstanceClaim? claim, {
+  void Function()? onFiles,
+}) => switch (claim) {
+  SingleInstancePrimary(:final deliveries) => <Override>[
+    incomingFileSourceProvider.overrideWithValue(
+      ForwardedIncomingFileSource(deliveries, onFiles: onFiles),
+    ),
+  ],
+  SingleInstanceDelivered() ||
+  SingleInstanceStandalone() ||
+  null => const <Override>[],
+};
 
 /// How long an exit request waits for the claim to be released.
 const Duration _releaseBudget = Duration(seconds: 2);

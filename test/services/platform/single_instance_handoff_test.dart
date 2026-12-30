@@ -9,10 +9,12 @@ import 'dart:io';
 
 import 'package:crux_single_instance/crux_single_instance.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/app.dart';
 import 'package:lintcrux/core/platform/linux_desktop_identity.dart';
 import 'package:lintcrux/features/workspace/services/incoming_file_kind.dart';
+import 'package:lintcrux/services/platform/incoming_file_source.dart';
 import 'package:lintcrux/services/platform/single_instance_handoff.dart';
 import 'package:path/path.dart' as p;
 
@@ -358,10 +360,75 @@ void main() {
     await (next as SingleInstancePrimary).close();
   });
 
-  // The wiring cannot run end to end in a test (it ends in runApp), so its
-  // shape is checked: the claim is made from the launch's own arguments, a
-  // delivered launch ends, the running instance releases on exit, and what
-  // later launches hand over reaches the app's incoming-file path.
+  group('the overrides the running instance launches with', () {
+    test('the running instance routes what later launches hand over into '
+        "the app's incoming files, and brings the window forward", () async {
+      final primary = await _instance(dir).claim() as SingleInstancePrimary;
+      addTearDown(primary.close);
+      var forward = 0;
+
+      final overrides = singleInstancePrimaryOverrides(
+        primary,
+        onFiles: () => forward++,
+      );
+
+      expect(overrides, hasLength(1));
+      final container = ProviderContainer(overrides: overrides);
+      addTearDown(container.dispose);
+      final source = container.read(incomingFileSourceProvider);
+      expect(source, isA<ForwardedIncomingFileSource>());
+      final arrived = source.files.first;
+
+      final second = await claimSingleInstance(
+        desktopApp: kLintcruxLinuxDesktopApp,
+        launchFiles: <String>[project],
+        singleInstance: _instance(dir),
+      );
+
+      expect(second, isA<SingleInstanceDelivered>());
+      expect(await arrived.timeout(const Duration(seconds: 5)), project);
+      expect(forward, 1);
+    });
+
+    test('a launch that handed its files over adds nothing', () async {
+      final running = await _instance(dir).claim() as SingleInstancePrimary;
+      addTearDown(running.close);
+      final sub = running.deliveries.listen((_) {});
+      addTearDown(sub.cancel);
+
+      final claim = await claimSingleInstance(
+        desktopApp: kLintcruxLinuxDesktopApp,
+        launchFiles: <String>[project],
+        singleInstance: _instance(dir),
+      );
+
+      expect(claim, isA<SingleInstanceDelivered>());
+      expect(singleInstancePrimaryOverrides(claim), isEmpty);
+    });
+
+    test('a second window on its own keeps the platform source', () async {
+      final running = await _instance(dir).claim() as SingleInstancePrimary;
+      addTearDown(running.close);
+
+      final claim = await claimSingleInstance(
+        desktopApp: kLintcruxLinuxDesktopApp,
+        launchFiles: const <String>[],
+        singleInstance: _instance(dir),
+      );
+
+      expect(claim, isA<SingleInstanceStandalone>());
+      expect(singleInstancePrimaryOverrides(claim), isEmpty);
+    });
+
+    test('no claim (macOS, the browser) keeps the platform source', () {
+      expect(singleInstancePrimaryOverrides(null), isEmpty);
+    });
+  });
+
+  // The rest of the wiring cannot run end to end in a test (it ends in
+  // runApp), so its shape is checked: the claim is made from the launch's own
+  // arguments, a delivered launch ends, the running instance releases on
+  // exit, and the overrides tested above reach the app's scope.
   test(
     'bootstrap claims, ends a delivered launch, and routes what arrives',
     () {
@@ -374,13 +441,11 @@ void main() {
       );
       expect(app, contains('is SingleInstanceDelivered'));
       expect(app, contains('releaseSingleInstanceOnExit(claim)'));
-      expect(app, contains('ForwardedIncomingFileSource('));
       expect(
         app,
-        contains(
-          'incomingFileSourceProvider.overrideWithValue(forwardedFiles)',
-        ),
+        matches(RegExp(r'singleInstancePrimaryOverrides\(\s*claim,')),
       );
+      expect(app, contains('...singleInstanceOverrides,'));
       expect(app, contains('desktopApp: linuxDesktopApp ?? '));
     },
   );

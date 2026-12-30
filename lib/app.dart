@@ -487,20 +487,19 @@ Future<bool> bootstrap({
     exitCode = 0;
     return true;
   }
-  // What later launches hand over takes the path a file macOS opens the app
-  // with takes ([IncomingFileSource]); each delivery brings the window
-  // forward as it arrives, whenever the app first listens.
-  ForwardedIncomingFileSource? forwardedFiles;
   if (claim is SingleInstancePrimary) {
     // The running instance gives up its claim on an orderly quit, so the next
     // launch finds no socket, advert or lock left behind.
     _singleInstanceExitListener?.dispose();
     _singleInstanceExitListener = releaseSingleInstanceOnExit(claim);
-    forwardedFiles = ForwardedIncomingFileSource(
-      claim.deliveries,
-      onFiles: () => unawaited(bringWindowForward()),
-    );
   }
+  // What later launches hand over takes the path a file macOS opens the app
+  // with takes ([IncomingFileSource]); each delivery brings the window
+  // forward as it arrives, whenever the app first listens.
+  final singleInstanceOverrides = singleInstancePrimaryOverrides(
+    claim,
+    onFiles: () => unawaited(bringWindowForward()),
+  );
 
   // `--import-filelist <path>` produces a `.lintcrux`
   // beside the source filelist. The resulting project is then opened
@@ -622,8 +621,7 @@ Future<bool> bootstrap({
           violationColumnLayout,
         ),
         launchPanelLayoutProvider.overrideWithValue(panelLayout),
-        if (forwardedFiles != null)
-          incomingFileSourceProvider.overrideWithValue(forwardedFiles),
+        ...singleInstanceOverrides,
         ...lintcruxPhase5Overrides(),
         // Bind the EULA gate's persistence and quit path — see the web-mode
         // scope above.
@@ -711,19 +709,46 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
 
   StreamSubscription<String>? _incomingFiles;
 
+  /// The tail of the incoming files still opening; see [_queueIncomingFile].
+  Future<void> _incomingQueue = Future<void>.value();
+
   /// Opens the file that launched the app, then every file opened while it
-  /// runs: a Finder double-click, `open -a`, or a drop on the Dock icon.
-  /// macOS delivers these through the runner's `application(_:open:)`, never
-  /// through `argv`; see [IncomingFileSource].
+  /// runs: a Finder double-click, `open -a`, or a drop on the Dock icon, and on
+  /// Windows and Linux the files a later launch hands over. macOS delivers its
+  /// files through the runner's `application(_:open:)`, never through `argv`;
+  /// see [IncomingFileSource].
   Future<void> _receiveIncomingFiles() async {
     if (!mounted) return;
     final source = ref.read(incomingFileSourceProvider);
     final initial = await source.initialFile();
     if (!mounted) return;
-    _incomingFiles = source.files.listen(
-      (path) => unawaited(_openIncomingFile(path)),
-    );
-    if (initial != null) await _openIncomingFile(initial);
+    if (initial != null) _queueIncomingFile(initial);
+    _incomingFiles = source.files.listen(_queueIncomingFile);
+    await _incomingQueue;
+  }
+
+  /// Opens [path] once every file queued before it has finished opening, as
+  /// the command line opens its arguments one after another. Several files
+  /// arrive together (a multi-select, or one hand-over naming a workspace and
+  /// a project); opened at once, a workspace finishing late would replace a
+  /// tab a later file had already added. A failed open is reported and the
+  /// next file still opens.
+  void _queueIncomingFile(String path) {
+    _incomingQueue = _incomingQueue.then((_) async {
+      if (!mounted) return;
+      try {
+        await _openIncomingFile(path);
+      } on Object catch (error, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'lintcrux',
+            context: ErrorDescription('while opening an incoming file'),
+          ),
+        );
+      }
+    });
   }
 
   /// Opens [path] through the path that already opens its kind of file, so
