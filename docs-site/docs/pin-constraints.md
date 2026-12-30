@@ -43,6 +43,8 @@ Vendor primitives are black boxes: a cell whose module the design does not defin
 | `BUFGMUX`, `BUFGMUX_1`, `BUFGMUX_CTRL`, `BUFGCTRL` | `I0`, `I1` | `O`, either input's clock |
 | `MMCME2`, `MMCME3`, `MMCME4`, `PLLE2`, `PLLE3`, `PLLE4` (`_ADV` and `_BASE`) | `CLKIN1`, `CLKIN2` (`CLKIN` on PLLE3 and PLLE4) | Every `CLKOUT` and `CLKFBOUT` pin, a clock derived from the input clock, as Vivado derives one |
 
+A derived clock takes the name Vivado gives it, the name of the net on the output pin (`clk_out1_clk_wiz_0` in a clocking wizard), and a `set_clock_groups` or `set_false_path` can name it that way or as the pin, `u_wiz/u_mmcm/CLKOUT0`. `get_clocks -include_generated_clocks clk_in` also names every clock derived or generated from `clk_in`.
+
 A clock that passes through any other black box (a `BUFR` or `BUFGCE_DIV`, which divide; `BUFIO`; a transceiver clock; another vendor's primitive; an IP core) does not reach the far side. Declare it with a `create_clock` or `create_generated_clock` on the black box's output pin.
 
 The findings sit on the RTL line of the register, the multiplexer or the primitive instance:
@@ -84,7 +86,7 @@ The engine runs when `enabledEngineIds` is empty or lists `constraints`, and `--
 | [`constraints/clock-mux-unclocked-input`](#clock-mux-unclocked-input) | Warning | The BUFGMUX or BUFGCTRL instance, one finding per input |
 | [`constraints/clock-mux-unconstrained`](#clock-mux-unconstrained) | Warning | The BUFGMUX or BUFGCTRL instance |
 | [`constraints/multiple-clocks`](#multiple-clocks) | Warning | The RTL line of the first register, one finding per set of clocks |
-| [`constraints/clock-coverage-incomplete`](#clock-coverage-incomplete) | Note | The first clock constraint LintCrux could not resolve |
+| [`constraints/clock-coverage-incomplete`](#clock-coverage-incomplete) | Note | The first clock constraint LintCrux could not resolve, or line 1 of the first SDC or XDC file for a design too large to walk |
 
 ### constraints/unknown-port {#unknown-port}
 
@@ -138,7 +140,7 @@ The register's clock net has no driver: nothing assigns it, no port or cell driv
 
 ### constraints/clock-mux-in-fabric {#clock-mux-in-fabric}
 
-A multiplexer built in logic (`assign c = sel ? clk_a : clk_b;`) selects between two clock signals on their way to a clock pin. It can glitch when its select changes, and it puts the clock on general routing. The message names the inputs and the select. Use a clock-buffer multiplexer (`BUFGMUX`, `BUFGCTRL`) instead; when the constraints also declare no generated clock per input and no `set_clock_groups` between the input clocks, the message says so. A pin behind it that both clocks reach is not reported again as [`constraints/multiple-clocks`](#multiple-clocks).
+A multiplexer built in logic (`assign c = sel ? clk_a : clk_b;`) selects between two clock signals on their way to a clock pin. It can glitch when its select changes, and it puts the clock on general routing. The message names the inputs and the select. Use a clock-buffer multiplexer (`BUFGMUX`, `BUFGCTRL`) instead; when the constraints also declare no generated clock per input and no `set_clock_groups` between the input clocks, the message says so. A clock gated in logic, `assign g = clk & (mode ? en_a : en_b);`, is not reported: the multiplexer selects enables, and LintCrux follows a gate back only through the input that carries a declared clock. A pin behind it that both clocks reach is not reported again as [`constraints/multiple-clocks`](#multiple-clocks).
 
 ### constraints/clock-mux-unclocked-input {#clock-mux-unclocked-input}
 
@@ -154,7 +156,13 @@ Two clocks reach one register's clock pin (through logic that combines them, for
 
 ### constraints/clock-coverage-incomplete {#clock-coverage-incomplete}
 
-A note: a clock, generated clock, clock group or clock false path is given by a query LintCrux cannot resolve to objects of the design (a `-filter` or an `-of_objects`), so it cannot tell which clock reaches each register. Only the checks that need no constraint, [`constraints/clock-mux-in-fabric`](#clock-mux-in-fabric) and [`constraints/undriven-clock`](#undriven-clock), are made; no `constraints/no-clock` finding in that run is not a pass. Name the objects directly to get the full check.
+A note that some clock checks were not made. The message names what LintCrux could not resolve, and why.
+
+- **A clock source or generated clock target** given by a `-filter` or an `-of_objects` query: LintCrux cannot tell which clock reaches each register. Only the checks that need no constraint, [`constraints/clock-mux-in-fabric`](#clock-mux-in-fabric) and [`constraints/undriven-clock`](#undriven-clock), are made; no `constraints/no-clock` finding in that run is not a pass.
+- **A clock group or clock false path** given by those queries, by a name that matches no clock LintCrux knows, or by a name two derived clocks share: every check that needs no relation between clocks is made, including `constraints/no-clock` and `constraints/clock-mux-unclocked-input`. [`constraints/multiple-clocks`](#multiple-clocks) and [`constraints/clock-mux-unconstrained`](#clock-mux-unconstrained) are not, so their absence in that run is not a pass.
+- **A design whose clock tree is too large to walk** (more than two million steps in one walk): no clock check is made.
+
+Name the objects and clocks directly to get the full check.
 
 ### Runs that did not happen {#did-not-run}
 
