@@ -276,9 +276,10 @@ class CdcCrossing {
   /// [CdcSyncKind.multiFlop], [CdcSyncKind.grayCoded],
   /// [CdcSyncKind.logicBeforeSync]): the names of the synchronizer stages
   /// that do not carry the `ASYNC_REG` attribute, in chain order. The stages
-  /// are the two the chain is recognized by, the flop the crossing lands in
-  /// and the one after it. Empty when both are marked, and for every other
-  /// kind.
+  /// are the ones the classifier counted: for a [CdcSyncKind.multiFlop]
+  /// chain every stage of it, otherwise the two the chain is recognized by,
+  /// the flop the crossing lands in and the one after it. Empty when every
+  /// stage is marked, and for every other kind.
   final List<String> unmarkedStages;
 
   /// Whether the user declared this crossing's synchronizer as intended by
@@ -1463,6 +1464,7 @@ class CdcDomainAnalysis {
           crossing = crossing.copyWith(
             unmarkedStages: _unmarkedStages(
               context,
+              kind,
               asyncRegBits,
               module,
               flopNames,
@@ -1501,26 +1503,29 @@ class CdcDomainAnalysis {
 
     crossings.sort((a, b) => a.destRegisterPath.compareTo(b.destRegisterPath));
 
+    // Before the result is built: a walk a bound stopped adds a diagnostic.
+    final reconvergences = _reconvergences(
+      found,
+      registers,
+      readersOf,
+      combOutputsOf,
+      module,
+      flopNames,
+      diagnostics,
+    );
     return CdcAnalysisResult(
       domains: domains,
       crossings: List.unmodifiable(crossings),
       diagnostics: List.unmodifiable(diagnostics),
-      reconvergences: List.unmodifiable(
-        _reconvergences(
-          found,
-          registers,
-          readersOf,
-          combOutputsOf,
-          module,
-          flopNames,
-        ),
-      ),
+      reconvergences: List.unmodifiable(reconvergences),
       moduleName: module.name,
     );
   }
 
-  /// The longest synchronizer chain the reconvergence walk follows.
-  static const int _maxChainWalk = 8;
+  /// The most stages a synchronizer chain walk follows, the stage the
+  /// crossing lands in included: the bound of the Pro classifier's own chain
+  /// walk, so every stage it counts is walked here too.
+  static const int _maxChainStages = 8;
 
   /// How many net bits the forward walk from one synchronizer's output
   /// visits before it stops. A synchronized signal normally reaches a few
@@ -1528,20 +1533,61 @@ class CdcDomainAnalysis {
   /// pathological cone.
   static const int _maxReconvergenceBits = 4096;
 
+  /// The stages of [context]'s synchronizer, in chain order, from the stage
+  /// the crossing lands in: each next stage that is reached without logic,
+  /// is not one already walked, at most [_maxChainStages] of them. Calls
+  /// [truncated] when the bound, and nothing else, ended the walk.
+  static List<CdcSyncStage> _chainStages(
+    CdcClassificationContext context, {
+    void Function()? truncated,
+  }) {
+    var stage = context.captureStage;
+    final stages = <CdcSyncStage>[stage];
+    final chain = <String>{stage.register.path};
+    final seen = <int>{...stage.bits};
+    CdcSyncStage? next() {
+      final step = context.nextStage(stage, skip: chain);
+      if (step == null || step.combinational) return null;
+      if (step.stage.bits.any(seen.contains)) return null;
+      return step.stage;
+    }
+
+    while (stages.length < _maxChainStages) {
+      final following = next();
+      if (following == null) return stages;
+      seen.addAll(following.bits);
+      chain.add(following.register.path);
+      stages.add(following);
+      stage = following;
+    }
+    if (truncated != null && next() != null) truncated();
+    return stages;
+  }
+
   /// The names of the stages of [context]'s synchronizer that lack
-  /// `ASYNC_REG`: the stage the crossing lands in and the one after it,
-  /// which are what the chain is recognized by. A further flop that reads
-  /// only the second stage is structurally a pipeline register as much as a
-  /// third stage, so it is not asked for the attribute.
+  /// `ASYNC_REG`: every stage the classifier counted. For a
+  /// [CdcSyncKind.multiFlop] chain (Pro) that is every dedicated stage of
+  /// the chain, walked as the classifier walks it. For a two-flop chain or a
+  /// Gray pointer it is the stage the crossing lands in and the one after
+  /// it, which are what the chain is recognized by; a further flop that
+  /// reads only the second stage was not counted as a stage there.
   static List<String> _unmarkedStages(
     CdcClassificationContext context,
+    CdcSyncKind kind,
     Set<int> asyncRegBits,
     Module module,
     Map<int, String> netNames,
   ) {
-    final stages = <CdcSyncStage>[context.captureStage];
-    final next = context.nextStage(context.captureStage);
-    if (next != null && !next.combinational) stages.add(next.stage);
+    final List<CdcSyncStage> stages;
+    if (kind == CdcSyncKind.multiFlop) {
+      stages = _chainStages(context);
+    } else {
+      final next = context.nextStage(context.captureStage);
+      stages = <CdcSyncStage>[
+        context.captureStage,
+        if (next != null && !next.combinational) next.stage,
+      ];
+    }
     return List<String>.unmodifiable(<String>[
       for (final stage in stages)
         if (!stage.bits.every(asyncRegBits.contains))
@@ -1560,7 +1606,9 @@ class CdcDomainAnalysis {
   /// into the same destination domain combines them. The bits of one
   /// Gray-coded source register count as one signal: they are synchronized
   /// bit by bit on purpose. One finding per set of signals, at the first
-  /// combining flop by source position, with the others related.
+  /// combining flop by source position, with the others related. A walk
+  /// that [_maxChainStages] or [_maxReconvergenceBits] stopped adds a note
+  /// to [diagnostics] naming the synchronizer.
   static List<CdcReconvergence> _reconvergences(
     List<(CdcCrossing, CdcClassificationContext)> found,
     Map<String, CdcRegister> registers,
@@ -1568,22 +1616,30 @@ class CdcDomainAnalysis {
     Map<String, List<int>> combOutputsOf,
     Module module,
     Map<int, String> netNames,
+    List<String> diagnostics,
   ) {
     final reachedBy = <String, Set<int>>{};
+    // Said when a bound, not the design, ends a walk: a reconvergence beyond
+    // it would be missed with nothing in the result. Once per synchronizer,
+    // however many crossings land in it.
+    void note(String message) {
+      if (!diagnostics.contains(message)) diagnostics.add(message);
+    }
+
     for (var i = 0; i < found.length; i++) {
       final (crossing, context) = found[i];
       if (!crossing.isSynchronized) continue;
-      var stage = context.captureStage;
-      final chain = <String>{stage.register.path};
-      final seen = <int>{...stage.bits};
-      for (var depth = 0; depth < _maxChainWalk; depth++) {
-        final step = context.nextStage(stage, skip: chain);
-        if (step == null || step.combinational) break;
-        if (step.stage.bits.any(seen.contains)) break;
-        seen.addAll(step.stage.bits);
-        chain.add(step.stage.register.path);
-        stage = step.stage;
-      }
+      final synchronizer = crossing.destName ?? crossing.destRegisterPath;
+      final stages = _chainStages(
+        context,
+        truncated: () => note(
+          '$synchronizer: the synchronizer chain runs past '
+          '$_maxChainStages stages; reconvergence beyond the last of them '
+          'was not followed',
+        ),
+      );
+      final chain = <String>{for (final s in stages) s.register.path};
+      final stage = stages.last;
       final destKey = context.destination.domainKey;
       final queue = <int>[...stage.bits];
       final walked = <int>{...stage.bits};
@@ -1601,6 +1657,13 @@ class CdcDomainAnalysis {
             if (walked.add(out)) queue.add(out);
           }
         }
+      }
+      if (queue.isNotEmpty) {
+        note(
+          '$synchronizer: the logic after this synchronizer reaches more '
+          'than $_maxReconvergenceBits net bits; reconvergence beyond them '
+          'was not followed',
+        );
       }
     }
 

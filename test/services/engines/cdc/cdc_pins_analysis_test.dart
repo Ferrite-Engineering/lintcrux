@@ -449,4 +449,162 @@ void main() {
       }
     });
   });
+
+  group('ASYNC_REG on every counted stage, by hand', () {
+    // `a` (clock net 2) crosses into a chain of [stages] dedicated flops
+    // s1, s2, ... (clock net 3), the last driving an output port. The nets
+    // named in [marked] carry ASYNC_REG.
+    NetlistModel chainOf(int stages, {Set<String> marked = const {}}) =>
+        _chain(stages, marked: marked);
+
+    test('a two-flop chain is asked for its two stages, not a third flop', () {
+      // The open-core classifier counts two stages whatever follows, so the
+      // unmarked s3 behind a marked s1 and s2 was not a stage it counted.
+      final c = const CdcDomainAnalysis()
+          .analyze(chainOf(3, marked: <String>{'s1', 's2'}))
+          .crossings
+          .single;
+      expect(c.syncKind, CdcSyncKind.twoFlop);
+      expect(c.unmarkedStages, isEmpty);
+    });
+
+    test('a multi-flop chain is asked for every stage', () {
+      final c = const CdcDomainAnalysis(
+        classifier: _ChainsAreMultiFlop(),
+      ).analyze(chainOf(3, marked: <String>{'s1', 's2'})).crossings.single;
+      expect(c.syncKind, CdcSyncKind.multiFlop);
+      expect(c.unmarkedStages, <String>['s3']);
+    });
+
+    test('a multi-flop chain marked throughout is clean', () {
+      final c = const CdcDomainAnalysis(classifier: _ChainsAreMultiFlop())
+          .analyze(chainOf(4, marked: <String>{'s1', 's2', 's3', 's4'}))
+          .crossings
+          .single;
+      expect(c.unmarkedStages, isEmpty);
+    });
+
+    test('an unmarked multi-flop chain names every stage in order', () {
+      final c = const CdcDomainAnalysis(
+        classifier: _ChainsAreMultiFlop(),
+      ).analyze(chainOf(4)).crossings.single;
+      expect(c.unmarkedStages, <String>['s1', 's2', 's3', 's4']);
+    });
+  });
+
+  group('a reconvergence walk a bound stops says so, by hand', () {
+    bool notes(CdcAnalysisResult result) => result.diagnostics.any(
+      (d) => d.startsWith('s1: ') && d.endsWith('was not followed'),
+    );
+
+    test('a chain of eight stages is walked to its end, silently', () {
+      expect(notes(const CdcDomainAnalysis().analyze(_chain(8))), isFalse);
+    });
+
+    test('a chain past eight stages adds a note naming the synchronizer', () {
+      final result = const CdcDomainAnalysis().analyze(_chain(9));
+      expect(notes(result), isTrue, reason: '${result.diagnostics}');
+      expect(
+        result.diagnostics.where((d) => d.startsWith('s1: ')),
+        hasLength(1),
+      );
+    });
+
+    test('a cone of logic past the bit bound adds a note', () {
+      final result = const CdcDomainAnalysis().analyze(
+        _chain(2, inverters: 5000),
+      );
+      expect(notes(result), isTrue, reason: '${result.diagnostics}');
+    });
+
+    test('a cone of logic inside the bit bound is walked silently', () {
+      final result = const CdcDomainAnalysis().analyze(
+        _chain(2, inverters: 4000),
+      );
+      expect(notes(result), isFalse, reason: '${result.diagnostics}');
+    });
+  });
+}
+
+/// Open core's classifier, except that every clean chain is a
+/// [CdcSyncKind.multiFlop] chain, as the Pro classifier answers for three
+/// stages or more.
+class _ChainsAreMultiFlop extends BasicCdcSyncClassifier {
+  const _ChainsAreMultiFlop();
+
+  @override
+  CdcSyncKind classify(CdcClassificationContext context) {
+    final kind = super.classify(context);
+    return kind == CdcSyncKind.twoFlop ? CdcSyncKind.multiFlop : kind;
+  }
+}
+
+/// `a` (clock net 2) crossing into a chain of [stages] dedicated flops `s1`,
+/// `s2`, ... (clock net 3), each with a net of its name; those in [marked]
+/// carry ASYNC_REG. The last stage drives an output port, through a series of
+/// [inverters] when there are any.
+NetlistModel _chain(
+  int stages, {
+  Set<String> marked = const <String>{},
+  int inverters = 0,
+}) {
+  Cell cell(String type, Map<String, List<int>> pins) => Cell(
+    name: type,
+    type: type,
+    parameters: const <String, String>{},
+    attributes: const <String, String>{},
+    portDirections: const <String, PortDirection>{},
+    connections: <String, List<BitRef>>{
+      for (final e in pins.entries)
+        e.key: <BitRef>[for (final b in e.value) NetBit(b)],
+    },
+  );
+  // Net bits: a's Q is 10; stage i's Q is 100 + i; inverter j's output is
+  // 1000 + j.
+  final cells = <String, Cell>{
+    'a': cell(r'$dff', <String, List<int>>{
+      'CLK': <int>[2],
+      'D': <int>[4],
+      'Q': <int>[10],
+    }),
+    for (var i = 1; i <= stages; i++)
+      's$i': cell(r'$dff', <String, List<int>>{
+        'CLK': <int>[3],
+        'D': <int>[if (i == 1) 10 else 100 + i - 1],
+        'Q': <int>[100 + i],
+      }),
+    for (var j = 0; j < inverters; j++)
+      'n$j': cell(r'$not', <String, List<int>>{
+        'A': <int>[if (j == 0) 100 + stages else 1000 + j - 1],
+        'Y': <int>[1000 + j],
+      }),
+  };
+  final out = inverters == 0 ? 100 + stages : 1000 + inverters - 1;
+  return NetlistModel(
+    creator: 'hand-written',
+    modules: <String, Module>{
+      'top': Module(
+        name: 'top',
+        attributes: const <String, String>{'top': '1'},
+        ports: <String, Port>{
+          'q': Port(
+            name: 'q',
+            direction: PortDirection.output,
+            bits: <BitRef>[NetBit(out)],
+          ),
+        },
+        cells: cells,
+        nets: <String, Net>{
+          for (var i = 1; i <= stages; i++)
+            's$i': Net(
+              name: 's$i',
+              bits: <BitRef>[NetBit(100 + i)],
+              attributes: marked.contains('s$i')
+                  ? const <String, String>{'ASYNC_REG': 'TRUE'}
+                  : const <String, String>{},
+            ),
+        },
+      ),
+    },
+  );
 }
