@@ -840,7 +840,7 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'netlist/strobe-from-logic':
       'A signal named as a tick, strobe or clock enable (perEngineOptions.netlist.strobeNames; by default tick, *_tick, strobe*, *_stb, *_ce and clk_en, never a count such as tick_cnt) is driven by logic, not by a flop, a constant or an input. A compare in its place sits in the path of everything it drives and can glitch. Off by default.',
   'netlist/enable-from-logic':
-      'A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. Off by default.',
+      'A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. An AND of flops, constants and inputs at the point of use, such as tick_q & run, is not reported. Off by default.',
   'netlist/invalid-option':
       'perEngineOptions.netlist.strobeNames or enableFanOut has a value an enabled netlist rule cannot use, so nothing was checked.',
   'netlist/no-rules-enabled':

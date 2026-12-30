@@ -189,11 +189,14 @@ void main() {
   // lintcrux#72 over the same real Yosys: the issue example in name mode
   // gives exactly tick_bad, at its compare on line 13; the structural
   // fixture at the default threshold gives exactly the compare on line 34
-  // that is the enable of four registers (both from the RTL, see
+  // that is the enable of four registers; the point-of-use fixture gives
+  // exactly the compare gated by an input on line 40, never the blocks under
+  // `tick_ok & run` (all from the RTL, see
   // test/fixtures/systemverilog/netlist_strobe/PROVENANCE.md).
   for (final c in <({String design, String top, String rule, int line})>[
     (design: 'strobe', top: 'strobe', rule: 'strobe-from-logic', line: 13),
     (design: 'fanout', top: 'fanout', rule: 'enable-from-logic', line: 34),
+    (design: 'gate', top: 'gate', rule: 'enable-from-logic', line: 40),
   ]) {
     test(
       '${c.design} gives exactly one netlist/${c.rule} finding, on line '

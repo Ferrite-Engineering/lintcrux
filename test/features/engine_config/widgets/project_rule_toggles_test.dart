@@ -285,6 +285,49 @@ void main() {
     );
   });
 
+  testWidgets('text typed into a field that goes away while it has focus '
+      '(Settings closed) is still saved', (tester) async {
+    final container = await pump(tester);
+    await tester.enterText(fanOutField, '9');
+    await tester.enterText(namesField, 'pulse');
+    await tester.pump();
+    // Settings closes: the toggles leave the tree, the names field focused.
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: SizedBox())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(
+      (onDisk()['perEngineOptions'] as Map<String, dynamic>)['netlist'],
+      <String, Object?>{
+        'enableFanOut': 9,
+        'strobeNames': <String>['pulse'],
+      },
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('text the setting cannot take is not saved when the field goes '
+      'away', (tester) async {
+    final container = await pump(tester);
+    await tester.enterText(fanOutField, 'many');
+    await tester.pump();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: SizedBox())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await settleWrites(tester, container);
+    expect(onDisk()['perEngineOptions'], <String, Object?>{
+      'verilator': <String, Object?>{'wall': true},
+    });
+  });
+
   group('locale sweep', () {
     for (final locale in const [
       Locale('en'),

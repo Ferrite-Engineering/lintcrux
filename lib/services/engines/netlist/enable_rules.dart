@@ -17,14 +17,17 @@ import 'package:meta/meta.dart';
 //   by logic.
 //
 // Both rest on one decision, what drives a bit (EnableDrivers.classify), and
-// the structural rule on a second, the threshold comparison
-// (EnableFromLogicRule.meetsThreshold). Each has a permanent mutation test
+// the structural rule on two more, the threshold comparison
+// (EnableFromLogicRule.meetsThreshold) and the point-of-use exemption
+// (EnableDrivers.isGateAtUse). Each has a permanent mutation test
 // (test/services/engines/netlist/enable_rules_mutation_test.dart).
 //
 // Logic at the point of use (`if (tick & run)`) is a net of its own for
-// each consumer, named by nobody, so the name rule never sees it, and the
-// structural rule sees one register per such net, under any threshold above
-// one.
+// each always block, named by nobody, so the name rule never sees it. One
+// block can still update many registers under it, so the structural rule
+// passes an enable that is an AND of flops, constants and inputs (each may
+// be inverted): the tick in it already comes from a flop. A compare anywhere
+// in the AND (`if ((cnt == 9) & run)`) is still reported.
 
 /// What drives a bit.
 enum DriverKind {
@@ -94,6 +97,63 @@ abstract final class EnableDrivers {
       return BitDriver(DriverKind.blackBox, cell: index, bit: b);
     }
     return BitDriver(DriverKind.logic, cell: index, bit: b);
+  }
+
+  /// The deepest AND tree [isGateAtUse] follows. Deeper than any qualifier
+  /// list written by hand; a tree past it is reported, never passed.
+  static const int maxGateDepth = 8;
+
+  /// The **point-of-use exemption**: whether [bit], driven by logic, is
+  /// logic at the point of use: an inverted flop, constant or input (`$not`,
+  /// `$logic_not`), or an AND (`$and`, `$logic_and`) of one-bit terms each
+  /// of which is a flop, a constant, an input, an inverted one or another
+  /// such AND. `tick_q & run`, `tick_q && run && !stall` and `!busy_q` are;
+  /// `(cnt == 9) & run`, `tick_q | run`, `!(a_q & b_q)` and an AND with a
+  /// multi-bit operand are not.
+  ///
+  /// [classify] exists for the mutation proof only.
+  static bool isGateAtUse(
+    EnableNetlistScan scan,
+    int bit, {
+    @visibleForTesting
+    BitDriver Function(EnableNetlistScan, int) classify =
+        EnableDrivers.classify,
+  }) {
+    final d = classify(scan, bit);
+    if (d.kind != DriverKind.logic) return false;
+    return _gateTerm(scan, d, 0, classify);
+  }
+
+  static bool _isLeaf(DriverKind kind) =>
+      kind == DriverKind.flop ||
+      kind == DriverKind.constant ||
+      kind == DriverKind.input;
+
+  /// Whether the driver [d] is a leaf, an inverted leaf, or an AND of such
+  /// terms [depth] levels down.
+  static bool _gateTerm(
+    EnableNetlistScan scan,
+    BitDriver d,
+    int depth,
+    BitDriver Function(EnableNetlistScan, int) classify,
+  ) {
+    if (_isLeaf(d.kind)) return true;
+    final index = d.cell;
+    if (d.kind != DriverKind.logic || index == null) return false;
+    final cell = scan.cells[index];
+    final operands = cell.operands;
+    if (operands.any((o) => o.length != 1)) return false;
+    switch (cell.type) {
+      case r'$not' || r'$logic_not' when operands.length == 1:
+        return _isLeaf(classify(scan, operands.single.single).kind);
+      case r'$and' || r'$logic_and' when operands.length == 2:
+        if (depth >= maxGateDepth) return false;
+        return operands.every(
+          (o) => _gateTerm(scan, classify(scan, o.single), depth + 1, classify),
+        );
+      default:
+        return false;
+    }
   }
 
   /// For each enable bit (after [root]), the flip-flop cells it enables and
@@ -431,8 +491,11 @@ abstract final class EnableFromLogicRule {
 
   /// The findings for [scan] at [threshold].
   ///
-  /// [classify] and [meets] exist for the mutation proof only; every caller
-  /// leaves them at their defaults.
+  /// An enable that is logic at the point of use
+  /// ([EnableDrivers.isGateAtUse]) is never reported, whatever its fan-out.
+  ///
+  /// [classify], [meets] and [gateAtUse] exist for the mutation proof only;
+  /// every caller leaves them at their defaults.
   static List<EnableFinding> findings(
     EnableNetlistScan scan,
     int threshold, {
@@ -440,6 +503,8 @@ abstract final class EnableFromLogicRule {
     BitDriver Function(EnableNetlistScan, int) classify =
         EnableDrivers.classify,
     @visibleForTesting bool Function(int, int) meets = meetsThreshold,
+    @visibleForTesting
+    bool Function(EnableNetlistScan, int) gateAtUse = EnableDrivers.isGateAtUse,
   }) {
     final enables = EnableDrivers.enables(scan);
     final flagged = <int, int?>{}; // enable bit -> driving cell
@@ -447,6 +512,7 @@ abstract final class EnableFromLogicRule {
       if (!meets(count.registers, threshold)) continue;
       final d = classify(scan, bit);
       if (d.kind != DriverKind.logic) continue;
+      if (gateAtUse(scan, bit)) continue;
       flagged[bit] = d.cell;
     }
     if (flagged.isEmpty) return const <EnableFinding>[];

@@ -133,8 +133,9 @@ class ProjectRuleToggles extends ConsumerWidget {
 const Object _unsaveable = Object();
 
 /// A text field for one `perEngineOptions.netlist` setting, saved to the
-/// project file when submitted or when it loses focus. Text the setting
-/// cannot take is not saved; the field says why.
+/// project file when submitted, when it loses focus, or when it goes away
+/// with text not yet saved (Settings closed while it had focus). Text the
+/// setting cannot take is not saved; the field says why.
 class _ProjectOptionField extends ConsumerStatefulWidget {
   const _ProjectOptionField({
     required this.optionKey,
@@ -171,12 +172,28 @@ class _ProjectOptionFieldState extends ConsumerState<_ProjectOptionField> {
   final FocusNode _focus = FocusNode();
   bool _invalid = false;
 
+  /// Held from the start, for the save in [dispose], when `ref` and the
+  /// context can no longer be used.
+  late final CurrentProjectNotifier _project;
+  NavigatorState? _navigator;
+
+  /// The text last sent to the project file, so a save in flight is not
+  /// sent again by [dispose].
+  String? _sent;
+
   @override
   void initState() {
     super.initState();
+    _project = ref.read(currentProjectProvider.notifier);
     _focus.addListener(() {
       if (!_focus.hasFocus) unawaited(_commit());
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _navigator = Navigator.maybeOf(context, rootNavigator: true);
   }
 
   @override
@@ -192,9 +209,20 @@ class _ProjectOptionFieldState extends ConsumerState<_ProjectOptionField> {
 
   @override
   void dispose() {
+    // Disposing the focus node drops its listener before the field's loss of
+    // focus is delivered, so typed text would otherwise be lost.
+    _saveUnsaved();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  /// The field's text when it differs from the project file and from what
+  /// was last sent; `null` when there is nothing to send.
+  String? get _unsent {
+    final text = _controller.text;
+    if (text.trim() == widget.shown.trim() || text == _sent) return null;
+    return text;
   }
 
   Future<void> _commit() async {
@@ -205,14 +233,51 @@ class _ProjectOptionFieldState extends ConsumerState<_ProjectOptionField> {
       return;
     }
     if (_invalid) setState(() => _invalid = false);
-    if (_controller.text.trim() == widget.shown.trim()) return;
+    final text = _unsent;
+    if (text == null) return;
+    _sent = text;
     try {
-      await ref
-          .read(currentProjectProvider.notifier)
-          .saveEngineOption(NetlistRules.engineId, widget.optionKey, value);
+      await _project.saveEngineOption(
+        NetlistRules.engineId,
+        widget.optionKey,
+        value,
+      );
     } on ProjectFileException catch (e) {
+      // Not saved: the same text may be sent again.
+      if (_sent == text) _sent = null;
       if (!mounted) return;
       showCruxErrorSnack(context, e.message);
+    }
+  }
+
+  /// The save of [dispose]: text the setting can take and that is not yet
+  /// in the project file is written once the tree has finished changing (a
+  /// provider cannot change while it does). A failure is said over the root
+  /// navigator the field was shown under, its own context being gone.
+  void _saveUnsaved() {
+    if (!widget.enabled) return;
+    final text = _unsent;
+    if (text == null) return;
+    final value = widget.parse(text);
+    if (identical(value, _unsaveable)) return;
+    _sent = text;
+    unawaited(
+      _saveDetached(_project, _navigator, widget.optionKey, value),
+    );
+  }
+
+  static Future<void> _saveDetached(
+    CurrentProjectNotifier project,
+    NavigatorState? navigator,
+    String optionKey,
+    Object? value,
+  ) async {
+    await Future<void>(() {});
+    try {
+      await project.saveEngineOption(NetlistRules.engineId, optionKey, value);
+    } on ProjectFileException catch (e) {
+      if (navigator == null || !navigator.mounted) return;
+      showCruxErrorSnack(navigator.context, e.message);
     }
   }
 

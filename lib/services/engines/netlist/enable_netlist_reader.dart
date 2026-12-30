@@ -60,6 +60,7 @@ class ScannedCell {
     this.src,
     this.flipFlops = 0,
     this.enable,
+    this.operands = const <List<int>>[],
   });
 
   /// The cell's name.
@@ -78,6 +79,10 @@ class ScannedCell {
   /// For a flip-flop with an enable pin (`EN`, or `E` on a fine-grained
   /// cell), the bit on it; `null` otherwise.
   final int? enable;
+
+  /// For a gate of [EnableNetlistScan.gateTypes], the bits on its `A` pin
+  /// and, for a two-input gate, its `B` pin; empty for anything else.
+  final List<List<int>> operands;
 
   /// Whether the cell is a flip-flop.
   bool get isFlop => EnableNetlistScan.isFlopType(type);
@@ -152,6 +157,16 @@ class EnableNetlistScan {
     r'$dffsr',
     r'$dffsre',
     r'$ff',
+  };
+
+  /// The gates whose inputs the scan keeps ([ScannedCell.operands]): the
+  /// ones logic at the point of use is written with (`if (tick & run)`,
+  /// `if (tick && !stall)`).
+  static const Set<String> gateTypes = <String>{
+    r'$and',
+    r'$logic_and',
+    r'$not',
+    r'$logic_not',
   };
 
   /// Whether [type] is a flip-flop: a coarse-grained one, or a
@@ -333,6 +348,7 @@ class _Scanner {
     final isFlop = EnableNetlistScan.isFlopType(t);
     final enablePin = t.startsWith(r'$_') ? 'E' : 'EN';
     final enable = isFlop ? connections[enablePin] : null;
+    final isGate = EnableNetlistScan.gateTypes.contains(t);
     module.cells.add(
       ScannedCell(
         name: cell,
@@ -340,6 +356,13 @@ class _Scanner {
         src: src,
         flipFlops: isFlop ? (connections['Q']?.length ?? 0) : 0,
         enable: enable == null || enable.isEmpty ? null : enable.first,
+        operands: isGate
+            ? List<List<int>>.unmodifiable(<List<int>>[
+                for (final pin in const <String>['A', 'B'])
+                  if (connections[pin] case final bits?)
+                    List<int>.unmodifiable(bits),
+              ])
+            : const <List<int>>[],
       ),
     );
 

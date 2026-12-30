@@ -127,6 +127,102 @@ void main() {
     );
   });
 
+  group('logic at the point of use (gate.sv)', () {
+    final scan = _scan('gate');
+
+    test('one always block updating four registers under `tick_ok & run`, '
+        'or under `tick_ok && run && !stall`, is silent; a compare gated by '
+        'an input is reported', () {
+      final findings = EnableFromLogicRule.findings(
+        scan,
+        EnableFromLogicRule.defaultThreshold,
+      );
+      expect(findings, hasLength(1));
+      final f = findings.single;
+      // `if ((cnt == 4'd9) & run)` on line 40, the enable of m0..m3.
+      expect(f.span?.line, 40);
+      expect(f.driverType, r'$and');
+      expect(f.registers, 4);
+      expect(f.signal, isNull);
+    });
+
+    test('the point-of-use enables are silent at every threshold', () {
+      for (var n = 1; n <= 8; n++) {
+        final lines = EnableFromLogicRule.findings(
+          scan,
+          n,
+        ).map((f) => f.span?.line);
+        // Line 26 is `if (tick_ok & run)`, line 33 the three-term one.
+        expect(lines, isNot(contains(26)), reason: 'threshold $n');
+        expect(lines, isNot(contains(33)), reason: 'threshold $n');
+      }
+    });
+
+    test('name mode passes tick_ok, a flop, and names nothing else', () {
+      expect(StrobeFromLogicRule.findings(scan, _defaults), isEmpty);
+    });
+  });
+
+  group('the point-of-use exemption, on netlists written by hand', () {
+    // Yosys JSON in the format write_json uses: `q` is a flop, `run` and
+    // `go` inputs, `w` a 2-bit input; `y` is the enable under test.
+    EnableNetlistScan scan(String cells) =>
+        const EnableNetlistReader().readString('''
+{"modules": {"m": {
+  "attributes": {"top": "1"},
+  "ports": {"clk": {"direction": "input", "bits": [2]},
+            "run": {"direction": "input", "bits": [3]},
+            "go": {"direction": "input", "bits": [4]},
+            "w": {"direction": "input", "bits": [5, 6]}},
+  "cells": {
+    "q": {"type": "\$dff",
+          "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+          "connections": {"CLK": [2], "D": [3], "Q": [7]}},
+    $cells
+  },
+  "netnames": {}
+}}}''');
+    String gate(String name, String type, List<Object> a, [List<Object>? b]) {
+      final pins = b == null ? '"A": $a' : '"A": $a, "B": $b';
+      final dirs = b == null
+          ? '"A": "input", "Y": "output"'
+          : '"A": "input", "B": "input", "Y": "output"';
+      return '"$name": {"type": "$type", '
+          '"port_directions": {$dirs}, "connections": {$pins, "Y": [$name]}}';
+    }
+
+    final cases = <String, (String, bool)>{
+      'an inverted flop': (gate('20', r'$not', [7]), true),
+      'an inverted input': (gate('20', r'$logic_not', [3]), true),
+      'an AND of a flop and a constant': (
+        gate('20', r'$and', [7], ['"1"']),
+        true,
+      ),
+      'an OR of a flop and an input': (gate('20', r'$or', [7], [3]), false),
+      'an AND with a two-bit operand': (
+        gate('20', r'$logic_and', [7], [5, 6]),
+        false,
+      ),
+      'an AND of a flop and an inverted AND': (
+        '${gate('18', r'$and', [3], [4])}, '
+            '${gate('19', r'$not', [18])}, '
+            '${gate('20', r'$and', [7], [19])}',
+        false,
+      ),
+      'an AND of an AND of an inverted input': (
+        '${gate('18', r'$logic_not', [4])}, '
+            '${gate('19', r'$and', [3], [18])}, '
+            '${gate('20', r'$logic_and', [7], [19])}',
+        true,
+      ),
+    };
+    for (final MapEntry(key: what, value: (cells, passes)) in cases.entries) {
+      test('$what ${passes ? 'is' : 'is not'} logic at the point of use', () {
+        expect(EnableDrivers.isGateAtUse(scan(cells), 20), passes);
+      });
+    }
+  });
+
   group('after flattening (hier.sv)', () {
     final scan = _scan('hier');
 

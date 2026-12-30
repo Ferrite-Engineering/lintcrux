@@ -603,7 +603,7 @@
   "@engineConfigRuleStrobeFromLogicHelp": {
     "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
   },
-  "engineConfigRuleEnableFromLogicHelp": "报告由逻辑驱动、且是许多寄存器使能的每个网络，无论其名称如何。使用处的逻辑（例如 tick & run）不会被报告。",
+  "engineConfigRuleEnableFromLogicHelp": "报告由逻辑驱动、且是许多寄存器使能的每个网络，无论其名称如何。使用处仅组合触发器和输入的逻辑（例如 tick 来自触发器时的 tick & run）不会被报告。",
   "@engineConfigRuleEnableFromLogicHelp": {
     "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
   },

@@ -1,6 +1,6 @@
 # Netlist strobe fixture
 
-Three designs for `netlist/strobe-from-logic` and `netlist/enable-from-logic`
+Four designs for `netlist/strobe-from-logic` and `netlist/enable-from-logic`
 (lintcrux#72), with the flattened netlist Yosys wrote for each.
 
 | File | Role |
@@ -8,11 +8,14 @@ Three designs for `netlist/strobe-from-logic` and `netlist/enable-from-logic`
 | `strobe.sv` | The example from lintcrux#72, lines 7 to 15 verbatim, inside a module header written for this fixture that declares `clk`, `run`, `a` and `b` (no licence header, so its line numbers stay fixed) |
 | `fanout.sv` | Written for LintCrux on 2026-12-30: an unnamed compare that is the enable of four registers, another that is the enable of three, a flop that is the enable of eight and an input that is the enable of six |
 | `hier.sv` | Written for LintCrux on 2026-12-30: a `pacer` module whose `tick` is a compare and the enable of four registers, instantiated twice; the first instance's `tick` also drives the parent's output `line_stb` |
+| `gate.sv` | Written for LintCrux on 2026-12-30: logic at the point of use in one always block that updates four registers, `if (tick_ok & run)` and `if (tick_ok && run && !stall)` with `tick_ok` a flop and `run`, `stall` inputs, beside `if ((cnt == 4'd9) & run)`, a compare gated by an input, also over four registers |
 | `<design>.flat.json` | Yosys `write_json` after `proc; flatten; opt_expr; opt_clean; opt_dff; opt_clean`, read with yosys-slang |
 
 ## Recorded
 
-2026-12-30 on darwin-arm64 by `tool/capture_netlist_fixtures.py --fixture strobe`,
+2026-12-30 on darwin-arm64 by `tool/capture_netlist_fixtures.py --fixture strobe`
+(`gate` added later the same day; re-running the tool left the other three
+recordings byte for byte the same),
 with Yosys from the OSS CAD Suite 2026-10-13, `Yosys 0.69+286 (git sha1
 37f25dae9)`, yosys-slang built in: `read_slang --ignore-assertions
 <design>.sv; hierarchy -check -auto-top; proc; flatten; opt_expr; opt_clean;
@@ -47,6 +50,14 @@ Read off the RTL and the issue:
   structural mode at 4 gives the same. With only `*_stb` in the list, name
   mode gives one finding named `line_stb`.
 
+- `gate`, structural mode: each of the three blocks puts one AND net on the
+  EN pins of its four registers. `tick_ok & run` (line 26) and `tick_ok &&
+  run && !stall` (line 33) combine a flop and inputs, so the tick in them
+  already comes from a flop: logic at the point of use, never reported, at any
+  threshold. `(cnt == 4'd9) & run` (line 40) has a compare in it: reported at
+  the default threshold of 4 and at every threshold down to 1, as the only
+  finding. Name mode: `tick_ok` matches `tick` and is a flop, so it is silent.
+
 ## Tests
 
 - `test/services/engines/netlist/enable_rules_test.dart` and
@@ -54,5 +65,5 @@ Read off the RTL and the issue:
 - `test/services/engines/netlist/netlist_engine_test.dart` hands `strobe` and
   `fanout` to the engine through a stand-in Yosys.
 - `test/services/engines/netlist/netlist_live_test.dart` runs the real engine
-  over `strobe` and `fanout` with a real Yosys with yosys-slang (tagged
+  over `strobe`, `fanout` and `gate` with a real Yosys with yosys-slang (tagged
   `oss-cad-live`).

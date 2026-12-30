@@ -217,7 +217,8 @@ enable (`perEngineOptions.netlist.strobeNames`) that logic drives rather than
 a flop, a constant or an input; `netlist/enable-from-logic` reports a net
 driven by logic that is the enable of at least
 `perEngineOptions.netlist.enableFanOut` registers (4 by default), whatever
-its name. Each sits at the driving cell's line and gives the driver and the
+its name, unless it only combines flops, constants and inputs (`tick_q & run`
+at the point of use). Each sits at the driving cell's line and gives the driver and the
 fan-out in `raw` (`driver`, `fan_out`, `enable_registers`). Neither says the
 design fails timing; each says where a flop would take logic out of a shared
 path. A setting an enabled rule cannot use is `netlist/invalid-option`, an
