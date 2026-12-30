@@ -173,7 +173,14 @@ Svlint has no structured output mode; LintCrux parses its default report, which 
 | `blackboxedModules` | list of strings | From LintCrux 1.2. Modules yosys-slang reads as black boxes (ports kept, contents not elaborated), for a behavioral model it cannot lower, such as an analog macro's. Each entry is a bare module name; anything else fails the run before Yosys starts. Applies only when CDC reads SystemVerilog with yosys-slang (see [CDC](../cdc.md#systemverilog)). |
 | `strict` | boolean | From LintCrux 2.1. `true` runs CDC in strict mode: every synchronizer stage must carry `ASYNC_REG`, and an inverter before a synchronizer is an error. Off unless `true`. `--cdc-strict` sets it for one run (see [CDC](../cdc.md#strict)). |
 
-Both Yosys-backed engines read each source under the language the project resolved for it (a declared language, else the extension), and pass the project's `includePaths` and `defines`.
+## `perEngineOptions.netlist`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `rules` | list of strings | From LintCrux 2.1. The [netlist rules](../netlist-rules.md) this project turns on, by name (`initial-value`, or `netlist/initial-value`). Every netlist rule is off by default; with the list absent or empty the engine does not run. A name that is no rule fails the run (`netlist/unknown-rule`). |
+| `workingDirectory` | string | As for `yosys`: the netlist engine drives Yosys and resolves memory images the same way. |
+
+The Yosys-backed engines read each source under the language the project resolved for it (a declared language, else the extension), and pass the project's `includePaths` and `defines`.
 
 ## `perEngineOptions.rohd`
 
