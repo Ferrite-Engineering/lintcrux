@@ -29,7 +29,7 @@ Objects are named with `get_ports`, `get_pins`, `get_nets`, `get_cells` and `get
 
 Any other command, an option LintCrux does not know, a variable that was never set, or a statement Tcl itself rejects is one [`constraints/unparsed-line`](#unparsed-line), and nothing in that statement is checked.
 
-Names follow Vivado: hierarchy levels are joined with `/`, a register `q` is the cell `q_reg` (`q_reg[3]` for one bit of a vector), and a pin is `cell/pin`. Without `-hierarchical`, a pattern looks at the top of the design only, as Vivado's does; with it, a name found at any level counts. The design is read before synthesis, so names a synthesis tool adds (`clk_IBUF`, `clk_IBUF_BUFG_inst`, `q_reg_rep`, `x_i_1`) are accepted rather than reported.
+Names follow Vivado: hierarchy levels are joined with `/`, a register `q` is the cell `q_reg` (`q_reg[3]` for one bit of a vector), and a pin is `cell/pin`. A register copied to another net by `assign out = q;` may be named after either, so `q_reg` and `out_reg` are both accepted. A memory `mem` is the cell `mem_reg`, and the pieces a synthesis tool splits it into (`mem_reg_0`, `mem_reg_0_15_0_5`) and their pins are accepted. A bus pin of an instance takes the port's own indexes: for `input [8:1] d` the pins are `u_sub/d[1]` to `u_sub/d[8]`. With `-nocase`, `get_ports -nocase CLK` finds `clk`. Without `-hierarchical`, a pattern looks at the top of the design only, as Vivado's does; with it, a name found at any level counts. The design is read before synthesis, so names a synthesis tool adds (`clk_IBUF`, `clk_IBUF_BUFG_inst`, `q_reg_rep`, `x_i_1`) are accepted rather than reported.
 
 ## Giving a project its constraint files {#inputs}
 
@@ -87,7 +87,7 @@ A query with `-quiet` says the author accepts no match, and is not reported. A q
 
 ### constraints/unknown-clock {#unknown-clock}
 
-A clock named in `get_clocks`, `-clock` or `-group` that no `create_clock` or `create_generated_clock` in the project's constraint files declares. A clock without `-name` takes the name of its source. It is a note because a tool may derive clocks of its own from an MMCM or PLL output, which LintCrux does not see.
+A clock named in `get_clocks`, `-clock` or `-group` that no `create_clock` or `create_generated_clock` in the project's constraint files declares. A clock without `-name` takes the name of its source. When that source is a port wildcard (`get_ports sys*`), every port it matches counts as a declared clock name; when it is a pin or net wildcard, the clock's name cannot be known and no clock is reported. It is a note because a tool may derive clocks of its own from an MMCM or PLL output, which LintCrux does not see.
 
 ### constraints/missing-io-delay {#missing-io-delay}
 
