@@ -88,7 +88,14 @@ class LintRunRequest {
     this.options = const <String, Object?>{},
     this.projectRoot = '',
     this.constraintFiles = const <String>[],
+    this.hostBinary,
   });
+
+  /// The binary setting of the engine a plugin engine loads into
+  /// (`EngineCapabilities.pluginOf`): for `checkrtl`, the Yosys binary
+  /// setting, while [binary] names the plugin file. `null` for every other
+  /// engine.
+  final EngineBinaryConfig? hostBinary;
 
   /// Pin-constraint files (`.pcf`, `.lpf`, `.cst`) the project lists, as
   /// absolute paths.
@@ -178,8 +185,10 @@ class LintRunRequest {
     Map<String, Object?>? options,
     String? projectRoot,
     List<String>? constraintFiles,
+    EngineBinaryConfig? hostBinary,
   }) {
     return LintRunRequest(
+      hostBinary: hostBinary ?? this.hostBinary,
       constraintFiles: constraintFiles ?? this.constraintFiles,
       sourceFiles: sourceFiles ?? this.sourceFiles,
       // Must be carried: the incremental re-run path calls
@@ -344,7 +353,19 @@ class EngineCapabilities {
     this.supportsConfigFile = false,
     this.cacheable = true,
     this.elaboratesWithYosys = false,
+    this.pluginOf,
   });
+
+  /// The engine whose binary this engine loads into, when the engine is a
+  /// plugin rather than a program (`checkrtl` is a Yosys plugin: `yosys`).
+  ///
+  /// Such an engine's own binary setting names the plugin file, and
+  /// [LintRunRequest.hostBinary] carries the host's binary setting. Nothing
+  /// ships the plugin, so the engine is off until a plugin is configured:
+  /// `EngineRunPlanner` leaves it out of the default selection (every
+  /// registered engine) while its binary setting names no file, and runs it
+  /// only when a project, `--engine` or a policy names it.
+  final String? pluginOf;
 
   /// Whether the engine elaborates the whole design with Yosys before it
   /// reports anything (the `yosys`, `cdc` and `constraints` engines).

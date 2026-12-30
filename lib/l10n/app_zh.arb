@@ -841,6 +841,14 @@
   "@engineConfigBinaryPathLabel": {
     "description": "Label for the custom binary-path text field shown when 'Custom' is selected."
   },
+  "engineConfigPluginPathLabel": "插件文件",
+  "@engineConfigPluginPathLabel": {
+    "description": "Label for the path field of an engine that is a Yosys plugin (checkrtl), shown when 'Custom' is selected."
+  },
+  "engineConfigPluginHelp": "Yosys 插件，须针对 Yosys check 一行中设置的 Yosys（0.71 或更高版本）构建。选择“自动检测”时它处于关闭状态：选择“自定义”并指定插件文件即可启用。",
+  "@engineConfigPluginHelp": {
+    "description": "Help under the title of an engine that is a Yosys plugin (checkrtl) in Settings > Engines. 'Yosys check', 'Auto-detect' and 'Custom' are the labels of the Yosys row and of the two segments."
+  },
   "engineConfigBinaryProbeButton": "探测",
   "@engineConfigBinaryProbeButton": {
     "description": "Label for the button that runs `<binary> --version` against the entered custom path and surfaces the detected version."

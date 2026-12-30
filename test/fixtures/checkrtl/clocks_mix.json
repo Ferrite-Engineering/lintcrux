@@ -1,0 +1,41 @@
+{
+  "rules": ["cdc", "cdcbus", "cdcdup", "clkdata", "clkedge", "clkgate", "looppath", "rdc", "reconv", "rstclk", "rstglitch", "rstmix", "rstsync"],
+  "summary": {"violations": 7, "waived": 0, "rules": [
+    {"rule": "cdc", "severity": "error", "description": "a signal that crosses to another clock domain without a synchronizer", "violations": 3, "waived": 0},
+    {"rule": "cdcbus", "severity": "error", "description": "bits of a bus synchronized one by one and then looked at together", "violations": 0, "waived": 0},
+    {"rule": "cdcdup", "severity": "warning", "description": "one signal synchronized into one clock in more than one place", "violations": 1, "waived": 0},
+    {"rule": "clkdata", "severity": "warning", "description": "a clock sampled as data, or a clock computed from register outputs", "violations": 0, "waived": 0},
+    {"rule": "clkedge", "severity": "warning", "description": "flip-flops on both edges of one clock in a module", "violations": 0, "waived": 0},
+    {"rule": "clkgate", "severity": "error", "description": "a clock gated by an enable that no latch holds, or that the wrong latch holds", "violations": 0, "waived": 0},
+    {"rule": "looppath", "severity": "error", "description": "a clock or an asynchronous reset that goes through a combinational loop", "violations": 0, "waived": 0},
+    {"rule": "rdc", "severity": "error", "description": "a signal that crosses to another reset domain without a synchronizer", "violations": 0, "waived": 0},
+    {"rule": "reconv", "severity": "error", "description": "signals synchronized separately from one clock domain and then combined", "violations": 1, "waived": 0},
+    {"rule": "rstclk", "severity": "error", "description": "an asynchronous set or reset that is also used as a clock", "violations": 0, "waived": 0},
+    {"rule": "rstglitch", "severity": "error", "description": "an asynchronous reset computed from two or more register outputs", "violations": 1, "waived": 0},
+    {"rule": "rstmix", "severity": "warning", "description": "one reset signal used with both polarities in a module", "violations": 0, "waived": 0},
+    {"rule": "rstsync", "severity": "error", "description": "an asynchronous reset that reaches flip-flops without a reset synchronizer of their clock", "violations": 1, "waived": 0}
+  ]},
+  "flip_flop_bits": 51,
+  "clocks": [
+    {"name": "clk_a", "bits": 21, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "clk_b", "bits": 30, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []}
+  ],
+  "unknown_clock_bits": 0,
+  "resets": [
+    {"name": "rst_n", "type": "asynchronous", "bits": 12, "active_high_bits": 0, "active_low_bits": 12}
+  ],
+  "no_reset_bits": 39,
+  "modules": [
+    {"name": "clocks_mix", "wire_bits": 108, "nodes": 35, "unknown_direction_bits": 0},
+    {"name": "sync2", "wire_bits": 6, "nodes": 4, "unknown_direction_bits": 0}
+  ],
+  "findings": [
+    {"rule": "cdc", "severity": "error", "kind": "not_held", "module": "clocks_mix", "wire": "captured", "public": true, "width": 8, "lo": 0, "hi": 7, "range": "captured [7:0]", "array": "", "elements": 1, "bits": 8, "port": "output", "src": "clocks_mix.v:25.23-25.31", "source_src": "clocks_mix.v:32.13-32.19", "register_src": "clocks_mix.v:54.3-54.57", "attrs": ["src"], "pins": ["from clock clk_a", "to clock clk_b", "source data_a"], "waived": false, "waiver": "", "text": "register in clock clk_b captures data_a, from clock clk_a, with no synchronizer, when an enable synchronized from that clock allows it (req_a), but the data is not held until the enable has crossed: data_a loads a new value on every cycle of its clock"},
+    {"rule": "cdc", "severity": "error", "kind": "qualified", "module": "clocks_mix", "wire": "held_b", "public": true, "width": 8, "lo": 0, "hi": 7, "range": "held_b [7:0]", "array": "", "elements": 1, "bits": 8, "port": "output", "src": "clocks_mix.v:29.23-29.29", "source_src": "clocks_mix.v:83.13-83.19", "register_src": "clocks_mix.v:91.3-91.56", "attrs": ["src"], "pins": ["from clock clk_a", "to clock clk_b", "source data_h"], "waived": false, "waiver": "", "text": "register in clock clk_b captures data_h, from clock clk_a, with no synchronizer, when an enable synchronized from that clock allows it (req_h): a multi-cycle path formulation, safe as long as the data is held until the enable has crossed"},
+    {"rule": "cdc", "severity": "error", "kind": "logic", "module": "clocks_mix", "wire": "mixed", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "mixed", "array": "", "elements": 1, "bits": 1, "port": "output", "src": "clocks_mix.v:26.23-26.28", "source_src": "clocks_mix.v:35.13-35.15", "register_src": "clocks_mix.v:57.3-57.44", "attrs": ["src"], "pins": ["from clock clk_a", "to clock clk_b", "source fb"], "waived": false, "waiver": "", "text": "register in clock clk_b captures fb, from clock clk_a, with no synchronizer: it goes through combinational logic first"},
+    {"rule": "cdcdup", "severity": "warning", "kind": "duplicate", "module": "sync2", "wire": "s1", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "s1", "array": "", "elements": 1, "bits": 1, "port": "", "src": "clocks_mix.v:12.7-12.9", "source_src": "", "register_src": "clocks_mix.v:13.3-16.6", "attrs": ["src"], "pins": ["source req_a", "to clock clk_b", "instance u_go1"], "waived": false, "waiver": "", "text": "req_a is synchronized into clock clk_b in 3 places (another is u_go2.s1): the copies settle separately and can disagree for a cycle. Synchronize it once and use that everywhere (in instance u_go1)"},
+    {"rule": "reconv", "severity": "error", "kind": "reconvergence", "module": "clocks_mix", "wire": "both", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "both", "array": "", "elements": 1, "bits": 1, "port": "output", "src": "clocks_mix.v:27.23-27.27", "source_src": "", "register_src": "clocks_mix.v:64.3-64.47", "attrs": ["src"], "pins": ["from clock clk_a", "signals fa, fb"], "waived": false, "waiver": "", "text": "register combines 2 signals that were synchronized separately from clock clk_a into clock clk_b (fa, fb): they can arrive in different cycles"},
+    {"rule": "rstglitch", "severity": "error", "kind": "computed", "module": "clocks_mix", "wire": "held", "public": true, "width": 1, "lo": 0, "hi": 0, "range": "held", "array": "", "elements": 1, "bits": 1, "port": "", "src": "clocks_mix.v:76.10-76.14", "source_src": "", "register_src": "clocks_mix.v:77.3-79.25", "attrs": ["src"], "pins": ["computed from fa, fb"], "waived": false, "waiver": "", "text": "1 flip-flop bit is asynchronously reset by a signal computed from the register outputs fa, fb: it can glitch, and a glitch resets them; this is the first of them. Register the reset, or make it synchronous"},
+    {"rule": "rstsync", "severity": "error", "kind": "external", "module": "clocks_mix", "wire": "data_a", "public": true, "width": 8, "lo": 0, "hi": 0, "range": "data_a [0]", "array": "", "elements": 1, "bits": 1, "port": "", "src": "clocks_mix.v:32.13-32.19", "source_src": "", "register_src": "clocks_mix.v:36.3-48.6", "attrs": ["src"], "pins": ["reset rst_n", "clock clk_a"], "waived": false, "waiver": "", "text": "asynchronous reset rst_n comes from outside the design and resets 11 flip-flop bits of clock clk_a directly; this is the first of them"}
+  ]
+}

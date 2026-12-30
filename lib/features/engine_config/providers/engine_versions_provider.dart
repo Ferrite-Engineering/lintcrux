@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/platform/web_mode.dart';
 import 'package:lintcrux/features/settings/providers/app_settings_provider.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/engine_binary_ids.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 
@@ -48,7 +49,23 @@ final FutureProvider<Map<String, String>> engineVersionsProvider =
             .toEngineBinaryConfig();
         String? detected;
         try {
-          detected = await engine.detectVersion(config);
+          if (engine is CheckrtlEngine) {
+            // A plugin is measured in the Yosys the user selected.
+            final probe = await engine.probeConfigured(
+              plugin: config,
+              yosysBinary: settings
+                  .engineBinaryOverrideFor(
+                    engine.capabilities.pluginOf ?? 'yosys',
+                  )
+                  .toEngineBinaryConfig(),
+            );
+            final version = probe.yosysVersion;
+            detected = probe.ok && version != null
+                ? 'checkrtl in $version'
+                : null;
+          } else {
+            detected = await engine.detectVersion(config);
+          }
         } on Object {
           detected = null;
         }

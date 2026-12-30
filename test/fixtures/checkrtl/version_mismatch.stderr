@@ -1,0 +1,5 @@
+
+ERROR: checkrtl_models: this plugin was built for another yosys and cannot run in this one.
+  built for: Yosys 0.72+19 (git sha1 d7ebcc3a7, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)
+  running:   Yosys 0.72+141 (git sha1 af1f8ac0d, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)
+Rebuild the plugin with the yosys-config of the yosys that loads it.

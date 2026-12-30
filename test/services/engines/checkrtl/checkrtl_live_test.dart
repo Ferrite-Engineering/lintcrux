@@ -1,0 +1,213 @@
+// Copyright 2026 Ferrite Engineering LLC
+// SPDX-License-Identifier: Apache-2.0
+
+// The checkrtl engine against the real plugin, end to end: the engine on its
+// own, and the headless run with the CDC engine beside it, where the
+// crossing both report is one finding.
+//
+// Needs a checkrtl plugin and the Yosys it was built for:
+//
+//   LINTCRUX_CHECKRTL_PLUGIN   the plugin file (tool/build_checkrtl_plugin.sh)
+//   LINTCRUX_CHECKRTL_YOSYS    that Yosys; else OSS_CAD_SUITE/bin/yosys; else
+//                              the `yosys` on PATH
+//
+// Without a plugin every test skips; LINTCRUX_CHECKRTL_REQUIRED=1 turns that
+// into a failure, which the CI job that builds the plugin sets, so a green
+// run there is never an unrun one. Tagged `oss-cad-live`: the default CI
+// test job excludes the tag, as it does the other tests that need the OSS
+// CAD Suite.
+//
+// Expected answers come from the RTL (each case's comment in the fixture
+// files says what the design does), never from this engine's output.
+
+@Tags(<String>['oss-cad-live'])
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lintcrux/core/cli/cli_args.dart';
+import 'package:lintcrux/domain/enums/hdl_language.dart';
+import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
+import 'package:lintcrux/services/engines/default_engine_registry.dart';
+import 'package:lintcrux/services/headless/headless_runner.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
+import 'package:path/path.dart' as p;
+
+final String _fixtures = p.absolute('test', 'fixtures', 'checkrtl');
+
+bool get _required => Platform.environment['LINTCRUX_CHECKRTL_REQUIRED'] == '1';
+
+String? get _plugin {
+  final v = Platform.environment['LINTCRUX_CHECKRTL_PLUGIN'];
+  return v != null && v.isNotEmpty && File(v).existsSync() ? v : null;
+}
+
+String get _yosys {
+  final explicit = Platform.environment['LINTCRUX_CHECKRTL_YOSYS'];
+  if (explicit != null && explicit.isNotEmpty) return explicit;
+  final suite = Platform.environment['OSS_CAD_SUITE'];
+  if (suite != null && suite.isNotEmpty) return p.join(suite, 'bin', 'yosys');
+  return 'yosys';
+}
+
+/// The skip reason, or null when the plugin is there. With
+/// LINTCRUX_CHECKRTL_REQUIRED=1 a missing plugin fails instead.
+String? _skip() {
+  if (_plugin != null) return null;
+  if (_required) {
+    fail(
+      'LINTCRUX_CHECKRTL_REQUIRED=1 but LINTCRUX_CHECKRTL_PLUGIN names no '
+      'plugin file',
+    );
+  }
+  return 'no checkrtl plugin (set LINTCRUX_CHECKRTL_PLUGIN)';
+}
+
+late Directory _work;
+
+/// [names] copied into a fresh project directory, as absolute paths.
+List<String> _copy(List<String> names) => <String>[
+  for (final n in names)
+    File(p.join(_fixtures, n)).copySync(p.join(_work.path, n)).path,
+];
+
+LintRunRequest _request(List<String> sources, String top) => LintRunRequest(
+  sourceFiles: sources,
+  binary: EngineBinaryConfig(source: EngineBinarySource.custom, path: _plugin),
+  hostBinary: EngineBinaryConfig(
+    source: EngineBinarySource.custom,
+    path: _yosys,
+  ),
+  language: HdlLanguage.verilog,
+  topModule: top,
+  projectRoot: _work.path,
+);
+
+void main() {
+  setUp(() {
+    _work = Directory.systemTemp.createTempSync('checkrtl_live_');
+  });
+  tearDown(() => _work.deleteSync(recursive: true));
+
+  test('the probe runs the plugin on a two-flop design', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final result = await CheckrtlEngine().probe(
+      plugin: _plugin!,
+      yosysBinary: EngineBinaryConfig(
+        source: EngineBinarySource.custom,
+        path: _yosys,
+      ),
+    );
+    expect(result.failure, isNull);
+    expect(result.ok, isTrue);
+    expect(result.yosysVersion, startsWith('Yosys '));
+  });
+
+  test('a one-flop crossing is one cdc error on the capturing block', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final sources = _copy(<String>['cdc_two_flop.v']);
+    final out = await CheckrtlEngine()
+        .run(_request(sources, 'cdc_two_flop'))
+        .toList();
+    final findings = out.where((v) => v.ruleId != 'checkrtl/summary').toList();
+    expect(findings, hasLength(1));
+    final v = findings.single;
+    expect(v.ruleId, 'checkrtl/cdc');
+    expect(v.severity, Severity.error);
+    // `always @(posedge clk_b) q <= a_q;` is line 14 of the fixture.
+    expect(v.location.file, sources.single);
+    expect(v.location.line, 14);
+    expect(v.raw[MergeKey.rawKey], 'crossing/reg:cdc_two_flop.q');
+    expect(out.last.ruleId, 'checkrtl/summary');
+  });
+
+  test('every case of clocks_mix.v', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final sources = _copy(<String>['clocks_mix.v']);
+    final out = await CheckrtlEngine()
+        .run(_request(sources, 'clocks_mix'))
+        .toList();
+    final kinds = <String>{
+      for (final v in out)
+        if (v.ruleId != 'checkrtl/summary')
+          '${v.ruleId}:${v.raw['checkrtl.kind']}',
+    };
+    // Cases 1 to 6 of the fixture, in the RTL's words.
+    expect(
+      kinds,
+      containsAll(<String>[
+        'checkrtl/cdc:not_held', // 1: data not held under the enable
+        'checkrtl/cdc:logic', // 2: logic before the capture
+        'checkrtl/reconv:reconvergence', // 3: two flags combined
+        'checkrtl/cdcdup:duplicate', // 4: one flag synchronized twice
+        'checkrtl/rstglitch:computed', // 5: reset from two registers
+        'checkrtl/cdc:qualified', // 6: held data, synchronized request
+      ]),
+    );
+    final qualified = out.singleWhere(
+      (v) => v.raw['checkrtl.kind'] == 'qualified',
+    );
+    expect(qualified.severity, Severity.warning);
+  });
+
+  test('a source the reader cannot parse is an analysis failure', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final out = await CheckrtlEngine()
+        .run(_request(_copy(<String>['syntax_error.v']), 'syntax_error'))
+        .toList();
+    expect(out.single.ruleId, 'checkrtl/elaboration-failed');
+    expect(out.single.raw[Violation.analysisFailedKey], isTrue);
+  });
+
+  test('headless: cdc and checkrtl report the crossing into q once', () async {
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final source = _copy(<String>['cdc_two_flop.v']).single;
+    final result = await HeadlessRunner(registry: defaultEngineRegistry()).run(
+      CliArgs(
+        paths: <String>[source],
+        topModule: 'cdc_two_flop',
+        engineIds: const <String>['cdc', 'checkrtl'],
+        engineBinaryPaths: <String, String>{
+          'yosys': _yosys,
+          'checkrtl': _plugin!,
+        },
+      ),
+    );
+    expect(result.problems, isEmpty);
+    final crossings = result.violations
+        .where((v) => MergeKey.of(v) == 'crossing/reg:cdc_two_flop.q')
+        .toList();
+    expect(crossings, hasLength(1));
+    final merged = crossings.single;
+    expect(merged.engineId, 'cdc');
+    expect(merged.raw[FindingMerge.alsoReportedByKey], <String>['checkrtl']);
+    // checkrtl grades the crossing an error, CDC a warning: the merge keeps
+    // the more severe.
+    expect(merged.severity, Severity.error);
+  });
+}

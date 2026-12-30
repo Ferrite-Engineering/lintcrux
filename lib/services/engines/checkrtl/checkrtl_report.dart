@@ -1,0 +1,313 @@
+// Copyright 2026 Ferrite Engineering LLC
+// SPDX-License-Identifier: Apache-2.0
+
+import 'dart:convert';
+
+import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/models/source_location.dart';
+import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_source_span.dart';
+import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
+import 'package:meta/meta.dart';
+
+/// The document `checkrtl -json <file>` writes, as far as the engine reads
+/// it.
+///
+/// Top-level keys (the plugin's `docs/rules.md`, "Output"): `rules` (the
+/// rules that ran), `summary`, `flip_flop_bits`, `clocks`, `resets`,
+/// `modules` and `findings`, one object per violation, waived or not.
+@immutable
+class CheckrtlReport {
+  /// Creates a report.
+  const CheckrtlReport({
+    required this.rules,
+    required this.findings,
+    required this.clockCount,
+    required this.flipFlopBits,
+  });
+
+  /// Parses the `-json` document in [json].
+  ///
+  /// Throws [FormatException] for a document that is not the shape checkrtl
+  /// writes: not an object, or no `findings` list. A report the engine cannot
+  /// read is a failed run, never an empty one.
+  factory CheckrtlReport.parse(String json) {
+    final Object? doc = jsonDecode(json);
+    if (doc is! Map<String, Object?>) {
+      throw const FormatException('the checkrtl report is not a JSON object');
+    }
+    final findings = doc['findings'];
+    if (findings is! List) {
+      throw const FormatException('the checkrtl report has no findings list');
+    }
+    final rules = doc['rules'];
+    final clocks = doc['clocks'];
+    final bits = doc['flip_flop_bits'];
+    return CheckrtlReport(
+      rules: <String>[
+        if (rules is List)
+          for (final r in rules)
+            if (r is String) r,
+      ],
+      findings: <CheckrtlFinding>[
+        for (final f in findings)
+          if (f is Map<String, Object?>) CheckrtlFinding.fromJson(f),
+      ],
+      clockCount: clocks is List ? clocks.length : 0,
+      flipFlopBits: bits is int ? bits : 0,
+    );
+  }
+
+  /// The rules that ran, as the plugin names them.
+  final List<String> rules;
+
+  /// Every finding, waived ones included.
+  final List<CheckrtlFinding> findings;
+
+  /// How many clock domains the plugin traced.
+  final int clockCount;
+
+  /// How many flip-flop bits the plugin found.
+  final int flipFlopBits;
+}
+
+/// One entry of a checkrtl report's `findings`.
+@immutable
+class CheckrtlFinding {
+  /// Creates a finding.
+  const CheckrtlFinding({
+    required this.rule,
+    required this.kind,
+    required this.text,
+    this.severity,
+    this.module = '',
+    this.wire = '',
+    this.range = '',
+    this.src = '',
+    this.sourceSrc = '',
+    this.registerSrc = '',
+    this.object = '',
+    this.pins = const <String>[],
+    this.waived = false,
+    this.waiver = '',
+  });
+
+  /// Reads one `findings` entry. Missing members read as empty.
+  factory CheckrtlFinding.fromJson(Map<String, Object?> json) {
+    String str(String key) => switch (json[key]) {
+      final String s => s,
+      _ => '',
+    };
+    final pins = json['pins'];
+    final severity = json['severity'];
+    return CheckrtlFinding(
+      rule: str('rule'),
+      kind: str('kind'),
+      text: str('text'),
+      severity: severity is String && severity.isNotEmpty ? severity : null,
+      module: str('module'),
+      wire: str('wire'),
+      range: str('range'),
+      src: str('src'),
+      sourceSrc: str('source_src'),
+      registerSrc: str('register_src'),
+      object: str('object'),
+      pins: <String>[
+        if (pins is List)
+          for (final p in pins)
+            if (p is String) p,
+      ],
+      waived: json['waived'] == true,
+      waiver: str('waiver'),
+    );
+  }
+
+  /// The rule, e.g. `cdc`.
+  final String rule;
+
+  /// The kind within the rule, e.g. `single_flop`.
+  final String kind;
+
+  /// The plugin's sentence for the finding.
+  final String text;
+
+  /// `error`, `warning` or `info`, as the plugin graded the rule; `null`
+  /// when the report has none (a plugin older than the field).
+  final String? severity;
+
+  /// The module the signal is declared in (a parameterised one as
+  /// `fifo#(W=8,D=16)`); empty for a finding about the constraints alone.
+  final String module;
+
+  /// The signal: for a crossing, the capturing register.
+  final String wire;
+
+  /// The signal with its bits, e.g. `leak [3:0]`.
+  final String range;
+
+  /// Where the signal is declared: `file:line.col-line.col`, `file:line.col`
+  /// from yosys-slang, several joined by `|`, or empty.
+  final String src;
+
+  /// Where the launching register is declared; empty when unknown.
+  final String sourceSrc;
+
+  /// Where the register is written (its `always_ff`, or its flip-flop cell),
+  /// for the clock and reset rules; empty otherwise.
+  final String registerSrc;
+
+  /// For a finding about a constraint on a missing object (`sdc/no_object`),
+  /// that object.
+  final String object;
+
+  /// The plugin's short facts (`from clock clk_a`, `source a_q`).
+  final List<String> pins;
+
+  /// Whether a waiver in the design or a `-waivers` file accepted it.
+  final bool waived;
+
+  /// The waiver's reason, when [waived].
+  final String waiver;
+}
+
+/// Turns checkrtl findings into LintCrux [Violation]s.
+///
+/// The decision code of the engine: which severity a finding gets, where it
+/// is reported, and which key merges it with the CDC engine's finding for the
+/// same register. Its mutation proof is
+/// `test/services/engines/checkrtl/checkrtl_mapping_mutation_test.dart`.
+abstract final class CheckrtlFindingMapper {
+  /// The engine id every violation carries.
+  static const String engineId = 'checkrtl';
+
+  /// The kind checkrtl gives a crossing into a register whose enable is
+  /// synchronized from the source clock. The plugin hides it unless `-all`
+  /// is given, and grades it with its rule (`cdc`, an error); LintCrux
+  /// reports it as a warning: the crossing is very likely protected, but a
+  /// reviewer must confirm the data is held while the enable crosses.
+  static const String qualifiedKind = 'qualified';
+
+  /// The rule id of [finding]: `checkrtl/<rule>`. The kind stays in
+  /// `raw['checkrtl.kind']`, so a waiver or a filter by rule covers every
+  /// kind of that rule, as the plugin's own `-rule` does.
+  static String ruleIdOf(CheckrtlFinding finding) =>
+      'checkrtl/${finding.rule.isEmpty ? 'unknown' : finding.rule}';
+
+  /// The severity of [finding].
+  ///
+  /// The report's own `severity` (`error`, `warning`, `info`) decides, except
+  /// that a [qualifiedKind] crossing is a warning, and a waived finding is a
+  /// note: it is kept visible, as the CDC engine keeps a reviewed crossing,
+  /// rather than dropped. A finding with no severity, or one this version
+  /// does not know, is an error: a missing grade must never hide a defect
+  /// behind a milder one.
+  ///
+  /// [qualified] and [grade] exist for the mutation proof, which runs a
+  /// broken kind or grading through this function; every caller leaves them
+  /// at [qualifiedKind] and [gradeOf].
+  static Severity severityOf(
+    CheckrtlFinding finding, {
+    @visibleForTesting String qualified = qualifiedKind,
+    @visibleForTesting Severity Function(String? severity) grade = gradeOf,
+  }) {
+    if (finding.waived) return Severity.note;
+    if (finding.kind == qualified) return Severity.warning;
+    return grade(finding.severity);
+  }
+
+  /// The LintCrux severity of a report's `severity` value: `warning` and
+  /// `info` (a note) as named, anything else, a missing value included, an
+  /// error.
+  static Severity gradeOf(String? severity) => switch (severity) {
+    'warning' => Severity.warning,
+    'info' => Severity.note,
+    _ => Severity.error,
+  };
+
+  /// The span a finding is reported at: [CheckrtlFinding.registerSrc] (the
+  /// block that writes the register, where the CDC engine reports the same
+  /// crossing), else [CheckrtlFinding.src] (the declaration), else `null`.
+  static CdcSourceSpan? anchorOf(CheckrtlFinding finding) =>
+      CdcSourceSpan.parse(finding.registerSrc) ??
+      CdcSourceSpan.parse(finding.src);
+
+  /// The `merge_key` (see [MergeKey]) of [finding], or `null`.
+  ///
+  /// A crossing (`cdc`) is keyed on its module and capturing register,
+  /// `crossing/reg:<module>.<register>`, the key the CDC engine puts on its
+  /// finding for the same register. A computed asynchronous reset
+  /// (`rstglitch`) is keyed `reset/reg:<module>.<register>`. Nothing else
+  /// is keyed: a finding no other engine reports has nothing to merge with.
+  static String? mergeKeyOf(CheckrtlFinding finding) {
+    final topic = switch (finding.rule) {
+      'cdc' => 'crossing',
+      'rstglitch' => 'reset',
+      _ => null,
+    };
+    if (topic == null || finding.module.isEmpty || finding.wire.isEmpty) {
+      return null;
+    }
+    final key = '$topic/reg:${finding.module}.${finding.wire}';
+    return MergeKey.isValid(key) ? key : null;
+  }
+
+  /// The violation for [finding].
+  ///
+  /// [paths] names each file the way the project does (yosys-slang writes
+  /// them relative to the directory Yosys ran in). [fallback] is the location
+  /// of a finding with no source position (`sdc/no_object`).
+  static Violation toViolation(
+    CheckrtlFinding finding, {
+    required YosysSpanPathResolver paths,
+    required SourceLocation fallback,
+  }) {
+    SourceLocation? locate(CdcSourceSpan? span) => span == null
+        ? null
+        : SourceLocation(
+            file: paths.resolve(span.file),
+            line: span.line,
+            column: span.column,
+          );
+
+    final location = locate(anchorOf(finding)) ?? fallback;
+    final related = <SourceLocation>[];
+    for (final raw in <String>[finding.sourceSrc, finding.src]) {
+      final extra = locate(CdcSourceSpan.parse(raw));
+      if (extra != null && extra != location && !related.contains(extra)) {
+        related.add(extra);
+      }
+    }
+    // `module.signal [bits]: `, as the plugin's printed report places it; a
+    // finding about the constraints alone names no signal.
+    final signal = finding.range.isEmpty ? finding.wire : finding.range;
+    final subject = finding.module.isEmpty || signal.isEmpty
+        ? ''
+        : '${finding.module}.$signal: ';
+    final waived = finding.waived
+        ? 'Waived in the design'
+              '${finding.waiver.isEmpty ? '' : ' (${finding.waiver})'}: '
+        : '';
+    final mergeKey = mergeKeyOf(finding);
+    return Violation(
+      engineId: engineId,
+      ruleId: ruleIdOf(finding),
+      severity: severityOf(finding),
+      message: '$waived$subject${finding.text}',
+      location: location,
+      relatedLocations: related,
+      raw: <String, dynamic>{
+        'checkrtl.kind': finding.kind,
+        'checkrtl.severity': ?finding.severity,
+        if (finding.module.isNotEmpty) 'module': finding.module,
+        if (finding.wire.isNotEmpty) 'path': finding.wire,
+        if (finding.range.isNotEmpty) 'range': finding.range,
+        if (finding.object.isNotEmpty) 'object': finding.object,
+        if (finding.pins.isNotEmpty) 'pins': finding.pins,
+        if (finding.waived) 'waived': true,
+        if (finding.waiver.isNotEmpty) 'waiver': finding.waiver,
+        MergeKey.rawKey: ?mergeKey,
+      },
+    );
+  }
+}

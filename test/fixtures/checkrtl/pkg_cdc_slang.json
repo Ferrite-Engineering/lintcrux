@@ -1,0 +1,33 @@
+{
+  "rules": ["cdc", "cdcbus", "cdcdup", "clkdata", "clkedge", "clkgate", "looppath", "rdc", "reconv", "rstclk", "rstglitch", "rstmix", "rstsync"],
+  "summary": {"violations": 1, "waived": 0, "rules": [
+    {"rule": "cdc", "severity": "error", "description": "a signal that crosses to another clock domain without a synchronizer", "violations": 1, "waived": 0},
+    {"rule": "cdcbus", "severity": "error", "description": "bits of a bus synchronized one by one and then looked at together", "violations": 0, "waived": 0},
+    {"rule": "cdcdup", "severity": "warning", "description": "one signal synchronized into one clock in more than one place", "violations": 0, "waived": 0},
+    {"rule": "clkdata", "severity": "warning", "description": "a clock sampled as data, or a clock computed from register outputs", "violations": 0, "waived": 0},
+    {"rule": "clkedge", "severity": "warning", "description": "flip-flops on both edges of one clock in a module", "violations": 0, "waived": 0},
+    {"rule": "clkgate", "severity": "error", "description": "a clock gated by an enable that no latch holds, or that the wrong latch holds", "violations": 0, "waived": 0},
+    {"rule": "looppath", "severity": "error", "description": "a clock or an asynchronous reset that goes through a combinational loop", "violations": 0, "waived": 0},
+    {"rule": "rdc", "severity": "error", "description": "a signal that crosses to another reset domain without a synchronizer", "violations": 0, "waived": 0},
+    {"rule": "reconv", "severity": "error", "description": "signals synchronized separately from one clock domain and then combined", "violations": 0, "waived": 0},
+    {"rule": "rstclk", "severity": "error", "description": "an asynchronous set or reset that is also used as a clock", "violations": 0, "waived": 0},
+    {"rule": "rstglitch", "severity": "error", "description": "an asynchronous reset computed from two or more register outputs", "violations": 0, "waived": 0},
+    {"rule": "rstmix", "severity": "warning", "description": "one reset signal used with both polarities in a module", "violations": 0, "waived": 0},
+    {"rule": "rstsync", "severity": "error", "description": "an asynchronous reset that reaches flip-flops without a reset synchronizer of their clock", "violations": 0, "waived": 0}
+  ]},
+  "flip_flop_bits": 8,
+  "clocks": [
+    {"name": "clk_a", "bits": 4, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []},
+    {"name": "clk_b", "bits": 4, "gated_bits": 0, "divided_bits": 0, "loop_bits": 0, "memory_write_ports": 0, "dividers": [], "gate_enables": []}
+  ],
+  "unknown_clock_bits": 0,
+  "resets": [
+  ],
+  "no_reset_bits": 8,
+  "modules": [
+    {"name": "pkg_cdc", "wire_bits": 14, "nodes": 6, "unknown_direction_bits": 0}
+  ],
+  "findings": [
+    {"rule": "cdc", "severity": "error", "kind": "single_flop", "module": "pkg_cdc", "wire": "data_b", "public": true, "width": 4, "lo": 0, "hi": 3, "range": "data_b [3:0]", "array": "", "elements": 1, "bits": 4, "port": "output", "src": "pkg_cdc.sv:15.36", "source_src": "pkg_cdc.sv:17.27", "register_src": "pkg_cdc.sv:19.3", "attrs": ["src", "hdlname"], "pins": ["from clock clk_a", "to clock clk_b", "source data_a"], "waived": false, "waiver": "", "text": "register in clock clk_b captures data_a, from clock clk_a, with no synchronizer: its output leaves the module"}
+  ]
+}

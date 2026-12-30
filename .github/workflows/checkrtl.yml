@@ -1,0 +1,136 @@
+name: checkrtl plugin
+
+# Builds the checkrtl Yosys plugin (chipsalliance/uhdm2rtlil, Apache-2.0) at
+# a pinned commit against a pinned OSS CAD Suite, then runs the checkrtl
+# engine's live tests against it (test/services/engines/checkrtl/
+# checkrtl_live_test.dart). Nothing ships the plugin, so without this job
+# those tests would only ever skip: LINTCRUX_CHECKRTL_REQUIRED turns a
+# missing plugin into a failure, and a green run here is never an unrun one.
+#
+# The plugin runs only in the Yosys it was built for, so both are pinned:
+# the suite by tag and SHA-256 (the release digest), the plugin by commit.
+# The plugin needs Yosys 0.71 or later (its README); its commit
+# 8c22b051 does not build against suites from 2026-12-28 on, whose Yosys
+# headers dropped an accessor it uses.
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays, off the shared 05:00 slot.
+    - cron: '20 6 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'lib/services/engines/checkrtl/**'
+      - 'lib/services/engines/cdc/**'
+      - 'lib/services/engines/yosys/**'
+      - 'lib/services/violations/finding_merge.dart'
+      - 'lib/services/headless/**'
+      - 'test/services/engines/checkrtl/**'
+      - 'test/fixtures/checkrtl/**'
+      - 'tool/build_checkrtl_plugin.sh'
+      - '.github/workflows/checkrtl.yml'
+  pull_request:
+    paths:
+      - 'lib/services/engines/checkrtl/**'
+      - 'lib/services/engines/cdc/**'
+      - 'lib/services/engines/yosys/**'
+      - 'lib/services/violations/finding_merge.dart'
+      - 'lib/services/headless/**'
+      - 'test/services/engines/checkrtl/**'
+      - 'test/fixtures/checkrtl/**'
+      - 'tool/build_checkrtl_plugin.sh'
+      - '.github/workflows/checkrtl.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  OSS_CAD_SUITE_TAG: '2026-12-16'
+  OSS_CAD_SUITE_FILE: 'oss-cad-suite-linux-x64-20261216.tgz'
+  OSS_CAD_SUITE_SHA256: '52d40f6797973d3a07b9f3575e3298188a917503537171ba45fbaa7349e757dc'
+  CHECKRTL_COMMIT: '8c22b051c01ec2b2c998ef508f7d88abe91a363b'
+
+jobs:
+  live:
+    name: Build checkrtl, run the live tests
+    runs-on: ubuntu-latest
+    # Suite download and plugin build: about 10 minutes; tests: 2.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_PAT || github.token }}
+
+      - name: Cache OSS CAD Suite
+        id: suite-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/oss-cad-suite
+          key: oss-cad-suite-${{ env.OSS_CAD_SUITE_TAG }}-linux-x64
+
+      - name: Install OSS CAD Suite
+        if: steps.suite-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${OSS_CAD_SUITE_TAG}/${OSS_CAD_SUITE_FILE}"
+          curl --fail --location --retry 3 --output "${RUNNER_TEMP}/suite.tgz" "$url"
+          echo "${OSS_CAD_SUITE_SHA256}  ${RUNNER_TEMP}/suite.tgz" | sha256sum --check -
+          mkdir -p "${RUNNER_TEMP}/oss-cad-suite"
+          tar -xzf "${RUNNER_TEMP}/suite.tgz" -C "${RUNNER_TEMP}/oss-cad-suite"
+          rm "${RUNNER_TEMP}/suite.tgz"
+
+      - name: Cache the plugin
+        id: plugin-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/checkrtl.so
+          key: checkrtl-${{ env.CHECKRTL_COMMIT }}-${{ env.OSS_CAD_SUITE_TAG }}-${{ hashFiles('tool/build_checkrtl_plugin.sh') }}
+
+      - name: Build the plugin
+        if: steps.plugin-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          CXX: g++
+        run: |
+          set -euo pipefail
+          src="${RUNNER_TEMP}/uhdm2rtlil"
+          git init --quiet "$src"
+          git -C "$src" remote add origin https://github.com/chipsalliance/uhdm2rtlil.git
+          git -C "$src" fetch --quiet --depth 1 origin "${CHECKRTL_COMMIT}"
+          git -C "$src" checkout --quiet FETCH_HEAD
+          bash tool/build_checkrtl_plugin.sh "$src" \
+            "${RUNNER_TEMP}/oss-cad-suite/oss-cad-suite/bin" \
+            "${RUNNER_TEMP}/checkrtl.so"
+
+      - name: Report tool versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/oss-cad-suite/oss-cad-suite/bin/yosys" -V
+          echo "checkrtl ${CHECKRTL_COMMIT}"
+
+      - name: Install Flutter (pinned)
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run the checkrtl tests against the plugin
+        shell: bash
+        env:
+          LINTCRUX_CHECKRTL_PLUGIN: ${{ runner.temp }}/checkrtl.so
+          LINTCRUX_CHECKRTL_YOSYS: ${{ runner.temp }}/oss-cad-suite/oss-cad-suite/bin/yosys
+          LINTCRUX_CHECKRTL_REQUIRED: '1'
+        run: |
+          set -euo pipefail
+          flutter test test/services/engines/checkrtl/ --reporter expanded

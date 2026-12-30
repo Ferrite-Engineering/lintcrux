@@ -39,6 +39,11 @@ class CliArgsParser {
         binaryPaths[engineId] = v;
       }
     }
+    // The checkrtl engine's binary setting is its plugin file.
+    final checkrtlPlugin = results[kCheckrtlPluginOption] as String?;
+    if (checkrtlPlugin != null && checkrtlPlugin.isNotEmpty) {
+      binaryPaths['checkrtl'] = checkrtlPlugin;
+    }
 
     // `--sarif <path>` is the shorthand for `--export sarif --out <path>`.
     // Normalize it here so every downstream consumer reads one pair of
@@ -230,6 +235,9 @@ class CliArgsParser {
   /// The repeatable option naming a constraint file to check.
   static const String kConstraintsOption = 'constraints';
 
+  /// The option naming the checkrtl Yosys plugin file for this run.
+  static const String kCheckrtlPluginOption = 'checkrtl-plugin';
+
   /// The repeatable option setting one top-level parameter, `NAME=VALUE`.
   static const String kParamOption = 'param';
 
@@ -350,10 +358,20 @@ Examples:
             'Override the $id binary location for this run only. '
             'Equivalent to setting Custom in Settings → Engines but '
             'scoped to a single invocation. Honored by CI scripts.'
-            '${id == 'yosys' ? ' Also the binary the cdc engine runs.' : ''}',
+            '${id == 'yosys' ? ' Also the binary the cdc and checkrtl engines run.' : ''}',
       );
     }
     return parser
+      ..addOption(
+        kCheckrtlPluginOption,
+        valueHelp: 'checkrtl.so',
+        help:
+            'The checkrtl Yosys plugin for this run only, as Settings → '
+            'Engines → checkrtl sets it. The plugin is built for one Yosys '
+            '(0.71 or later) and runs only in that Yosys: point --yosys-path '
+            'at it. Without a plugin the checkrtl engine is off; with '
+            '--engine checkrtl and no plugin the run fails (exit 3).',
+      )
       ..addOption(
         'config',
         abbr: 'c',
@@ -378,7 +396,8 @@ Examples:
         valueHelp: 'id',
         help:
             'Run only this engine (repeatable). One of verilator, '
-            'verible, slang, yosys, ghdl, svlint, cdc, constraints. Overrides the '
+            'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl. '
+            'Overrides the '
             "project's enabledEngineIds for this invocation: the "
             'usual shape for a CI image that only installs one engine.',
       )
@@ -549,7 +568,8 @@ Examples:
             'Wall-clock budget per engine, after which the engine is killed '
             'and the run fails (exit 3). Default '
             '$kDefaultEngineTimeoutSeconds; without this option the engines '
-            'that elaborate with Yosys (yosys, cdc, constraints) get a budget '
+            'that elaborate with Yosys (yosys, cdc, constraints, checkrtl) '
+            'get a budget '
             'that grows with the size of the sources, never less. Given, it '
             'applies to every engine.',
       )

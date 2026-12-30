@@ -335,6 +335,21 @@ void main() {
       });
     });
 
+    test('--checkrtl-plugin is the checkrtl engine binary setting', () {
+      final r = parser.parse(const [
+        '--checkrtl-plugin',
+        '/opt/checkrtl/checkrtl.so',
+        '--yosys-path',
+        '/opt/oss-cad-suite/bin/yosys',
+      ]);
+      expect(r.isSuccess, isTrue);
+      expect(r.args!.engineBinaryPaths, {
+        'checkrtl': '/opt/checkrtl/checkrtl.so',
+        'yosys': '/opt/oss-cad-suite/bin/yosys',
+      });
+      expect(r.usage, contains('--checkrtl-plugin'));
+    });
+
     test('engineBinaryPaths defaults to empty when no flags provided', () {
       final r = parser.parse(const <String>[]);
       expect(r.args!.engineBinaryPaths, isEmpty);

@@ -452,6 +452,8 @@ class HeadlessRunner {
           final binaryId = binaryEngineIdFor(status.engineId);
           final pointAtIt = CliArgsParser.binaryPathEngineIds.contains(binaryId)
               ? 'point at it with --$binaryId-path, '
+              : binaryId == 'checkrtl'
+              ? 'point at it with --${CliArgsParser.kCheckrtlPluginOption}, '
               : '';
           if (args.mandatoryEngineIds.contains(status.engineId)) {
             // A mandate is the administrator's statement and

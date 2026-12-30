@@ -16,6 +16,7 @@ import 'package:lintcrux/features/settings/providers/app_settings_provider.dart'
 import 'package:lintcrux/features/settings/widgets/elaboration_time_limit_tile.dart';
 import 'package:lintcrux/features/settings/widgets/settings_section_card.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/engine_binary_ids.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 
@@ -127,6 +128,29 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
       _probeError = null;
     });
     final l10n = L10N.of(context);
+    final engine = widget.engine;
+    if (engine is CheckrtlEngine) {
+      // A plugin runs in the Yosys of the Yosys check row: probe it there,
+      // with a real run, and show the plugin's own words when it fails.
+      final result = await engine.probeConfigured(
+        plugin: config,
+        yosysBinary: ref
+            .read(appSettingsProvider)
+            .engineBinaryOverrideFor(engine.capabilities.pluginOf ?? 'yosys')
+            .toEngineBinaryConfig(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _probing = false;
+        final version = result.yosysVersion;
+        if (result.ok && version != null) {
+          _detectedVersion = version;
+        } else {
+          _probeError = result.failure ?? l10n.engineConfigBinaryProbeFailure;
+        }
+      });
+      return;
+    }
     try {
       final version = await widget.engine.detectVersion(config);
       if (!mounted) return;
@@ -156,6 +180,11 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
       ),
     );
     final notifier = ref.read(appSettingsProvider.notifier);
+    // A plugin engine (checkrtl) names a plugin file, not a program.
+    final isPlugin = widget.engine.capabilities.pluginOf != null;
+    final pathLabel = isPlugin
+        ? l10n.engineConfigPluginPathLabel
+        : l10n.engineConfigBinaryPathLabel;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -165,6 +194,13 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
             widget.engine.displayName,
             style: Theme.of(context).textTheme.titleSmall,
           ),
+          if (isPlugin) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.engineConfigPluginHelp,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 8),
           CruxSegmentedControl<EngineBinarySource>(
             semanticLabel: widget.engine.displayName,
@@ -203,19 +239,21 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
             // field and the Probe button are two focusable parts, so the row
             // does not merge them and the field names itself.
             CruxFormRow(
-              label: l10n.engineConfigBinaryPathLabel,
+              label: pathLabel,
               mergeSemantics: false,
               child: Row(
                 children: [
                   Expanded(
                     child: Semantics(
-                      label: l10n.engineConfigBinaryPathLabel,
+                      label: pathLabel,
                       child: TextField(
                         controller: _pathController,
                         decoration: InputDecoration(
-                          hintText:
-                              '/opt/${widget.engine.id}/bin/'
-                              '${widget.engine.id}',
+                          hintText: isPlugin
+                              ? '/opt/${widget.engine.id}/'
+                                    '${widget.engine.id}.so'
+                              : '/opt/${widget.engine.id}/bin/'
+                                    '${widget.engine.id}',
                         ),
                         onSubmitted: (value) {
                           notifier.setEngineBinaryOverride(

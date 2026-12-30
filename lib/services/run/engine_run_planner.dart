@@ -32,8 +32,10 @@ import 'package:meta/meta.dart';
 ///
 /// Routing rules (unchanged from the pre-extraction behavior):
 ///   - Candidate engines are [engineIdsOverride] when non-empty, else
-///     the project's `enabledEngineIds`, else every registered engine,
-///     plus every id in [mandatoryEngineIds] that selection left out.
+///     the project's `enabledEngineIds`, else every registered engine
+///     except a plugin engine with no plugin configured
+///     (`EngineCapabilities.pluginOf`), plus every id in
+///     [mandatoryEngineIds] that selection left out.
 ///   - Each engine receives only the project source files whose
 ///     effective language is in its
 ///     [EngineCapabilities.supportedLanguages].
@@ -83,7 +85,11 @@ class EngineRunPlanner {
     final selected = engineIdsOverride.isNotEmpty
         ? engineIdsOverride
         : (project.enabledEngineIds.isEmpty
-              ? registry.engineIds
+              ? <String>[
+                  for (final id in registry.engineIds)
+                    if (!_isUnconfiguredPlugin(id, registry, binaryConfigFor))
+                      id,
+                ]
               : project.enabledEngineIds);
     final addedByMandate = <String>[
       for (final id in mandatoryEngineIds)
@@ -139,6 +145,12 @@ class EngineRunPlanner {
             options: project.perEngineOptions[engine.id] ?? const {},
             projectRoot: project.rootPath,
             constraintFiles: project.constraintFiles,
+            // A plugin engine (checkrtl in Yosys) gets the host's binary
+            // setting beside its own, which names the plugin file.
+            hostBinary: switch (engine.capabilities.pluginOf) {
+              final String host => binaryConfigFor(host),
+              null => null,
+            },
           ),
           sourcesUsed: selection.sourcesUsed.length,
           sourcesTotal: selection.sourcesTotal,
@@ -152,6 +164,27 @@ class EngineRunPlanner {
       unknownEngineIds: List<String>.unmodifiable(unknown),
       addedByMandate: List<String>.unmodifiable(addedByMandate),
     );
+  }
+
+  /// Whether [engineId] is a plugin engine (`EngineCapabilities.pluginOf`)
+  /// whose binary setting names no plugin file.
+  ///
+  /// Nothing ships such a plugin, so an engine nobody configured is off: it
+  /// is left out of the default selection rather than reported unavailable
+  /// on every run of every project. A project, `--engine` or a policy that
+  /// names it still gets it, and then a missing plugin is reported.
+  static bool _isUnconfiguredPlugin(
+    String engineId,
+    EngineRegistry registry,
+    EngineBinaryConfig Function(String engineId) binaryConfigFor,
+  ) {
+    final engine = registry.get(engineId);
+    if (engine == null || engine.capabilities.pluginOf == null) return false;
+    final config = binaryConfigFor(engineId);
+    final path = config.path;
+    return config.source != EngineBinarySource.custom ||
+        path == null ||
+        path.isEmpty;
   }
 }
 

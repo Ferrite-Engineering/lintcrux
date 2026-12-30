@@ -19,6 +19,12 @@ const Map<String, String> _exempt = <String, String>{
       'so there is no engine output.txt to feed an engine parser; the checks '
       'are covered by test/services/engines/constraints/ against '
       'verification/fixtures/engines/constraints/',
+  'checkrtl':
+      'reads the JSON report the checkrtl Yosys plugin writes to a file, not '
+      'engine text output; its parser is covered by '
+      'test/services/engines/checkrtl/ against real plugin reports in '
+      'test/fixtures/checkrtl/ (tool/record_checkrtl_fixtures.sh), and the '
+      'live test runs the real plugin in .github/workflows/checkrtl.yml',
 };
 
 /// Static guardrail: every engine in the shipped

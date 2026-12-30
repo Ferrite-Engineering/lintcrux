@@ -31,7 +31,10 @@ set.
 
 The engines are the ones on `PATH`. The server offers no way to name another
 engine binary, to write an export or a baseline, or to tolerate a missing
-engine: a person does those from the command line.
+engine: a person does those from the command line. The `checkrtl` engine is
+a Yosys plugin that a person builds and names (`--checkrtl-plugin`, or
+Settings > Engines > checkrtl in the desktop app), so over the server it does
+not run unless a project names it, and then it is reported missing.
 
 LintCrux Pro's command line, `lintcrux_pro`, serves the same three tools, with
 the same inputs:

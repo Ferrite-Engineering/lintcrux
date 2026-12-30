@@ -41,6 +41,13 @@ Uri? bundledRuleHelpUri(String engineId, String localRuleId) {
     'constraints' => Uri.parse(
       'https://docs.lintcrux.app/pin-constraints/#$id',
     ),
+    // The plugin's own rule table, at the commit the database was taken
+    // from.
+    'checkrtl' => Uri.parse(
+      'https://github.com/chipsalliance/uhdm2rtlil/blob/'
+      '8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/'
+      'rules.md#$id',
+    ),
     _ => null,
   };
 }

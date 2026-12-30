@@ -1,0 +1,74 @@
+
+ /----------------------------------------------------------------------------\
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2026  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+ \----------------------------------------------------------------------------/
+ Yosys 0.72+19 (git sha1 d7ebcc3a7, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)
+
+-- Running command `read_verilog cdc_two_flop.v; hierarchy -check -top cdc_two_flop; checkrtl_models; checkrtl -rule clocks -all -max-violations 0 -json cdc_two_flop.json' --
+
+1. Executing Verilog-2005 frontend: cdc_two_flop.v
+Parsing Verilog input from `cdc_two_flop.v' to AST representation.
+Generating RTLIL representation for module `\cdc_two_flop'.
+Successfully finished Verilog frontend.
+
+2. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1. Analyzing design hierarchy..
+Top module:  \cdc_two_flop
+
+2.2. Analyzing design hierarchy..
+Top module:  \cdc_two_flop
+Removed 0 unused modules.
+
+3. Executing CHECKRTL_MODELS pass (models of black boxes, for checkrtl).
+  0 black boxes given a model.
+
+4. Executing CHECKRTL pass (structural checks on RTLIL).
+
+Phase 1: building the design graph.
+  1 module (1 top), 7 wire bits, 6 cells, processes and ports, 2 combinational arcs.
+
+Phase 2: combinational loop analysis.
+  0 combinational loops in 0 modules.
+
+Phase 3: clock and reset tracing.
+  1 instance, 2 flip-flop bits, 2 clock domains, 0 asynchronous and 0 synchronous resets.
+
+Phase 4: checks.
+Checking module cdc_two_flop (7 wire bits, 6 graph nodes)...
+
+==== checkrtl report ====
+
+Clocks: 2 domains, 2 flip-flop bits
+  clk_a                        1 flip-flop bit (1 on the clock itself)
+  clk_b                        1 flip-flop bit (1 on the clock itself)
+
+Resets: 0 asynchronous, 0 synchronous
+  (no reset)                   2 flip-flop bits
+
+Violations: 1
+
+  cdc: a signal that crosses to another clock domain without a synchronizer
+    1. cdc_two_flop.q  [single_flop]  cdc_two_flop.v:10.17-10.18
+        register in clock clk_b captures a_q, from clock clk_a, with no synchronizer: its output
+        leaves the module
+        from a_q  cdc_two_flop.v:12.7-12.10
+
+Summary
+  rule           violations   waived
+  cdc                     1        0
+  total                   1        0
+  no violation of: cdcbus, cdcdup, clkdata, clkedge, clkgate, looppath, rdc, reconv, rstclk,
+  rstglitch, rstmix, rstsync
+==== end of checkrtl report ====
+
+Warning: checkrtl: 1 violation.
+
+checkrtl resources: 0.00 s, peak memory of the process 0 MB
+
+Warnings: 1 unique messages, 1 total
+End of script. Logfile hash: 93a5d4de40, time: 0.01s, user: 0.01s, system: 0.01s, MEM: 17.19 MB peak
+Yosys 0.72+19 (git sha1 d7ebcc3a7, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)
+Time spent: 44% 2x read_verilog (0 sec), 43% 1x checkrtl (0 sec), ...

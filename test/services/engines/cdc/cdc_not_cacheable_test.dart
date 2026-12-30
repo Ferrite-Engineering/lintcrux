@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/default_engine_registry.dart';
 
@@ -42,6 +43,12 @@ void main() {
     expect(ConstraintsEngine().capabilities.cacheable, isFalse);
   });
 
+  test('the checkrtl engine declares itself non-cacheable', () {
+    // Its plugin file is not a source and its build is not in the key: a
+    // rebuilt plugin would replay the old plugin's answer.
+    expect(CheckrtlEngine().capabilities.cacheable, isFalse);
+  });
+
   test('the engines that ARE cacheable are the binary-backed ones', () {
     // The complement, so the flag does not quietly spread. Every other engine
     // is a versioned external binary reading only the files it is handed,
@@ -51,7 +58,9 @@ void main() {
       final cacheable = registry.get(id)!.capabilities.cacheable;
       expect(
         cacheable,
-        const {'cdc', 'constraints'}.contains(id) ? isFalse : isTrue,
+        const {'cdc', 'constraints', 'checkrtl'}.contains(id)
+            ? isFalse
+            : isTrue,
         reason:
             '`$id` cacheable=$cacheable — if this engine grew an input outside '
             'sourceFiles, or moved its analysis in-process, the cache key no '

@@ -204,13 +204,14 @@ void main() {
   });
 
   group('the engines that elaborate with Yosys say so', () {
-    test('yosys, cdc and constraints, and no other registered engine', () {
+    test('yosys, cdc, constraints and checkrtl, and no other registered '
+        'engine', () {
       final registry = defaultEngineRegistry();
       final yosysBacked = <String>{
         for (final e in registry.engines)
           if (e.capabilities.elaboratesWithYosys) e.id,
       };
-      expect(yosysBacked, <String>{'yosys', 'cdc', 'constraints'});
+      expect(yosysBacked, <String>{'yosys', 'cdc', 'constraints', 'checkrtl'});
       expect(YosysCheckEngine().capabilities.elaboratesWithYosys, isTrue);
       expect(CdcEngine().capabilities.elaboratesWithYosys, isTrue);
       expect(ConstraintsEngine().capabilities.elaboratesWithYosys, isTrue);

@@ -17,6 +17,7 @@ void main() {
       'svlint',
       'cdc',
       'constraints',
+      'checkrtl',
     ]);
   });
 
