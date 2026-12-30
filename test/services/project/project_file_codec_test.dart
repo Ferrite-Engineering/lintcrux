@@ -491,6 +491,36 @@ void main() {
       });
     });
 
+    group('gate-level inputs', () {
+      test('round-trip unchanged', () {
+        const project = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          dontUseCellLists: <String>['pdk/drc_exclude.cells'],
+          tieCells: <String>['MYTIE*'],
+          supplyNets: <String>['VCCIO', 'VDD?'],
+        );
+        final decoded = codec.decode(codec.encode(project));
+        expect(decoded.dontUseCellLists, project.dontUseCellLists);
+        expect(decoded.tieCells, project.tieCells);
+        expect(decoded.supplyNets, project.supplyNets);
+        expect(decoded, project);
+        expect(decoded.hashCode, project.hashCode);
+        expect(decoded, isNot(project.copyWith(supplyNets: <String>[])));
+      });
+
+      test('a project without them encodes without the keys', () {
+        const project = LintProject(name: 'p', rootPath: '/r');
+        final text = codec.encode(project);
+        expect(text, isNot(contains('dontUseCellLists')));
+        expect(text, isNot(contains('tieCells')));
+        expect(text, isNot(contains('supplyNets')));
+        final decoded = codec.decode(text);
+        expect(decoded.dontUseCellLists, isEmpty);
+        expect(decoded.supplyNets, isEmpty);
+      });
+    });
+
     test('decode rejects a constraintFiles that is not a list of strings', () {
       expect(
         () => codec.decode(

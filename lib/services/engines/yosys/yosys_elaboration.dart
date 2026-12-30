@@ -90,6 +90,12 @@ final class DesignElaborationFailed extends DesignElaboration {
 /// instead of failing (`YosysRunRequest.allowUndefinedModules`). The
 /// built-in reader honours it; yosys-slang still refuses an unknown module.
 ///
+/// [libertyFiles] are read before the sources, each with
+/// `read_liberty -lib` (`YosysRunRequest.libertyFiles`), so a gate-level
+/// netlist's cells are black boxes `hierarchy -check` accepts. Yosys reads
+/// only their signal pins: a netlist that connects a `pg_pin` fails
+/// `hierarchy -check` with "does not have a port named".
+///
 /// Throws the engine exception [yosysRunException] builds for every outcome
 /// that says nothing about the design.
 Future<DesignElaboration> elaborateDesign(
@@ -103,6 +109,7 @@ Future<DesignElaboration> elaborateDesign(
   List<String> slangOptions = const <String>[],
   bool keepNetlist = false,
   bool allowUndefinedModules = false,
+  List<String> libertyFiles = const <String>[],
 }) async {
   final executable = yosysExecutableFor(
     request.binary,
@@ -126,6 +133,7 @@ Future<DesignElaboration> elaborateDesign(
     slangOptions: slangOptions,
     parameters: request.parameters,
     allowUndefinedModules: allowUndefinedModules,
+    libertyFiles: libertyFiles,
   );
   final result = keepNetlist
       ? await runner.runKeepingJson(yosysRequest)

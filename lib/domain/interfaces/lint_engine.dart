@@ -103,6 +103,9 @@ class LintRunRequest {
     this.hostBinary,
     this.testModePins = const <String, int>{},
     this.libertyGroups = const <String, List<String>>{},
+    this.dontUseCellLists = const <String>[],
+    this.tieCells = const <String>[],
+    this.supplyNets = const <String>[],
   });
 
   /// Liberty files as absolute paths, by library group: group name to the
@@ -111,9 +114,26 @@ class LintRunRequest {
   /// `libertyFiles` and `--liberty` form the group `default`;
   /// `libertyGroups` and `--liberty-group` the rest.
   ///
-  /// Only the `liberty` engine reads them, and it compares files only
-  /// within one group. They are not sources: no language router sees them.
+  /// The `liberty` engine checks them, comparing files only within one
+  /// group; the `gatelevel` engine reads their cells, and the `yosys` engine
+  /// reads them as black boxes before the sources. They are not sources: no
+  /// language router sees them.
   final Map<String, List<String>> libertyGroups;
+
+  /// Cell list files (one name or `*`/`?` glob per line, `#` comments) whose
+  /// cells the `gatelevel` engine reports as `dont_use`, as absolute paths
+  /// (`LintProject.dontUseCellLists` with any `--dont-use-list` on top).
+  final List<String> dontUseCellLists;
+
+  /// Cell names and globs the `gatelevel` engine treats as tie cells besides
+  /// the ones whose Liberty function is a constant (`LintProject.tieCells`
+  /// with any `--tie-cell` on top).
+  final List<String> tieCells;
+
+  /// Net names and globs the `gatelevel` engine treats as supply nets
+  /// besides the Liberty `pg_pin` names (`LintProject.supplyNets` with any
+  /// `--supply-net` on top).
+  final List<String> supplyNets;
 
   /// Every Liberty file of every group, in group order, each once.
   List<String> get libertyFiles {
@@ -228,9 +248,15 @@ class LintRunRequest {
     EngineBinaryConfig? hostBinary,
     Map<String, int>? testModePins,
     Map<String, List<String>>? libertyGroups,
+    List<String>? dontUseCellLists,
+    List<String>? tieCells,
+    List<String>? supplyNets,
   }) {
     return LintRunRequest(
       libertyGroups: libertyGroups ?? this.libertyGroups,
+      dontUseCellLists: dontUseCellLists ?? this.dontUseCellLists,
+      tieCells: tieCells ?? this.tieCells,
+      supplyNets: supplyNets ?? this.supplyNets,
       hostBinary: hostBinary ?? this.hostBinary,
       testModePins: testModePins ?? this.testModePins,
       constraintFiles: constraintFiles ?? this.constraintFiles,
@@ -400,7 +426,20 @@ class EngineCapabilities {
     this.pluginOf,
     this.runsOnlyWithEnabledRules = false,
     this.readsLibertyFiles = false,
+    this.needsLibertyFiles = false,
   });
+
+  /// Whether the engine checks the sources against the run's Liberty files
+  /// and has nothing to do without them (the `gatelevel` engine).
+  ///
+  /// `EngineRunPlanner` selects such an engine as it does one that
+  /// [readsLibertyFiles]: it joins the selection when the project or the
+  /// command line names Liberty files, whether or not `enabledEngineIds`
+  /// names it, and is left out of the plan when none is named (and reported
+  /// in `EngineRunPlan.enginesWithoutLibertyFiles` when it was named
+  /// explicitly). Unlike that engine it receives the sources the language
+  /// router gives it, as every other engine does, beside the Liberty groups.
+  final bool needsLibertyFiles;
 
   /// Whether the engine checks the run's Liberty files
   /// ([LintRunRequest.libertyGroups]) and reads no source file (the

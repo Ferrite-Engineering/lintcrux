@@ -26,6 +26,7 @@ import 'package:path/path.dart' as p;
 /// hierarchies). This adapter runs a tightly-scoped Yosys script:
 ///
 /// ```text
+/// read_liberty -lib … (the run's Liberty files, when it names any)
 /// read_verilog … (sources, +incdir+, +define+ translation)
 /// hierarchy -check -top <top>
 /// check -assert
@@ -181,6 +182,10 @@ class YosysCheckEngine implements LintEngine {
           parameters: request.parameters,
           frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
           slangOptions: slang ? slangOptions : const <String>[],
+          // A gate-level netlist's cells, as black boxes, so `hierarchy
+          // -check` knows them and `check` sees which pins drive. The cache
+          // key covers these files (`CacheFingerprint.configFilesOf`).
+          libertyFiles: request.libertyFiles,
         ),
       );
 

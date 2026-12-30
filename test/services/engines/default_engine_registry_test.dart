@@ -20,6 +20,7 @@ void main() {
       'checkrtl',
       'netlist',
       'liberty',
+      'gatelevel',
     ]);
   });
 

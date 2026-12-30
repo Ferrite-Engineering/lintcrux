@@ -95,11 +95,15 @@ void main() {
       '/repo/ss.lib',
       '/repo/sram.lib',
     ]);
-    // The source engine sees no Liberty files.
+    // A source engine gets the same groups beside its sources (the yosys
+    // engine reads the files as black boxes, the gatelevel engine checks the
+    // netlist against them); one that does not read them ignores them, and
+    // only the yosys engine's cache key covers them.
     final verilator = plan.pairs.singleWhere(
       (p) => p.engine.id == 'verilator',
     );
-    expect(verilator.request.libertyGroups, isEmpty);
+    expect(verilator.request.sourceFiles, <String>['/repo/top.sv']);
+    expect(verilator.request.libertyGroups, liberty.request.libertyGroups);
   });
 
   test('a library check with no sources plans only the liberty engine', () {

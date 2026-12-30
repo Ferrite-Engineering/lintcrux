@@ -270,6 +270,77 @@ void main() {
       final slang = CacheFingerprint.configOf(request(), engineId: 'slang');
       expect(slang, CacheFingerprint.configOf(request()));
     });
+
+    // The Yosys check reads the run's Liberty files before the sources.
+    group('the yosys key and Liberty files', () {
+      LintRunRequest withLiberty(Map<String, List<String>> groups) =>
+          request().copyWith(libertyGroups: groups);
+
+      test('a run with no Liberty file keeps the key it had', () {
+        // Before Liberty files existed the Yosys key was the engine-neutral
+        // one: no config files, no parser revision.
+        expect(
+          CacheFingerprint.configOf(request(), engineId: 'yosys'),
+          CacheFingerprint.configOf(request()),
+        );
+        expect(
+          CacheFingerprint.configOf(
+            withLiberty(const <String, List<String>>{}),
+            engineId: 'yosys',
+          ),
+          CacheFingerprint.configOf(request()),
+        );
+      });
+
+      test('adding a Liberty file changes the key, and editing it does', () {
+        final lib = File('${root.path}/cells.lib')..writeAsStringSync('a');
+        final groups = <String, List<String>>{
+          'default': <String>[lib.path],
+        };
+        final without = CacheFingerprint.configOf(request(), engineId: 'yosys');
+        final first = CacheFingerprint.configOf(
+          withLiberty(groups),
+          engineId: 'yosys',
+        );
+        expect(first, isNot(without));
+        lib.writeAsStringSync('b');
+        expect(
+          CacheFingerprint.configOf(withLiberty(groups), engineId: 'yosys'),
+          isNot(first),
+        );
+      });
+
+      test('group names stay out of the key; files enter once', () {
+        final lib = File('${root.path}/cells.lib')..writeAsStringSync('a');
+        final sram = File('${root.path}/sram.lib')..writeAsStringSync('s');
+        final one = CacheFingerprint.configOf(
+          withLiberty(<String, List<String>>{
+            'default': <String>[lib.path, sram.path],
+          }),
+          engineId: 'yosys',
+        );
+        final two = CacheFingerprint.configOf(
+          withLiberty(<String, List<String>>{
+            'std': <String>[lib.path],
+            'macro': <String>[sram.path, lib.path],
+          }),
+          engineId: 'yosys',
+        );
+        expect(two, one);
+      });
+
+      test('other engines do not see the Liberty files', () {
+        final lib = File('${root.path}/cells.lib')..writeAsStringSync('a');
+        final req = withLiberty(<String, List<String>>{
+          'default': <String>[lib.path],
+        });
+        expect(
+          CacheFingerprint.configOf(req, engineId: 'slang'),
+          CacheFingerprint.configOf(request(), engineId: 'slang'),
+        );
+        expect(CacheFingerprint.configFilesOf('cdc', req), isEmpty);
+      });
+    });
   });
 
   group('parser revision', () {

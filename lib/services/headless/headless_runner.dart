@@ -322,6 +322,47 @@ class HeadlessRunner {
       );
     }
 
+    // ── 2b''. Add --dont-use-list, --tie-cell, --supply-net ────────
+    // The gatelevel engine's inputs, on top of the project's own. A cell
+    // list that does not exist is a mis-wired command line: run without it,
+    // the cells it names would pass unreported.
+    if (args.dontUseCellLists.isNotEmpty ||
+        args.tieCells.isNotEmpty ||
+        args.supplyNets.isNotEmpty) {
+      final lists = <String>[
+        for (final f in args.dontUseCellLists) p.normalize(p.absolute(f)),
+      ];
+      final missing = <String>[
+        for (final f in lists)
+          if (!File(f).existsSync()) f,
+      ];
+      if (missing.isNotEmpty) {
+        final problems = <String>[
+          for (final f in missing) 'Cell list not found: $f',
+        ];
+        return HeadlessRunResult.failed(
+          code: CliExitCode.usage,
+          problems: problems,
+          failures: <HeadlessFailure>[
+            for (final problem in problems)
+              HeadlessFailure(HeadlessFailureKind.usage, 'usage', problem),
+          ],
+          project: project,
+          projectFilePath: projectFilePath,
+        );
+      }
+      List<String> merged(List<String> theirs, List<String> ours) => <String>[
+        ...theirs,
+        for (final value in ours)
+          if (!theirs.contains(value)) value,
+      ];
+      project = project.copyWith(
+        dontUseCellLists: merged(project.dontUseCellLists, lists),
+        tieCells: merged(project.tieCells, args.tieCells),
+        supplyNets: merged(project.supplyNets, args.supplyNets),
+      );
+    }
+
     // ── 2c. Add --param ────────────────────────────────────────────
     // On top of the project's own parameters: one project file, one CI job
     // per configuration of a parameterised core.

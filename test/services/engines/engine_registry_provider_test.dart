@@ -7,6 +7,7 @@ import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
+import 'package:lintcrux/services/engines/gatelevel/gate_level_engine.dart';
 import 'package:lintcrux/services/engines/ghdl/ghdl_engine.dart';
 import 'package:lintcrux/services/engines/liberty/liberty_engine.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
@@ -19,8 +20,8 @@ import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
 void main() {
   group('engineRegistryProvider', () {
     test('default binding registers Verilator, Verible, Slang, '
-        'Yosys, GHDL, Svlint, CDC, Constraints, checkrtl, Netlist and '
-        'Liberty', () {
+        'Yosys, GHDL, Svlint, CDC, Constraints, checkrtl, Netlist, '
+        'Liberty and Gate-level', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final registry = container.read(engineRegistryProvider);
@@ -36,6 +37,7 @@ void main() {
         'checkrtl',
         'netlist',
         'liberty',
+        'gatelevel',
       ]);
       expect(registry.get('verilator'), isA<VerilatorEngine>());
       expect(registry.get('verible'), isA<VeribleEngine>());
@@ -48,6 +50,7 @@ void main() {
       expect(registry.get('checkrtl'), isA<CheckrtlEngine>());
       expect(registry.get('netlist'), isA<NetlistEngine>());
       expect(registry.get('liberty'), isA<LibertyEngine>());
+      expect(registry.get('gatelevel'), isA<GateLevelEngine>());
     });
   });
 }

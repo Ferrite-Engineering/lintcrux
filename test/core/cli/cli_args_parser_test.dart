@@ -237,6 +237,56 @@ void main() {
       });
     });
 
+    group('--dont-use-list, --tie-cell and --supply-net', () {
+      test('are empty by default', () {
+        final args = parser.parse(const []).args!;
+        expect(args.dontUseCellLists, isEmpty);
+        expect(args.tieCells, isEmpty);
+        expect(args.supplyNets, isEmpty);
+      });
+
+      test('repeat, keep their order and do not split on commas', () {
+        final r = parser.parse(const [
+          '--dont-use-list',
+          'drc_exclude.cells',
+          '--dont-use-list',
+          'a,b.cells',
+          '--tie-cell',
+          'MYTIE*',
+          '--supply-net',
+          'VCCIO',
+          '--supply-net',
+          'VDD?',
+          'top.v',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.dontUseCellLists, <String>[
+          'drc_exclude.cells',
+          'a,b.cells',
+        ]);
+        expect(r.args!.tieCells, <String>['MYTIE*']);
+        expect(r.args!.supplyNets, <String>['VCCIO', 'VDD?']);
+        expect(r.args!.paths, <String>['top.v']);
+      });
+
+      test('take part in equality', () {
+        final a = parser.parse(const ['--supply-net', 'VCCIO']).args!;
+        final b = parser.parse(const ['--supply-net', 'VCCIO']).args!;
+        final c = parser.parse(const ['--supply-net', 'VDDIO']).args!;
+        expect(a, b);
+        expect(a.hashCode, b.hashCode);
+        expect(a, isNot(c));
+        expect(a.copyWith(tieCells: <String>['T']).supplyNets, ['VCCIO']);
+      });
+
+      test('are documented, and gatelevel is an engine id', () {
+        expect(parser.usage, contains('--dont-use-list'));
+        expect(parser.usage, contains('--tie-cell'));
+        expect(parser.usage, contains('--supply-net'));
+        expect(parser.usage, contains('gatelevel'));
+      });
+    });
+
     group('--sarif-root', () {
       test('is absent by default, leaving the writer its own detection', () {
         expect(parser.parse(const []).args!.sarifRoot, isNull);

@@ -14,6 +14,8 @@ import 'package:meta/meta.dart';
 ///          [--baseline <file>] [--exit-code] [--fail-on-new-violations]
 ///          [--constraints <file>]... [--cdc-strict]
 ///          [--liberty <file>]... [--liberty-group <name>=<file>]...
+///          [--dont-use-list <file>]... [--tie-cell <cell>]...
+///          [--supply-net <net>]...
 ///          [--test-mode <port>[=0|1]]...
 ///          [--cdc-async-input <port>]...
 ///          [--allow-missing-engines] [--quiet] [--help] [--version]
@@ -76,6 +78,9 @@ class CliArgs {
     this.cdcAsyncInputs = const <String>[],
     this.libertyFiles = const <String>[],
     this.libertyGroups = const <String, List<String>>{},
+    this.dontUseCellLists = const <String>[],
+    this.tieCells = const <String>[],
+    this.supplyNets = const <String>[],
   });
 
   /// Empty/default args — equivalent to `lintcrux` with no flags.
@@ -329,6 +334,18 @@ class CliArgs {
   /// for this run.
   final Map<String, List<String>> libertyGroups;
 
+  /// Cell list files supplied by repeating `--dont-use-list <file>`, added to
+  /// the project's `dontUseCellLists` for this run.
+  final List<String> dontUseCellLists;
+
+  /// Cells supplied by repeating `--tie-cell <cell>`, added to the project's
+  /// `tieCells` for this run.
+  final List<String> tieCells;
+
+  /// Nets supplied by repeating `--supply-net <net>`, added to the project's
+  /// `supplyNets` for this run.
+  final List<String> supplyNets;
+
   /// Returns a copy with overridden fields.
   CliArgs copyWith({
     List<String>? paths,
@@ -366,8 +383,14 @@ class CliArgs {
     List<String>? cdcAsyncInputs,
     List<String>? libertyFiles,
     Map<String, List<String>>? libertyGroups,
+    List<String>? dontUseCellLists,
+    List<String>? tieCells,
+    List<String>? supplyNets,
   }) {
     return CliArgs(
+      dontUseCellLists: dontUseCellLists ?? this.dontUseCellLists,
+      tieCells: tieCells ?? this.tieCells,
+      supplyNets: supplyNets ?? this.supplyNets,
       libertyFiles: libertyFiles ?? this.libertyFiles,
       libertyGroups: libertyGroups ?? this.libertyGroups,
       testModePins: testModePins ?? this.testModePins,
@@ -472,6 +495,16 @@ class CliArgs {
         if (theirs[i] != entry.value[i]) return false;
       }
     }
+    for (final (mine, theirs) in <(List<String>, List<String>)>[
+      (dontUseCellLists, other.dontUseCellLists),
+      (tieCells, other.tieCells),
+      (supplyNets, other.supplyNets),
+    ]) {
+      if (mine.length != theirs.length) return false;
+      for (var i = 0; i < mine.length; i++) {
+        if (mine[i] != theirs[i]) return false;
+      }
+    }
     if (other.engineIds.length != engineIds.length) return false;
     for (var i = 0; i < engineIds.length; i++) {
       if (other.engineIds[i] != engineIds[i]) return false;
@@ -535,6 +568,9 @@ class CliArgs {
             testModePins.entries.map((e) => Object.hash(e.key, e.value)),
           ),
           Object.hashAll(cdcAsyncInputs),
+          Object.hashAll(dontUseCellLists),
+          Object.hashAll(tieCells),
+          Object.hashAll(supplyNets),
         ),
       ),
       Object.hashAll(engineIds),
@@ -558,5 +594,6 @@ class CliArgs {
       'parameters: $parameters, cdcStrict: $cdcStrict, '
       'testModePins: $testModePins, '
       'cdcAsyncInputs: $cdcAsyncInputs, liberty: $libertyFiles, '
-      'libertyGroups: $libertyGroups)';
+      'libertyGroups: $libertyGroups, dontUseLists: $dontUseCellLists, '
+      'tieCells: $tieCells, supplyNets: $supplyNets)';
 }

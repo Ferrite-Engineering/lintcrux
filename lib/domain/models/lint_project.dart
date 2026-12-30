@@ -45,6 +45,9 @@ class LintProject {
     this.projectId,
     this.libertyFiles = const <String>[],
     this.libertyGroups = const <String, List<String>>{},
+    this.dontUseCellLists = const <String>[],
+    this.tieCells = const <String>[],
+    this.supplyNets = const <String>[],
   });
 
   /// Human-readable project name. Surfaced in the title bar and the
@@ -183,6 +186,22 @@ class LintProject {
   /// two libraries are compared only when the project says they are one.
   final Map<String, List<String>> libertyGroups;
 
+  /// Cell list files whose cells the `gatelevel` engine reports as
+  /// `dont_use` besides the ones Liberty marks (the `dontUseCellLists` key
+  /// of the `.lintcrux` file): one name or `*`/`?` glob per line, `#`
+  /// comments, the format of sky130's `drc_exclude.cells`. None is applied
+  /// unless named. Older `.lintcrux` files load with the empty default.
+  final List<String> dontUseCellLists;
+
+  /// Cell names and globs the `gatelevel` engine treats as tie cells besides
+  /// the ones with a constant Liberty output function (the `tieCells` key).
+  final List<String> tieCells;
+
+  /// Net names and globs the `gatelevel` engine treats as supply nets besides
+  /// every Liberty `pg_pin` name (the `supplyNets` key), for rails such as
+  /// `VCCIO` that no cell names.
+  final List<String> supplyNets;
+
   /// The name of the group [libertyFiles] form.
   static const String defaultLibertyGroup = 'default';
 
@@ -247,8 +266,14 @@ class LintProject {
     String? projectId,
     List<String>? libertyFiles,
     Map<String, List<String>>? libertyGroups,
+    List<String>? dontUseCellLists,
+    List<String>? tieCells,
+    List<String>? supplyNets,
   }) {
     return LintProject(
+      dontUseCellLists: dontUseCellLists ?? this.dontUseCellLists,
+      tieCells: tieCells ?? this.tieCells,
+      supplyNets: supplyNets ?? this.supplyNets,
       name: name ?? this.name,
       rootPath: rootPath ?? this.rootPath,
       sourceFiles: sourceFiles ?? this.sourceFiles,
@@ -295,7 +320,10 @@ class LintProject {
         _mapEq(other.testModePins, testModePins) &&
         other.projectId == projectId &&
         _listEq(other.libertyFiles, libertyFiles) &&
-        _groupsEq(other.libertyGroups, libertyGroups);
+        _groupsEq(other.libertyGroups, libertyGroups) &&
+        _listEq(other.dontUseCellLists, dontUseCellLists) &&
+        _listEq(other.tieCells, tieCells) &&
+        _listEq(other.supplyNets, supplyNets);
   }
 
   @override
@@ -333,7 +361,13 @@ class LintProject {
       Object.hashAll(constraintFiles),
       hashMap(testModePins),
       projectId,
-      Object.hashAll(libertyFiles),
+      // Object.hash takes at most 20 values: the gate-level inputs share one.
+      Object.hash(
+        Object.hashAll(libertyFiles),
+        Object.hashAll(dontUseCellLists),
+        Object.hashAll(tieCells),
+        Object.hashAll(supplyNets),
+      ),
       Object.hashAll(
         libertyGroups.entries.expand(
           (e) => <Object?>[e.key, Object.hashAll(e.value)],

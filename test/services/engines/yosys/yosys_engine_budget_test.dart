@@ -205,8 +205,8 @@ void main() {
 
   group('the engines that elaborate with Yosys say so', () {
     test(
-      'yosys, cdc, constraints, checkrtl and netlist, and no other registered '
-      'engine',
+      'yosys, cdc, constraints, checkrtl, netlist and gatelevel, and no other '
+      'registered engine',
       () {
         final registry = defaultEngineRegistry();
         final yosysBacked = <String>{
@@ -219,6 +219,7 @@ void main() {
           'constraints',
           'checkrtl',
           'netlist',
+          'gatelevel',
         });
         expect(YosysCheckEngine().capabilities.elaboratesWithYosys, isTrue);
         expect(CdcEngine().capabilities.elaboratesWithYosys, isTrue);

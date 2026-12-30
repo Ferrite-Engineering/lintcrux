@@ -146,6 +146,24 @@ class ProjectConfigOverlay {
         },
       );
     }
+    if (overlay.containsKey('dontUseCellLists')) {
+      out = out.copyWith(
+        dontUseCellLists: _stringList(
+          overlay['dontUseCellLists'],
+          'dontUseCellLists',
+        ).map((f) => _abs(base, f)).toList(growable: false),
+      );
+    }
+    if (overlay.containsKey('tieCells')) {
+      out = out.copyWith(
+        tieCells: _stringList(overlay['tieCells'], 'tieCells'),
+      );
+    }
+    if (overlay.containsKey('supplyNets')) {
+      out = out.copyWith(
+        supplyNets: _stringList(overlay['supplyNets'], 'supplyNets'),
+      );
+    }
     if (overlay.containsKey('includePaths')) {
       out = out.copyWith(
         includePaths: _stringList(
@@ -213,6 +231,9 @@ class ProjectConfigOverlay {
     'constraintFiles',
     'libertyFiles',
     'libertyGroups',
+    'dontUseCellLists',
+    'tieCells',
+    'supplyNets',
     'includePaths',
     'defines',
     'topModule',

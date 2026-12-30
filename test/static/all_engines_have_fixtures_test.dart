@@ -35,6 +35,12 @@ const Map<String, String> _exempt = <String, String>{
       'text output to capture; its checks are covered by '
       'test/services/engines/liberty/ against the hand-written libraries in '
       'test/fixtures/liberty/',
+  'gatelevel':
+      'reads a Yosys netlist over Liberty cells, not engine text output, so '
+      'there is no output.txt to capture; its checks are covered by '
+      'test/services/engines/gatelevel/ against the hand-written netlist and '
+      'cells in test/fixtures/gate_level/ and the netlist Yosys wrote for '
+      'them',
 };
 
 /// Static guardrail: every engine in the shipped

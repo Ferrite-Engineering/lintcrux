@@ -154,6 +154,7 @@ abstract final class FindingMerge {
     'netlist',
     'constraints',
     'liberty',
+    'gatelevel',
   ];
 
   /// The order in which engines' findings are kept: [firstPartyPrecedence]

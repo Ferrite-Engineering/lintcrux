@@ -6,6 +6,7 @@ import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/default_engine_registry.dart';
+import 'package:lintcrux/services/engines/gatelevel/gate_level_engine.dart';
 import 'package:lintcrux/services/engines/liberty/liberty_engine.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
 
@@ -63,6 +64,12 @@ void main() {
     expect(LibertyEngine().capabilities.cacheable, isFalse);
   });
 
+  test('the gatelevel engine declares itself non-cacheable', () {
+    // It reads Liberty files and cell lists, which are not source files, and
+    // its checks are Dart in this repository.
+    expect(GateLevelEngine().capabilities.cacheable, isFalse);
+  });
+
   test('the engines that ARE cacheable are the binary-backed ones', () {
     // The complement, so the flag does not quietly spread. Every other engine
     // is a versioned external binary reading only the files it is handed,
@@ -78,6 +85,7 @@ void main() {
               'checkrtl',
               'netlist',
               'liberty',
+              'gatelevel',
             }.contains(id)
             ? isFalse
             : isTrue,

@@ -385,6 +385,7 @@ const List<String> kLintcruxEngineTokens = <String>[
   'checkrtl',
   'netlist',
   'liberty',
+  'gatelevel',
   'custom',
   'other',
 ];
@@ -417,6 +418,7 @@ String telemetryEngineToken(String engineId) => switch (engineId) {
   'checkrtl' => 'checkrtl',
   'netlist' => 'netlist',
   'liberty' => 'liberty',
+  'gatelevel' => 'gatelevel',
   'custom' => 'custom',
   _ => 'other',
 };

@@ -59,16 +59,17 @@ void main() {
       }
     }
     expect(kBundledRuleSummaries, expected);
-    // Every `cdc`, `constraints`, `netlist` and `liberty` rule has one, and so
-    // does the one note LintCrux writes in svlint's namespace; no third-party
-    // rule does.
+    // Every `cdc`, `constraints`, `netlist`, `liberty` and `gatelevel` rule has
+    // one, and so does the one note LintCrux writes in svlint's namespace; no
+    // third-party rule does.
     for (final id in kBundledRuleSeverities.keys) {
       final firstParty =
           id.startsWith('cdc/') ||
           id.startsWith('constraints/') ||
           id == ParseLimitation.ruleId ||
           id.startsWith('netlist/') ||
-          id.startsWith('liberty/');
+          id.startsWith('liberty/') ||
+          id.startsWith('gatelevel/');
       expect(kBundledRuleSummaries.containsKey(id), firstParty, reason: id);
     }
     for (final summary in kBundledRuleSummaries.values) {

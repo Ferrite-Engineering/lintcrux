@@ -79,6 +79,25 @@ void main() {
       });
     });
 
+    test('dont_use cell lists resolve against the project file directory', () {
+      final resolved = resolveProjectPaths(
+        projectWith().copyWith(
+          dontUseCellLists: <String>['pdk/drc_exclude.cells', '/abs/no.cells'],
+          tieCells: <String>['TIE*'],
+          supplyNets: <String>['VCCIO'],
+        ),
+        posixDir,
+        pathContext: posix,
+      );
+      expect(resolved.dontUseCellLists, <String>[
+        '$posixDir/pdk/drc_exclude.cells',
+        '/abs/no.cells',
+      ]);
+      // Cell and net names are not paths.
+      expect(resolved.tieCells, <String>['TIE*']);
+      expect(resolved.supplyNets, <String>['VCCIO']);
+    });
+
     test('a file written with / opens under both styles', () {
       final project = projectWith(
         sources: <String>['rtl/top.sv', '../ip/f.sv'],

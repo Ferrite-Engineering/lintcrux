@@ -3,7 +3,8 @@
 LintCrux lints Verilog, SystemVerilog and VHDL with the engines a project
 configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, and LintCrux's own
 structural CDC, FPGA constraint and netlist checks over PCF, LPF, CST, CCF,
-SDC and XDC files, and Liberty library checks over `.lib` files) and answers
+SDC and XDC files, Liberty library checks over `.lib` files, and gate-level
+netlist checks against those cells) and answers
 from the command line or
 over the Model Context Protocol. This file is for an agent, and for the person
 who configures one: when to call LintCrux, how to read what it returns, and how
@@ -17,7 +18,7 @@ lintcrux mcp --root <project directory>
 
 The server speaks MCP over stdin and stdout. Every path a tool receives must be
 inside `--root` (the working directory when omitted), and so must every
-source, include directory, Liberty file and Verilator configuration file a
+source, include directory, Liberty file, cell list and Verilator configuration file a
 `.lintcrux` project names. A path outside it, a symbolic link that leads outside it, or a
 network path is refused, and nothing is run. A project that hands an engine
 raw flags (`extraOptions`) is refused too: run it from the command line. The
@@ -193,8 +194,22 @@ What changed between two releases of a library is the command line's
 directories it compares the Liberty files at their top level only, and two
 directories with none there are `input_error`.
 
+**Gate-level findings.** A project with Liberty files and a gate-level
+netlist among its sources also gets `gatelevel/...` findings, one per cell
+instance at the instance's netlist line, with the flattened instance path in
+`raw.instance` (and `cell`, `pin`, `net`): a `dont_use` cell, an input tied
+straight to a constant or to a supply net instead of through a tie cell, a
+floating input. Only instances of Liberty cells are checked. A project's
+`dontUseCellLists`, `tieCells` and `supplyNets` add to what the Liberty files
+say. A `gatelevel/powered-netlist` or `gatelevel/elaboration-failed` finding
+means the netlist was not checked (a netlist with power pins connected cannot
+be read over Liberty cells): the run is `engine_error`, never clean. An input
+on an undriven wire and a net with several drivers are the `yosys` engine's
+`yosys/undriven-wire` and `yosys/multiple-drivers`, never a `gatelevel`
+finding.
+
 **Rules.** `rule` returns the rule's default severity and `help_uri`. For a
-`cdc`, `constraints`, `netlist` or `liberty` rule, and for
+`cdc`, `constraints`, `netlist`, `liberty` or `gatelevel` rule, and for
 `svlint/parse-limitation`, its
 `description` is one sentence saying what the rule checks; for any other
 engine it is empty, so read the engine's page at `help_uri`.

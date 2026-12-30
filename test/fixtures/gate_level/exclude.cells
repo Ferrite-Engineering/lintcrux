@@ -1,0 +1,3 @@
+# Cells this project never wants in a netlist (the format of sky130's
+# drc_exclude.cells: one name per line, * and ? globs, # comments).
+NAND2_LP*

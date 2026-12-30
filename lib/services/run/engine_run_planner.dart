@@ -45,6 +45,12 @@ import 'package:meta/meta.dart';
 ///     ([EngineCapabilities.readsLibertyFiles]) joins the selection when the
 ///     project names Liberty files and is dropped from it when it names
 ///     none; it receives no sources, only the project's Liberty groups.
+///   - An engine that checks the sources against Liberty files
+///     ([EngineCapabilities.needsLibertyFiles]) is selected by the same
+///     rule and routed sources like any other engine.
+///   - Every engine routed sources also receives the project's Liberty
+///     groups and gate-level inputs (cell lists, tie cells, supply nets);
+///     only the engines that read them look.
 ///   - Each engine receives only the project source files whose
 ///     effective language is in its
 ///     [EngineCapabilities.supportedLanguages].
@@ -106,6 +112,10 @@ class EngineRunPlanner {
     final unknown = <String>[];
     final candidates = <LintEngine>[];
     final libertyEngines = <LintEngine>[];
+    // An engine that checks sources against Liberty files, selected by
+    // `--engine`, by `enabledEngineIds` or by a mandate when the run names
+    // no Liberty file, has nothing to check them against.
+    final sourceEnginesWithoutLiberty = <String>[];
     for (final id in requested) {
       final engine = registry.get(id);
       if (engine == null) {
@@ -119,10 +129,14 @@ class EngineRunPlanner {
       // language routing: it is never "an engine without sources".
       if (engine.capabilities.readsLibertyFiles) {
         libertyEngines.add(engine);
+      } else if (engine.capabilities.needsLibertyFiles &&
+          !project.hasLibertyFiles) {
+        sourceEnginesWithoutLiberty.add(engine.id);
       } else {
         candidates.add(engine);
       }
     }
+    final libertyGroups = project.libertyCornerGroups;
 
     const router = EngineLanguageRouter();
     final routing = router.computeRouting(
@@ -159,6 +173,13 @@ class EngineRunPlanner {
             projectRoot: project.rootPath,
             constraintFiles: project.constraintFiles,
             testModePins: project.testModePins,
+            // The Yosys check reads them as black boxes before the sources
+            // (its cache key covers them), and the gatelevel engine checks
+            // the cells against them. Every other engine ignores them.
+            libertyGroups: libertyGroups,
+            dontUseCellLists: project.dontUseCellLists,
+            tieCells: project.tieCells,
+            supplyNets: project.supplyNets,
             // A plugin engine (checkrtl in Yosys) gets the host's binary
             // setting beside its own, which names the plugin file.
             hostBinary: switch (engine.capabilities.pluginOf) {
@@ -172,13 +193,13 @@ class EngineRunPlanner {
       );
     }
 
-    final libertyGroups = project.libertyCornerGroups;
     // An engine that reads Liberty files, selected by `--engine`, by
     // `enabledEngineIds` or by a mandate when the run names no Liberty file,
     // has nothing to check. Planned, it would show as having run clean.
     final withoutLibertyFiles = <String>[
       if (!project.hasLibertyFiles)
         for (final engine in libertyEngines) engine.id,
+      ...sourceEnginesWithoutLiberty,
     ];
     for (final engine in libertyEngines) {
       if (!project.hasLibertyFiles) continue;
@@ -275,9 +296,14 @@ class EngineRunPlanner {
     ];
   }
 
-  /// Whether [id] is an engine that checks Liberty files, not sources.
-  static bool _readsLiberty(EngineRegistry registry, String id) =>
-      registry.get(id)?.capabilities.readsLibertyFiles ?? false;
+  /// Whether [id] is an engine that runs only when Liberty files are named:
+  /// one that checks them instead of sources, or one that checks the
+  /// sources against them.
+  static bool _readsLiberty(EngineRegistry registry, String id) {
+    final capabilities = registry.get(id)?.capabilities;
+    return capabilities != null &&
+        (capabilities.readsLibertyFiles || capabilities.needsLibertyFiles);
+  }
 
   /// Whether [id] is an engine whose rules are all off by default.
   static bool _isOptIn(EngineRegistry registry, String id) =>

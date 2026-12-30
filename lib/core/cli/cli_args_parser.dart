@@ -253,6 +253,9 @@ class CliArgsParser {
         for (final e in libertyGroups.entries)
           e.key: List<String>.unmodifiable(e.value),
       },
+      dontUseCellLists: _nonBlank(results[kDontUseListOption]),
+      tieCells: _nonBlank(results[kTieCellOption]),
+      supplyNets: _nonBlank(results[kSupplyNetOption]),
       paths: List<String>.unmodifiable(results.rest),
       configPath: results['config'] as String?,
       sarifOutputPath: exportFormat == kSarifExportFormat ? exportOut : null,
@@ -324,6 +327,25 @@ class CliArgsParser {
     final lower = path.toLowerCase();
     return kLibertyExtensions.any(lower.endsWith);
   }
+
+  /// The repeatable option naming a cell list file whose cells the
+  /// gatelevel engine reports as dont_use.
+  static const String kDontUseListOption = 'dont-use-list';
+
+  /// The repeatable option naming a cell (or glob) the gatelevel engine
+  /// treats as a tie cell.
+  static const String kTieCellOption = 'tie-cell';
+
+  /// The repeatable option naming a net (or glob) the gatelevel engine
+  /// treats as a supply net.
+  static const String kSupplyNetOption = 'supply-net';
+
+  /// The trimmed, non-blank values of a repeatable option.
+  static List<String> _nonBlank(Object? values) =>
+      List<String>.unmodifiable(<String>[
+        for (final value in values as List<String>? ?? const <String>[])
+          if (value.trim().isNotEmpty) value.trim(),
+      ]);
 
   /// The option naming the checkrtl Yosys plugin file for this run.
   static const String kCheckrtlPluginOption = 'checkrtl-plugin';
@@ -452,6 +474,8 @@ Examples:
   lintcrux --liberty hd_tt.lib --liberty hd_ss.lib --liberty hd_ff.lib
   lintcrux --liberty-group std=hd_tt.lib --liberty-group std=hd_ss.lib \\
            --liberty-group sram=sram_tt.lib
+  lintcrux top.v --top top --liberty hd_tt.lib \\
+           --dont-use-list drc_exclude.cells --supply-net VCCIO
   lintcrux liberty-diff old/hd_tt.lib new/hd_tt.lib
 ''';
 
@@ -504,7 +528,7 @@ Examples:
         help:
             'Run only this engine (repeatable). One of verilator, '
             'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl, '
-            'netlist, liberty. '
+            'netlist, liberty, gatelevel. '
             "Overrides the project's enabledEngineIds for this invocation: "
             'the usual shape for a CI image that only installs one engine. '
             'netlist runs the rules the project turns on under '
@@ -559,6 +583,35 @@ Examples:
             'given). Groups are checked separately and never compared with '
             "each other. Adds to the project's libertyGroups entry of that "
             'name.',
+      )
+      ..addMultiOption(
+        kDontUseListOption,
+        valueHelp: 'file',
+        splitCommas: false,
+        help:
+            'Report every instance of a cell this list names, as the gatelevel '
+            'engine reports a Liberty dont_use cell (repeatable). One cell '
+            "name or * ? glob per line, # comments: sky130's "
+            "drc_exclude.cells format. Added to the project's "
+            'dontUseCellLists.',
+      )
+      ..addMultiOption(
+        kTieCellOption,
+        valueHelp: 'cell',
+        splitCommas: false,
+        help:
+            'Treat this cell (or * ? glob) as a tie cell in the gatelevel '
+            'engine (repeatable), besides the cells whose Liberty output '
+            "function is a constant. Added to the project's tieCells.",
+      )
+      ..addMultiOption(
+        kSupplyNetOption,
+        valueHelp: 'net',
+        splitCommas: false,
+        help:
+            'Treat this net (or * ? glob) as a supply net in the gatelevel '
+            'engine (repeatable), besides every Liberty pg_pin name, so a cell '
+            "input tied to it is reported. Added to the project's supplyNets.",
       )
       ..addFlag(
         kCdcStrictFlag,

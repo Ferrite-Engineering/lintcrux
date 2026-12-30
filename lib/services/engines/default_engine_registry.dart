@@ -8,6 +8,7 @@ import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
+import 'package:lintcrux/services/engines/gatelevel/gate_level_engine.dart';
 import 'package:lintcrux/services/engines/ghdl/ghdl_engine.dart';
 import 'package:lintcrux/services/engines/liberty/liberty_engine.dart';
 import 'package:lintcrux/services/engines/netlist/netlist_engine.dart';
@@ -84,5 +85,9 @@ EngineRegistry defaultEngineRegistry({
     // library. Starts no program; runs only when the run names Liberty
     // files.
     LibertyEngine(),
+    // Gate-level netlist checks against the run's Liberty cells (dont_use
+    // instances, inputs tied straight to a constant or supply, floating
+    // inputs). Runs Yosys; runs only when the run names Liberty files.
+    GateLevelEngine(),
   ]);
 }

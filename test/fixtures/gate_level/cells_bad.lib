@@ -1,0 +1,10 @@
+/* Hand-written Liberty fixture for the yosys engine's cache key test: INV
+   declares Y as an input, so the two INV outputs of multi.v drive nothing.
+   The test copies this file and edits Y to an output in place. Not a real
+   library. */
+library (gl_bad) {
+  cell (INV) {
+    pin (A) { direction : input ; }
+    pin (Y) { direction : input ; }
+  }
+}

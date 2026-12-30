@@ -515,6 +515,19 @@ See `VERIFICATION_GUIDE.md` §21. Needs a real `verible-verilog-lint`
 
 ---
 
+## Gate-level netlist checks, `gatelevel` engine (guide §28, 2.1)
+
+- [ ] `top.v` over `cells.lib` with `--dont-use-list exclude.cells --supply-net VCCIO` reports exactly the README's 11 findings at their lines, with each decision's mutation proof — `[Coverage: UNIT]` (`gate_level_checks_test.dart`, `gate_level_mutation_test.dart`, `gate_level_engine_test.dart`)
+- [ ] The Yosys check reads the Liberty files: `yosys/undriven-wire` and `yosys/multiple-drivers` on `top.v`, no gate-level finding for them, and its cache key follows the `.lib` — `[Coverage: UNIT]` (`gate_level_engine_test.dart`, `yosys_liberty_cache_test.dart`, `cache_fingerprint_test.dart`)
+- [ ] A powered netlist, an unknown cell, an unreadable Liberty file or cell list is an analysis failure, never clean — `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
+- [ ] `--dont-use-list`, `--tie-cell`, `--supply-net` and the project's `dontUseCellLists`, `tieCells`, `supplyNets` round-trip, resolve and are confined over MCP; a missing cell list exits `64` — `[Coverage: UNIT]` (`cli_args_parser_test.dart`, `project_file_codec_test.dart`, `project_path_resolver_test.dart`, `project_config_overlay_test.dart`, `mcp_server_test.dart`, `lintcrux_cli_gatelevel_test.dart`)
+- [ ] `--engine gatelevel` with no Liberty file is left out of the plan with a diagnostic — `[Coverage: UNIT]` (`engine_run_planner_gatelevel_test.dart`)
+- [ ] The 1,000,000-cell bound holds on Linux CI (the test prints its time and memory) — `[Coverage: UNIT]` (`gate_level_scale_test.dart`)
+- [ ] In the desktop app, `gatelevel/` findings appear in the table and open the netlist at the instance — `[Coverage: MANUAL]`
+- [ ] **Tier:** Open Core, identical under both `kBetaPeriod` values — `[Coverage: MANUAL]`
+
+---
+
 ## Flow timing findings imported as SARIF (guide §25)
 
 - [ ] Real flow SARIF imports with the finding on the right file, line and column, the path start as a related location, rule `flow/timing-path` or `flow/clock-constraint`, warning severity — `[Coverage: UNIT]` (`flow_sarif_fixture_test.dart`)

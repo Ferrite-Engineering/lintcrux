@@ -340,6 +340,8 @@ void main() {
             'macro': <String>[p.join(outside, 'cells.lib')],
           },
         ),
+        // A dont_use cell list is read by the gatelevel engine.
+        ('dontUseCellLists', <String>[p.join(outside, 'cells.lib')]),
         (
           'perEngineOptions',
           <String, Object?>{

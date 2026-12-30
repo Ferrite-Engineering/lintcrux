@@ -25,7 +25,7 @@ import 'package:path/path.dart' as p;
 ///    headless `HeadlessInputResolver`, so a design lints identically in
 ///    the desktop app and in CI.
 ///  - `sourceFiles`, `includePaths`, `constraintFiles`, `libertyFiles`,
-///    every file of `libertyGroups`, and the keys of
+///    every file of `libertyGroups`, `dontUseCellLists`, and the keys of
 ///    `sourceFileLanguages`: made absolute against that base so engines
 ///    resolve them regardless of the process working directory (a
 ///    Finder/Dock launch inherits CWD `/`, where every relative path is
@@ -66,6 +66,9 @@ LintProject resolveProjectPaths(
       for (final e in project.libertyGroups.entries)
         e.key: <String>[for (final f in e.value) abs(f)],
     },
+    dontUseCellLists: <String>[
+      for (final f in project.dontUseCellLists) abs(f),
+    ],
     sourceFileLanguages: <String, ProjectSourceFileLanguage>{
       for (final e in project.sourceFileLanguages.entries) abs(e.key): e.value,
     },

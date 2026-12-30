@@ -197,7 +197,7 @@ Future<RefusedPath?> _checkOneProject(
 
 /// Every file and directory [project] (absolutized) names, absolute: its
 /// root, sources, include directories, constraint files, Liberty files (every
-/// group's), the Verilator
+/// group's), the gate-level `dontUseCellLists`, the Verilator
 /// configuration files, and the per-engine options that name a path
 /// (`configPath`, `workingDirectory`, the ROHD sidecars).
 List<String> projectNamedPaths(LintProject project) {
@@ -228,6 +228,7 @@ List<String> projectNamedPaths(LintProject project) {
     ...project.constraintFiles,
     ...project.libertyFiles,
     for (final files in project.libertyGroups.values) ...files,
+    ...project.dontUseCellLists,
     ...verilatorWaiverFiles(project),
     ...optionPaths,
   ];

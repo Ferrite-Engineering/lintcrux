@@ -59,6 +59,13 @@ class ProjectFileCodec {
           for (final e in project.libertyGroups.entries)
             e.key: List<String>.from(e.value),
         },
+      // The gate-level inputs, each written only when there are some.
+      if (project.dontUseCellLists.isNotEmpty)
+        'dontUseCellLists': List<String>.from(project.dontUseCellLists),
+      if (project.tieCells.isNotEmpty)
+        'tieCells': List<String>.from(project.tieCells),
+      if (project.supplyNets.isNotEmpty)
+        'supplyNets': List<String>.from(project.supplyNets),
       'includePaths': List<String>.from(project.includePaths),
       'defines': Map<String, String>.from(project.defines),
       // Written only when there are some, like constraintFiles.
@@ -172,6 +179,9 @@ class ProjectFileCodec {
       testModePins: _testModePinMap(raw, 'testModePins'),
       libertyFiles: _stringList(raw, 'libertyFiles'),
       libertyGroups: _libertyGroupMap(raw, 'libertyGroups'),
+      dontUseCellLists: _stringList(raw, 'dontUseCellLists'),
+      tieCells: _stringList(raw, 'tieCells'),
+      supplyNets: _stringList(raw, 'supplyNets'),
     );
   }
 

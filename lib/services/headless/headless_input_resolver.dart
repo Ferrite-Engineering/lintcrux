@@ -214,9 +214,14 @@ class HeadlessInputResolver {
         for (final f in files)
           if (!File(f).existsSync()) f,
     ];
+    final missingCellLists = <String>[
+      for (final f in project.dontUseCellLists)
+        if (!File(f).existsSync()) f,
+    ];
     if (missing.isNotEmpty ||
         missingConstraints.isNotEmpty ||
-        missingLiberty.isNotEmpty) {
+        missingLiberty.isNotEmpty ||
+        missingCellLists.isNotEmpty) {
       return HeadlessInputResolution.failed(
         <String>[
           for (final f in missing)
@@ -225,6 +230,8 @@ class HeadlessInputResolver {
             'Constraint file listed in the project is missing: $f',
           for (final f in missingLiberty)
             'Liberty file listed in the project is missing: $f',
+          for (final f in missingCellLists)
+            'Cell list listed in the project is missing: $f',
         ],
         kind: HeadlessInputFailureKind.loadFailed,
       );
@@ -272,6 +279,9 @@ class HeadlessInputResolver {
             for (final f in entry.value) _absoluteAgainst(base, f),
           ],
       },
+      dontUseCellLists: <String>[
+        for (final f in loaded.dontUseCellLists) _absoluteAgainst(base, f),
+      ],
       sourceFileLanguages: <String, ProjectSourceFileLanguage>{
         for (final entry in loaded.sourceFileLanguages.entries)
           _absoluteAgainst(base, entry.key): entry.value,

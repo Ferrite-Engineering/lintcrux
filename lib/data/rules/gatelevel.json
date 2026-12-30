@@ -1,0 +1,62 @@
+{
+  "engineId": "gatelevel",
+  "displayName": "Gate-level",
+  "helpBaseUrl": "https://docs.lintcrux.app/gate-level/",
+  "note": "First-party rules. LintCrux emits these itself from its own checks of a gate-level netlist, read through Yosys, against the run's Liberty cells, so unlike the external engines this list is exhaustive by construction.",
+  "rules": [
+    {
+      "id": "powered-netlist",
+      "defaultSeverity": "error",
+      "summary": "The netlist connects power and ground pins, which Yosys does not read from Liberty, so it was not checked; the run does not pass.",
+      "tags": [
+        "gatelevel",
+        "analysis"
+      ]
+    },
+    {
+      "id": "elaboration-failed",
+      "defaultSeverity": "error",
+      "summary": "Yosys could not elaborate the netlist over the Liberty cells, or a Liberty file or cell list could not be read, so nothing was checked.",
+      "tags": [
+        "gatelevel",
+        "analysis"
+      ]
+    },
+    {
+      "id": "dont-use-instance",
+      "defaultSeverity": "warning",
+      "summary": "An instance of a cell marked dont_use in Liberty or named by a project cell list. Cells with no output pin (fill, decap, tap, antenna) are not reported.",
+      "tags": [
+        "gatelevel",
+        "library"
+      ]
+    },
+    {
+      "id": "input-tied-to-constant",
+      "defaultSeverity": "warning",
+      "summary": "A cell input is tied straight to a constant (a literal, a supply0 or supply1 net, or a constant passed down the hierarchy) instead of through a tie cell.",
+      "tags": [
+        "gatelevel",
+        "tie"
+      ]
+    },
+    {
+      "id": "input-tied-to-supply-net",
+      "defaultSeverity": "warning",
+      "summary": "A cell input is tied straight to a supply net (a net named like a Liberty pg_pin, or listed in supplyNets) instead of through a tie cell.",
+      "tags": [
+        "gatelevel",
+        "tie"
+      ]
+    },
+    {
+      "id": "floating-input",
+      "defaultSeverity": "error",
+      "summary": "A cell input is left out of the instance, connected to nothing, or driven by x or z. An input on a declared wire with no driver is yosys/undriven-wire instead.",
+      "tags": [
+        "gatelevel",
+        "connectivity"
+      ]
+    }
+  ]
+}

@@ -97,6 +97,12 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'constraints/unsupported-sources': 'error',
   'constraints/elaboration-failed': 'error',
   'constraints/constraint-file-unreadable': 'error',
+  'gatelevel/powered-netlist': 'error',
+  'gatelevel/elaboration-failed': 'error',
+  'gatelevel/dont-use-instance': 'warning',
+  'gatelevel/input-tied-to-constant': 'warning',
+  'gatelevel/input-tied-to-supply-net': 'warning',
+  'gatelevel/floating-input': 'error',
   'ghdl/analyze-assert': 'warning',
   'ghdl/attribute': 'warning',
   'ghdl/binding': 'warning',
@@ -849,6 +855,18 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Yosys could not elaborate the design, or the elaborated design has no module named like the top module, so nothing was checked.',
   'constraints/constraint-file-unreadable':
       'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.',
+  'gatelevel/powered-netlist':
+      'The netlist connects power and ground pins, which Yosys does not read from Liberty, so it was not checked; the run does not pass.',
+  'gatelevel/elaboration-failed':
+      'Yosys could not elaborate the netlist over the Liberty cells, or a Liberty file or cell list could not be read, so nothing was checked.',
+  'gatelevel/dont-use-instance':
+      'An instance of a cell marked dont_use in Liberty or named by a project cell list. Cells with no output pin (fill, decap, tap, antenna) are not reported.',
+  'gatelevel/input-tied-to-constant':
+      'A cell input is tied straight to a constant (a literal, a supply0 or supply1 net, or a constant passed down the hierarchy) instead of through a tie cell.',
+  'gatelevel/input-tied-to-supply-net':
+      'A cell input is tied straight to a supply net (a net named like a Liberty pg_pin, or listed in supplyNets) instead of through a tie cell.',
+  'gatelevel/floating-input':
+      'A cell input is left out of the instance, connected to nothing, or driven by x or z. An input on a declared wire with no driver is yosys/undriven-wire instead.',
   'liberty/parse-failed':
       'A Liberty file cannot be read, so its library was not checked; the run does not pass.',
   'liberty/single-corner':
