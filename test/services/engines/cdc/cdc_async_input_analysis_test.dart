@@ -33,44 +33,49 @@ Cell _dff(int d, int q, {int clk = 1}) => _cell(r'$dff', <String, List<int>>{
 });
 
 /// A module `top` with the input ports [inputs] (name to bits), the clock
-/// port `clk` on net 1, an output `q` on net 99, and [cells].
-NetlistModel _design(Map<String, List<int>> inputs, Map<String, Cell> cells) =>
-    NetlistModel(
-      creator: 'hand-written',
-      modules: <String, Module>{
-        'top': Module(
-          name: 'top',
-          attributes: const <String, String>{'top': '1'},
-          ports: <String, Port>{
-            'clk': const Port(
-              name: 'clk',
-              direction: PortDirection.input,
-              bits: <BitRef>[NetBit(1)],
-            ),
-            for (final MapEntry(key: name, value: bits) in inputs.entries)
-              name: Port(
-                name: name,
-                direction: PortDirection.input,
-                bits: <BitRef>[for (final b in bits) NetBit(b)],
-              ),
-            'q': const Port(
-              name: 'q',
-              direction: PortDirection.output,
-              bits: <BitRef>[NetBit(99)],
-            ),
-          },
-          nets: <String, Net>{
-            for (final MapEntry(key: name, value: bits) in inputs.entries)
-              name: Net(
-                name: name,
-                bits: <BitRef>[for (final b in bits) NetBit(b)],
-                attributes: const <String, String>{},
-              ),
-          },
-          cells: cells,
+/// port `clk` on net 1, an output `q` on net 99, and [cells]. [offsets] gives
+/// an input's declared least significant index (`[2:1]` is offset 1).
+NetlistModel _design(
+  Map<String, List<int>> inputs,
+  Map<String, Cell> cells, {
+  Map<String, int> offsets = const <String, int>{},
+}) => NetlistModel(
+  creator: 'hand-written',
+  modules: <String, Module>{
+    'top': Module(
+      name: 'top',
+      attributes: const <String, String>{'top': '1'},
+      ports: <String, Port>{
+        'clk': const Port(
+          name: 'clk',
+          direction: PortDirection.input,
+          bits: <BitRef>[NetBit(1)],
+        ),
+        for (final MapEntry(key: name, value: bits) in inputs.entries)
+          name: Port(
+            name: name,
+            direction: PortDirection.input,
+            bits: <BitRef>[for (final b in bits) NetBit(b)],
+          ),
+        'q': const Port(
+          name: 'q',
+          direction: PortDirection.output,
+          bits: <BitRef>[NetBit(99)],
         ),
       },
-    );
+      nets: <String, Net>{
+        for (final MapEntry(key: name, value: bits) in inputs.entries)
+          name: Net(
+            name: name,
+            bits: <BitRef>[for (final b in bits) NetBit(b)],
+            attributes: const <String, String>{},
+            offset: offsets[name] ?? 0,
+          ),
+      },
+      cells: cells,
+    ),
+  },
+);
 
 CdcAnalysisResult _analyze(
   NetlistModel design, [
@@ -145,6 +150,94 @@ void main() {
       expect(_handling(result)['x'], CdcInputHandling.inferred);
       expect(result.crossings.single.syncKind, CdcSyncKind.twoFlop);
       expect(result.crossings.single.isUnsafe, isFalse);
+    });
+
+    // A flop `st <= ~st` of the clock: state for the samplers below.
+    Map<String, Cell> state() => <String, Cell>{
+      'st_inv': _cell(r'$not', <String, List<int>>{
+        'A': <int>[51],
+        'Y': <int>[50],
+      }),
+      'st': _dff(50, 51),
+    };
+
+    test('a synchronous input delayed twice and also sampled by a flop in '
+        'use is synchronous: no crossing, as in 2.0', () {
+      // `x_d1 <= x; x_d2 <= x_d1; r <= x & st;`
+      final result = _analyze(
+        _design(
+          <String, List<int>>{
+            'x': <int>[10],
+          },
+          <String, Cell>{
+            ...state(),
+            'x_d1': _dff(10, 20),
+            'x_d2': _dff(20, 30),
+            'and': _cell(r'$and', <String, List<int>>{
+              'A': <int>[10],
+              'B': <int>[51],
+              'Y': <int>[40],
+            }),
+            'r': _dff(40, 99),
+          },
+        ),
+      );
+      expect(_handling(result)['x'], CdcInputHandling.assumed);
+      expect(result.crossings, isEmpty);
+    });
+
+    test('an input delayed twice that also drives an enable is '
+        'synchronous', () {
+      // `x_d1 <= x; x_d2 <= x_d1; if (x) acc <= ~acc;`
+      final result = _analyze(
+        _design(
+          <String, List<int>>{
+            'x': <int>[10],
+          },
+          <String, Cell>{
+            'x_d1': _dff(10, 20),
+            'x_d2': _dff(20, 30),
+            'acc_inv': _cell(r'$not', <String, List<int>>{
+              'A': <int>[61],
+              'Y': <int>[62],
+            }),
+            'acc_en': _cell(r'$mux', <String, List<int>>{
+              'A': <int>[61],
+              'B': <int>[62],
+              'S': <int>[10],
+              'Y': <int>[60],
+            }),
+            'acc': _dff(60, 61),
+          },
+        ),
+      );
+      expect(_handling(result)['x'], CdcInputHandling.assumed);
+      expect(result.crossings, isEmpty);
+    });
+
+    test('a port with one bit synchronized and another sampled by a flop in '
+        'use is synchronous, every bit of it', () {
+      // `d0_a <= d[0]; d0_b <= d0_a; r <= d[1] & st;`
+      final result = _analyze(
+        _design(
+          <String, List<int>>{
+            'd': <int>[10, 11],
+          },
+          <String, Cell>{
+            ...state(),
+            'd0_a': _dff(10, 20),
+            'd0_b': _dff(20, 30),
+            'and': _cell(r'$and', <String, List<int>>{
+              'A': <int>[11],
+              'B': <int>[51],
+              'Y': <int>[40],
+            }),
+            'r': _dff(40, 99),
+          },
+        ),
+      );
+      expect(_handling(result)['d'], CdcInputHandling.assumed);
+      expect(result.crossings, isEmpty);
     });
 
     test('an input registered once into a flop in use is synchronous, and '
@@ -263,6 +356,54 @@ void main() {
         ),
       );
       expect(_handling(some)['g'], CdcInputHandling.inferred);
+
+      // `g[1:0]` has no bit 2: two indexes listed, one of them in range.
+      final outOfRange = _analyze(
+        _gpioBank(),
+        const CdcInputDeclarations(
+          synchronousBits: <String, Set<String>>{
+            'g': <String>{'1', '2'},
+          },
+        ),
+      );
+      expect(_handling(outOfRange)['g'], CdcInputHandling.inferred);
+    });
+
+    test("the indexes counted are the port's declared ones", () {
+      // The same bank declared `g[2:1]`: bits 1 and 2 are the whole port,
+      // bit 0 is not one of its bits.
+      NetlistModel bank() {
+        final base = _gpioBank().modules['top']!;
+        return _design(
+          <String, List<int>>{
+            'g': <int>[10, 11],
+          },
+          base.cells,
+          offsets: const <String, int>{'g': 1},
+        );
+      }
+
+      CdcInputHandling declared(Set<String> indexes) => _handling(
+        _analyze(
+          bank(),
+          CdcInputDeclarations(
+            synchronousBits: <String, Set<String>>{'g': indexes},
+          ),
+        ),
+      )['g']!;
+      expect(declared(<String>{'1', '2'}), CdcInputHandling.constraint);
+      expect(declared(<String>{'0', '1'}), CdcInputHandling.inferred);
+
+      const d = CdcInputDeclarations(
+        synchronousBits: <String, Set<String>>{
+          'din': <String>{'1', '2', '3', '4', '5', '6', '7', '8'},
+        },
+      );
+      expect(d.declaresSynchronous('din', 8), isFalse);
+      expect(
+        d.declaresSynchronous('din', 8, positionOf: (i) => i - 1),
+        isTrue,
+      );
     });
   });
 

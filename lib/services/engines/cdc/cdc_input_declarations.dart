@@ -17,26 +17,44 @@ import 'package:lintcrux/services/engines/constraints/constraints_engine.dart'
 /// declares every input. `--cdc-async-input` adds to it for one run.
 const String kCdcAsyncInputsOption = 'asyncInputs';
 
-/// The asynchronous inputs [options] declares under [kCdcAsyncInputsOption],
-/// with a note for every entry that is not a port name.
-CdcInputDeclarations asyncInputsFromOptions(Map<String, Object?> options) {
-  final raw = options[kCdcAsyncInputsOption];
+/// Where the headless runner puts the `--cdc-async-input` names when the
+/// project's [kCdcAsyncInputsOption] is not a list it can add them to: the
+/// project value is then left as written, so the engine still reports it,
+/// and the names the command line gave are still declared. A run-time key,
+/// never written to a project file.
+const String kCdcAsyncInputsFlagOption = 'asyncInputsFromCommandLine';
+
+/// The asynchronous inputs [options] declares under [kCdcAsyncInputsOption]
+/// and [kCdcAsyncInputsFlagOption], with a note for every entry that is not
+/// a port name and for a value that is not a list.
+CdcInputDeclarations asyncInputsFromOptions(Map<String, Object?> options) =>
+    _asyncInputsFrom(
+      options[kCdcAsyncInputsOption],
+      origin: kCdcAsyncInputsOption,
+    ).merge(
+      _asyncInputsFrom(
+        options[kCdcAsyncInputsFlagOption],
+        origin: '--cdc-async-input',
+      ),
+    );
+
+CdcInputDeclarations _asyncInputsFrom(Object? raw, {required String origin}) {
   if (raw == null) return CdcInputDeclarations.none;
   if (raw is! List) {
-    const note =
-        '$kCdcAsyncInputsOption must be a list of top-level input names; it '
-        'was ignored';
-    return const CdcInputDeclarations(notes: <String>[note]);
+    return CdcInputDeclarations(
+      notes: <String>[
+        '$origin must be a list of top-level input names; it was ignored',
+      ],
+    );
   }
   final patterns = <CdcInputPattern>[];
   final notes = <String>[];
   for (final entry in raw) {
     if (entry is String && entry.trim().isNotEmpty) {
-      patterns.add(CdcInputPattern(entry.trim()));
+      patterns.add(CdcInputPattern(entry.trim(), origin: origin));
     } else {
       notes.add(
-        '$kCdcAsyncInputsOption: `$entry` is not a top-level input name; it '
-        'was ignored',
+        '$origin: `$entry` is not a top-level input name; it was ignored',
       );
     }
   }

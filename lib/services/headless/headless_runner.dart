@@ -291,25 +291,33 @@ class HeadlessRunner {
       );
     }
     // And --cdc-async-input: added to `perEngineOptions.cdc.asyncInputs`.
-    // A project value that is not a list is kept out of the merge; the cdc
-    // engine reports it.
+    // A project value that is not a list is left as written, so the cdc
+    // engine still reports it, and the names go under
+    // [kCdcAsyncInputsFlagOption], which the engine declares as well.
     if (args.cdcAsyncInputs.isNotEmpty) {
       final cdc = project.perEngineOptions['cdc'];
-      final existing = switch (cdc?[kCdcAsyncInputsOption]) {
-        final List<Object?> list => list,
-        _ => const <Object?>[],
-      };
+      final value = cdc?[kCdcAsyncInputsOption];
+      final Map<String, Object?> merged;
+      if (value == null || value is List) {
+        final existing = value is List ? value : const <Object?>[];
+        merged = <String, Object?>{
+          ...?cdc,
+          kCdcAsyncInputsOption: <Object?>[
+            ...existing,
+            for (final name in args.cdcAsyncInputs)
+              if (!existing.contains(name)) name,
+          ],
+        };
+      } else {
+        merged = <String, Object?>{
+          ...?cdc,
+          kCdcAsyncInputsFlagOption: <Object?>[...args.cdcAsyncInputs],
+        };
+      }
       project = project.copyWith(
         perEngineOptions: <String, Map<String, Object?>>{
           ...project.perEngineOptions,
-          'cdc': <String, Object?>{
-            ...?cdc,
-            kCdcAsyncInputsOption: <Object?>[
-              ...existing,
-              for (final name in args.cdcAsyncInputs)
-                if (!existing.contains(name)) name,
-            ],
-          },
+          'cdc': merged,
         },
       );
     }

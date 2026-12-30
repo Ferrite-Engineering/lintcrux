@@ -211,6 +211,8 @@ class _NetlistBuilder {
     var hideName = false;
     var bits = const <BitRef>[];
     var attributes = const <String, String>{};
+    var offset = 0;
+    var upto = false;
     _json.readObject((key) {
       switch (key) {
         case 'hide_name':
@@ -219,6 +221,21 @@ class _NetlistBuilder {
           bits = _readBits();
         case 'attributes':
           attributes = _readAsyncRegOnly();
+        // The declared range, which says which bit a constraint's `din[3]`
+        // names (`Net.positionOf`).
+        case 'offset':
+          offset = switch (_json.readScalar()) {
+            null => 0,
+            final int value => value,
+            _ => throw const FormatException('`offset` is not an integer'),
+          };
+        case 'upto':
+          upto = switch (_json.readScalar()) {
+            null => false,
+            final int value => value != 0,
+            final bool value => value,
+            _ => throw const FormatException('`upto` is not an integer'),
+          };
         default:
           _json.skipValue();
       }
@@ -228,6 +245,8 @@ class _NetlistBuilder {
       bits: bits,
       attributes: attributes,
       hideName: hideName,
+      offset: offset,
+      upto: upto,
     );
   }
 

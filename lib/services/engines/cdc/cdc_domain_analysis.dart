@@ -495,7 +495,7 @@ enum CdcInputHandling {
   /// Named by an `asyncInputs` declaration: asynchronous.
   declared,
 
-  /// Reaches the first stage of a synchronizer: asynchronous.
+  /// Sampled only by first stages of synchronizers: asynchronous.
   inferred,
 
   /// A constraint file gives it a `set_input_delay -clock`: synchronous.
@@ -565,7 +565,8 @@ class CdcInputDeclarations {
 
   /// Port name -> the indexes a constraint file gives a
   /// `set_input_delay -clock` one by one (`din[3]`). The port is declared
-  /// synchronous when as many distinct indexes are listed as it has bits.
+  /// synchronous when every one of its bits is listed, by its declared
+  /// range ([declaresSynchronous]).
   final Map<String, Set<String>> synchronousBits;
 
   /// What could not be read from a declaration, said as analysis notes.
@@ -581,10 +582,28 @@ class CdcInputDeclarations {
   bool declaresAsynchronous(String port) =>
       asynchronous.any((p) => p.matches(port));
 
-  /// Whether [port], [width] bits wide, is declared synchronous.
-  bool declaresSynchronous(String port, int width) =>
-      synchronous.any((p) => p.matches(port)) ||
-      (synchronousBits[port]?.length ?? 0) >= width;
+  /// Whether [port], [width] bits wide, is declared synchronous: a pattern
+  /// names it, or a delay is listed on every one of its bits. [positionOf]
+  /// maps an index a constraint lists to the bit's position (0 is the least
+  /// significant), null when the port has no such bit: the port net's
+  /// `Net.positionOf`, which reads its declared range. Without it the
+  /// indexes are `0` to `width - 1`.
+  bool declaresSynchronous(
+    String port,
+    int width, {
+    int? Function(int index)? positionOf,
+  }) {
+    if (synchronous.any((p) => p.matches(port))) return true;
+    final indexes = synchronousBits[port];
+    if (indexes == null) return false;
+    final position = positionOf ?? (int i) => i;
+    final covered = <int>{
+      for (final index in indexes)
+        if (int.tryParse(index) case final int i)
+          if (position(i) case final int at when at >= 0 && at < width) at,
+    };
+    return covered.length == width;
+  }
 
   /// These declarations with [other]'s added.
   CdcInputDeclarations merge(CdcInputDeclarations other) =>
@@ -2027,13 +2046,15 @@ class CdcDomainAnalysis {
   ///
   /// In order: named by an asynchronous declaration
   /// ([CdcInputHandling.declared]); given a `set_input_delay -clock` by a
-  /// constraint file ([CdcInputHandling.constraint], synchronous); reaching,
-  /// directly or through one level of logic, the data input of a flop that
-  /// is the first stage of a synchronizer ([CdcInputHandling.inferred]: the
-  /// flop's captured bits feed a next stage of its own domain directly and
-  /// nothing else, [CdcClassificationContext.nextStage]); otherwise
-  /// synchronous to the flops that sample it ([CdcInputHandling.assumed]).
-  /// An input declared both ways is asynchronous, with a note.
+  /// constraint file ([CdcInputHandling.constraint], synchronous); sampled,
+  /// through every one of its bits, only by flops that are the first stage
+  /// of a synchronizer ([CdcInputHandling.inferred]: each flop's captured
+  /// bits feed a next stage of its own domain directly and nothing else,
+  /// [CdcClassificationContext.nextStage], and no flop samples the input on
+  /// a reset or enable select); otherwise synchronous to the flops that
+  /// sample it ([CdcInputHandling.assumed]). An input declared both ways is
+  /// asynchronous, with a note. A constraint index counts toward its port
+  /// by the port net's declared range (`Net.positionOf`).
   ///
   /// "Samples" is the crossing search's own reach: an input bit reaching a
   /// flop's data input, or the select of its own reset or enable
@@ -2067,6 +2088,9 @@ class CdcDomainAnalysis {
     final sampled = <String>{};
     // Port -> register -> the positions of its data input the port reaches.
     final dataReach = <String, Map<String, Set<int>>>{};
+    // Ports a register samples on the select of its own reset or enable
+    // multiplexer: that register is in use, never a synchronizer stage.
+    final controlReach = <String>{};
     for (final r in registers.values) {
       final inputs = r.dataInputs;
       final controls = controlInputs[r.path];
@@ -2084,14 +2108,24 @@ class CdcDomainAnalysis {
         for (final select in controls[k]) {
           for (final bit in inputBitsAt(select)) {
             sampled.add(portOf[bit]!);
+            controlReach.add(portOf[bit]!);
           }
         }
       }
     }
 
-    bool reachesSynchronizer(String port) {
-      for (final MapEntry(key: path, value: positions)
-          in (dataReach[port] ?? const <String, Set<int>>{}).entries) {
+    // Whether every flop that samples [port], through any of its bits, is
+    // the first stage of a synchronizer. One sampler that is not (a flop in
+    // use, an enable, a reset) means the port is used as a synchronous
+    // signal somewhere, and a delay line beside that use (`x_d1 <= x;
+    // x_d2 <= x_d1;`) is a pipeline, not a synchronizer: inferring the port
+    // asynchronous would make that use a crossing on a correct
+    // single-clock design. Such a port is decided by declaration only.
+    bool onlySynchronizers(String port) {
+      if (controlReach.contains(port)) return false;
+      final reach = dataReach[port];
+      if (reach == null || reach.isEmpty) return false;
+      for (final MapEntry(key: path, value: positions) in reach.entries) {
         final dest = registers[path]!;
         final context = CdcClassificationContext(
           module: module,
@@ -2109,9 +2143,9 @@ class CdcDomainAnalysis {
           },
         );
         final step = context.nextStage(context.captureStage);
-        if (step != null && !step.combinational) return true;
+        if (step == null || step.combinational) return false;
       }
-      return false;
+      return true;
     }
 
     final declarations = inputDeclarations;
@@ -2121,6 +2155,7 @@ class CdcDomainAnalysis {
       final declaredSync = declarations.declaresSynchronous(
         port,
         inputPorts[port]!.length,
+        positionOf: module.nets[port]?.positionOf,
       );
       if (declaredAsync && declaredSync) {
         diagnostics.add(
@@ -2135,7 +2170,7 @@ class CdcDomainAnalysis {
               ? CdcInputHandling.declared
               : declaredSync
               ? CdcInputHandling.constraint
-              : reachesSynchronizer(port)
+              : onlySynchronizers(port)
               ? CdcInputHandling.inferred
               : CdcInputHandling.assumed,
         ),

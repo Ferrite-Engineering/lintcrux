@@ -268,8 +268,47 @@ void main() {
     group('$frontend netlist: cdc_sync_inputs.sv', () {
       Future<List<Violation>> sync({
         Map<String, Object?> options = const <String, Object?>{},
-      }) =>
-          run('cdc_sync_inputs', 'cdc_sync_inputs', frontend, options: options);
+        String? xdc,
+      }) => run(
+        'cdc_sync_inputs',
+        'cdc_sync_inputs',
+        frontend,
+        options: options,
+        xdc: xdc,
+      );
+
+      test('an XDC giving every input a set_input_delay keeps the 2.0 '
+          'words', () async {
+        final v = await sync(
+          xdc:
+              'create_clock -period 10.000 -name clk [get_ports clk]\n'
+              'set_input_delay -clock clk 1.000 [all_inputs]\n',
+        );
+        expect(findings(v), isEmpty);
+        expect(
+          summaryOf(v).message,
+          'CDC analyzed 1 clock domain(s) (clk) and found 0 crossing(s), '
+          '0 unsafe.',
+        );
+        expect(notesOf(v), <String>[onlyOneDomain]);
+        expect(summaryOf(v).raw['inputs'], <String, String>{
+          'din': 'constraint',
+          'en': 'constraint',
+          'rst': 'constraint',
+        });
+      });
+
+      test('an XDC delay on a port the design does not have keeps the 2.0 '
+          'words', () async {
+        final v = await sync(
+          xdc: 'set_input_delay -clock clk 1.000 [get_ports other_rx]\n',
+        );
+        expect(
+          summaryOf(v).message,
+          'CDC analyzed 1 clock domain(s) (clk) and found 0 crossing(s), '
+          '0 unsafe.',
+        );
+      });
 
       test('a design whose inputs are synchronous is clean, in its 2.0 '
           'words', () async {

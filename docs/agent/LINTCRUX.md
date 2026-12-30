@@ -154,8 +154,8 @@ project, `--test-mode` on the command line, or an SDC `set_case_analysis` on a
 port) are constants to the CDC and checkrtl engines, so a reset synchronizer's
 test bypass stops being reported; a person declares them, not the agent. A top-level input is a CDC source only when
 it is asynchronous: declared (`perEngineOptions.cdc.asyncInputs`,
-`--cdc-async-input`) or inferred because it reaches the first stage of a
-synchronizer; its domain reads `async:<port>` in `src_domain`. Every other
+`--cdc-async-input`) or inferred because every flop that samples it is the
+first stage of a synchronizer; its domain reads `async:<port>` in `src_domain`. Every other
 input is treated as synchronous to the flops that sample it, and the
 `cdc/summary` finding's `raw.inputs` says which was which. Declaring an input
 is a person's decision about the design, not the agent's. When several engines report the same thing, the finding appears

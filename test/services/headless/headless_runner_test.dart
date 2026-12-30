@@ -20,6 +20,7 @@ import 'package:lintcrux/domain/models/lint_baseline.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_input_declarations.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
@@ -1151,6 +1152,39 @@ module top; endmodule
       final cdc = <Map<String, Object?>>[];
       await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(args());
       expect(cdc.single['asyncInputs'], isNull);
+    });
+
+    test('a project value that is not a list is kept for the engine to '
+        'report, and the flag still declares its names', () async {
+      File(projectPath).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'name': 'design',
+          'rootPath': '.',
+          'sourceFiles': <String>['top.sv'],
+          'language': 'systemverilog',
+          'perEngineOptions': <String, Object?>{
+            'cdc': <String, Object?>{'asyncInputs': 'rx'},
+          },
+        }),
+      );
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(
+        CliArgs(
+          paths: <String>[projectPath],
+          cdcAsyncInputs: const <String>['en'],
+        ),
+      );
+      expect(cdc.single, <String, Object?>{
+        'asyncInputs': 'rx',
+        'asyncInputsFromCommandLine': <Object?>['en'],
+      });
+      final declared = asyncInputsFromOptions(cdc.single);
+      expect(declared.asynchronous.map((p) => p.pattern), <String>['en']);
+      expect(declared.asynchronous.single.origin, '--cdc-async-input');
+      expect(declared.notes, <String>[
+        'asyncInputs must be a list of top-level input names; it was ignored',
+      ]);
     });
   });
 

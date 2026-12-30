@@ -146,10 +146,11 @@ top-level inputs (the line is the `always_ff` that writes the flop):
 
 | File | Case | Line | Flop | Expected |
 |---|---|---|---|---|
-| `cdc_async_input.sv` | u1 | 20 | `u1a` | `rx` reaches the first stage of a synchronizer, so it is asynchronous (inferred); `cdc/mixed-domain-logic`: the loopback multiplexer mixes `async:rx` with `clk` |
+| `cdc_async_input.sv` | u1 | 20 | `u1a` | `rx` reaches only the first stage of a synchronizer, so it is asynchronous (inferred); `cdc/mixed-domain-logic`: the loopback multiplexer mixes `async:rx` with `clk` |
 | `cdc_async_input.sv` | u2 | 24 | `u2a` | `rx2` inferred; `cdc/logic-before-sync`, a lone inverter: a warning, an error in strict mode |
 | `cdc_async_input.sv` | u3 | 28 | `u3a` | `rx3` inferred; silent, a protected crossing; in strict mode `cdc/missing-async-reg` naming `u3a` and `u3b`. With an XDC `set_input_delay -clock clk ... [get_ports rx3]`, synchronous and no crossing |
 | `cdc_async_input.sv` | l | 14 | `lb_q` | `loopback` is sampled by one flop in use: treated as synchronous |
 | `cdc_async_input.sv` | summary | | | 1 clock domain, 3 crossings, 2 unsafe; inputs 3 asynchronous (inferred), 1 synchronous |
 | `cdc_sync_inputs.sv` | s1 | | | clean, 0 crossings; the summary in its 2.0 words and the `only 1 clock domain(s) found` note; `rst`, `en` and `din` synchronous |
+| `cdc_sync_inputs.sv` | s1x | | | with an XDC `set_input_delay -clock clk ... [all_inputs]` (added after review): clean, the summary still in its 2.0 words; the three inputs synchronous by constraint |
 | `cdc_sync_inputs.sv` | s2 | 12, 15 | `acc`, `valid_q` | with `en` declared asynchronous: `cdc/unsync-single-bit` at both (the enable of `acc`, the data input of `valid_q`) |

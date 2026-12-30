@@ -93,11 +93,10 @@ class CdcEngine implements LintEngine {
   /// ([kCdcAsyncInputsOption], which `--cdc-async-input` adds to), and the
   /// synchronous ones its SDC and XDC files give a `set_input_delay -clock`.
   ///
-  /// A hook for the same reason as [analysisFor]: the Pro overlay adds the
-  /// `async_inputs:` of its `cdc.yaml`.
-  @protected
-  @visibleForOverriding
-  Future<CdcInputDeclarations> inputDeclarationsFor(
+  /// Not a hook: a tier's own declarations (Pro's `cdc.yaml`
+  /// `async_inputs:`) arrive on the analysis [analysisFor] returns, its
+  /// `inputDeclarations`, so the tier is decided once per run.
+  Future<CdcInputDeclarations> _inputDeclarationsFor(
     LintRunRequest request,
   ) async => asyncInputsFromOptions(
     request.options,
@@ -204,7 +203,7 @@ class CdcEngine implements LintEngine {
     final hasSystemVerilog = yosysSourcesFor(
       request,
     ).any((s) => s.language == YosysSourceLanguage.systemVerilog);
-    final inputs = await inputDeclarationsFor(request);
+    final inputs = await _inputDeclarationsFor(request);
     final slang = hasSystemVerilog && await _hasSlang(request);
 
     // The netlist stays on disk and is read as a stream: a flattened SoC
@@ -412,15 +411,18 @@ class CdcEngine implements LintEngine {
               '${strict ? ' Strict mode was on.' : ''}'
         : '';
     // How top-level inputs were treated. Said in the sentence only when an
-    // input is asynchronous or a declaration names one either way: a design
-    // whose inputs were all treated as synchronous, as every input was before
-    // 2.1, keeps its earlier words for the same baseline reason. `raw`
-    // always carries it.
+    // input is asynchronous or the run declares one asynchronous: a design
+    // whose inputs were all treated as synchronous, as every input was
+    // before 2.1, keeps its earlier words for the same baseline reason. A
+    // `set_input_delay` alone does not add it: it only keeps an input
+    // synchronous, which changes no 2.0 answer, and every project with
+    // timing constraints carries one. `raw` always carries the decisions.
     final asyncInputs = <CdcInputPort>[
       for (final input in cdc.inputs)
         if (input.handling.isAsynchronous) input,
     ];
-    final inputStatement = asyncInputs.isNotEmpty || inputs.declaresAny
+    final inputStatement =
+        asyncInputs.isNotEmpty || read!.declarations.asynchronous.isNotEmpty
         ? ' ${inputSummarySentence(cdc.inputs)}'
         : '';
     yield Violation(
@@ -1001,6 +1003,11 @@ class CdcEngine implements LintEngine {
   /// (its process runner, its Riverpod-bound callbacks) has to be sendable.
   /// An analysis that is not sendable still runs, on this isolate (see
   /// [OffloadTask.ranInProcess]).
+  ///
+  /// [inputs] are open core's declarations; the analysis [analysisFor]
+  /// returns may carry more (Pro's `cdc.yaml` `async_inputs:`), decided with
+  /// the tier in that one call. The run's declarations, both merged, come
+  /// back with the outcome for the summary sentence.
   Future<_NetlistOutcome> _readAndAnalyze(
     DesignElaborated elaborated,
     LintRunRequest request,
@@ -1014,9 +1021,10 @@ class CdcEngine implements LintEngine {
       var analysis = analysisFor(request);
       if (inputs.declaresAny || inputs.notes.isNotEmpty) {
         analysis = analysis.withInputDeclarations(
-          analysis.inputDeclarations.merge(inputs),
+          inputs.merge(analysis.inputDeclarations),
         );
       }
+      final declarations = analysis.inputDeclarations;
       final task = runOffloaded<_NetlistOutcome>(
         _readAndAnalyzeJob(
           path: file?.path,
@@ -1029,7 +1037,7 @@ class CdcEngine implements LintEngine {
       );
       _activeRead = task;
       try {
-        return await task.result;
+        return (await task.result).withDeclarations(declarations);
       } on OffloadCancelled {
         return const _NetlistOutcome.cancelled();
       }
@@ -1135,21 +1143,39 @@ final class _NetlistOutcome {
   const _NetlistOutcome.analysed(
     CdcAnalysisResult this.analysis, {
     this.designSrc,
+    this.declarations = CdcInputDeclarations.none,
   }) : readError = null,
        cancelled = false;
 
   const _NetlistOutcome.unreadable(String this.readError)
     : analysis = null,
       designSrc = null,
+      declarations = CdcInputDeclarations.none,
       cancelled = false;
 
   const _NetlistOutcome.cancelled()
     : analysis = null,
       designSrc = null,
       readError = null,
+      declarations = CdcInputDeclarations.none,
       cancelled = true;
 
+  /// This outcome with the run's input [declarations], which the calling
+  /// isolate holds and the worker never needs to send back.
+  _NetlistOutcome withDeclarations(CdcInputDeclarations declarations) =>
+      switch (analysis) {
+        final CdcAnalysisResult result => _NetlistOutcome.analysed(
+          result,
+          designSrc: designSrc,
+          declarations: declarations,
+        ),
+        null => this,
+      };
+
   final CdcAnalysisResult? analysis;
+
+  /// Every declaration the analysis applied: open core's and the tier's.
+  final CdcInputDeclarations declarations;
 
   /// The `src` attribute of the analysed top module, as Yosys wrote it
   /// (`top2.sv:1.1-7.10`), or null when it wrote none.
