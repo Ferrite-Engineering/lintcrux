@@ -2522,6 +2522,52 @@ open-core build restores nothing after deleting
 | The on-disk paths are the ones documented in §20.1 | **No** | Manual — verified by inspection on macOS 2026-07-21 |
 | Symlink / case folding on a real Windows or case-sensitive-macOS volume | **No** | Manual, per platform |
 
+### 20.8 A second launch on Windows and Linux hands its files to the running app
+
+**What it does.** Windows and Linux start a new LintCrux process for every
+file a file manager opens. A launch whose arguments are all files hands them
+to the LintCrux already running and quits before a window appears; the
+running LintCrux opens them as a macOS double-click does (§6.5, the
+incoming-file path) and comes to the front. A launch with any option, or with
+nothing to open, opens its own window as before. macOS needs none of this:
+the system hands the file to the running app.
+
+**Steps (Windows, then Linux; release build, Open Core and Pro).**
+
+1. Start LintCrux. Then, from a terminal, run `lintcrux <dir>/top.lintcrux`
+   with an existing project. → No second window; the project opens in a new
+   tab of the running window, which comes forward. The terminal command
+   exits with status 0 at once.
+2. Double-click a `.sv` file in the file manager (LintCrux chosen as its
+   handler) with a project open. → The source is added to the active project
+   in the running window, exactly as File > Open Source Files does.
+3. Run `lintcrux team.lintcrux-workspace review.lintcrux-session` with a
+   relative path from the files' directory. → Both open in the running
+   window, workspace first.
+4. Run `lintcrux --no-restore top.lintcrux`. → A second window opens, as
+   before: a launch with an option is never handed over.
+5. Run `lintcrux` with no arguments. → A second window, as before.
+6. Run `lintcrux <dir>/missing.lintcrux`. → A second window opens and reports
+   the missing project, as a first launch does.
+7. Quit the running LintCrux from its menu, then run step 1 again. → A fresh
+   window opens with the project: the claim was released on exit.
+8. With the Open Core and the Pro build both installed, run the Pro, then
+   `lintcrux top.lintcrux` with the Open Core binary. → The Open Core opens
+   its own window: the two builds keep separate claims, as they keep separate
+   settings.
+
+**Automation Assessment.**
+
+| Check | Automatable? | How |
+|---|---|---|
+| Which launches hand over (files only; any option, `--`, an empty argument, or no argument hands nothing over); relative paths made absolute | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
+| A delivered launch ends from `bootstrap` with status 0 before `runApp`; the running instance receives the files | **Yes** | same file, over a real claim in a private directory |
+| A missing file, a `.f` filelist and a stranger are refused by the file policy; the launch runs on its own | **Yes** | same file |
+| A link or an activation request opens nothing (mutation-proved) | **Yes** | same file and `test/features/workspace/single_instance_open_test.dart` |
+| Handed-over files open by kind, in order, through the incoming-file path; a file LintCrux does not open shows the existing refusal; files handed over during startup wait | **Yes** | `test/features/workspace/single_instance_open_test.dart` |
+| An exit request releases the claim | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
+| The window comes forward; real double-clicks; two installed builds | **No** | Manual, steps 1 to 8 above, on Windows and on Linux |
+
 ---
 
 ## 21. Verible rule profiles — the lowRISC / OpenTitan style guide

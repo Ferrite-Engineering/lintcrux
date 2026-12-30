@@ -169,6 +169,11 @@ dependencies:
   # CruxAction so the command palette can route actions across the suite.
   crux_shortcut_action:
     path: ./crux-shared/packages/crux_shortcut_action
+  # One running instance per desktop session on Windows and Linux: a launch
+  # that names files hands them to the running app and exits
+  # (lib/services/platform/single_instance_handoff.dart).
+  crux_single_instance:
+    path: ./crux-shared/packages/crux_single_instance
   # Cross-suite bottom status bar. LintcruxStatusBar feeds the active
   # tab's project name + live violation summary into the shared CruxStatusBar
   # chrome so LintCrux gains a window-bottom bar matching WaveCrux.

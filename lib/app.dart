@@ -18,6 +18,8 @@ import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart'
     show CruxPolicyLockScope, kCruxPolicyLockNoteEn;
+import 'package:crux_single_instance/crux_single_instance.dart'
+    show SingleInstance, SingleInstanceDelivered, SingleInstancePrimary;
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_updates/crux_updates.dart';
@@ -113,7 +115,9 @@ import 'package:lintcrux/services/logging/severe_log_stderr_sink.dart';
 import 'package:lintcrux/services/persistence/engine_binary_overrides_settings_provider.dart';
 import 'package:lintcrux/services/persistence/panel_layout_settings_provider.dart';
 import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dart';
+import 'package:lintcrux/services/platform/bring_window_forward.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
+import 'package:lintcrux/services/platform/single_instance_handoff.dart';
 import 'package:lintcrux/services/project/authored_project_paths.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/project/project_file_codec.dart';
@@ -301,6 +305,10 @@ List<Override> lintcruxWebScopeOverrides({
   ...extraOverrides,
 ];
 
+/// Releases the single-instance claim on an orderly quit; set by [bootstrap]
+/// when this process is the running instance.
+AppLifecycleListener? _singleInstanceExitListener;
+
 /// Entry-point body shared by the open-core `lib/main.dart` and the
 /// Pro overlay's entry point, both through [runLintcrux].
 /// Open core passes only `args`; the Pro overlay adds
@@ -313,7 +321,15 @@ List<Override> lintcruxWebScopeOverrides({
 ///
 /// [linuxDesktopApp] is the freedesktop identity installed when the app runs
 /// from an AppImage: open core passes nothing and gets
-/// [kLintcruxLinuxDesktopApp]; the Pro overlay passes its own.
+/// [kLintcruxLinuxDesktopApp]; the Pro overlay passes its own. Its
+/// application id also names the single-instance claim, so the two builds
+/// never hand files to each other.
+///
+/// On Windows and Linux a launch whose arguments are all files hands them to
+/// the instance already running and ends before a window is shown
+/// ([claimSingleInstance]); the running instance opens them as it opens a
+/// file macOS hands it. [singleInstance] replaces the platform's claim and
+/// switches it on for any host; tests only.
 ///
 /// Mirrors the WaveCrux pattern documented in `wavecrux/docs/ARCHITECTURE.md`
 /// §10 (Extension Points). When adding extension-point providers, follow the
@@ -327,6 +343,7 @@ Future<bool> bootstrap({
   // the identity is not a constant, because its declared file types are
   // built by a factory that refuses a type the system already maps.
   LinuxDesktopApp? linuxDesktopApp,
+  @visibleForTesting SingleInstance? singleInstance,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   // Over X forwarding from XQuartz the engine reads Backspace, Escape, Return
@@ -451,6 +468,40 @@ Future<bool> bootstrap({
     return true;
   }
 
+  // Windows and Linux start a new process for every file a file manager
+  // opens. When another instance is running, a launch whose arguments are all
+  // files hands them over and ends before a window is shown (the runner shows
+  // it on the first frame); the running instance opens them and comes
+  // forward. A launch with an option, or with nothing to open, keeps its own
+  // window as before. macOS delivers files to the running application itself
+  // and the browser has no command line, so there the claim is skipped.
+  final claim = await claimSingleInstance(
+    desktopApp: linuxDesktopApp ?? kLintcruxLinuxDesktopApp,
+    launchFiles: singleInstanceLaunchFiles(
+      launchArgs,
+      workingDirectory: Directory.current.path,
+    ),
+    singleInstance: singleInstance,
+  );
+  if (claim is SingleInstanceDelivered) {
+    exitCode = 0;
+    return true;
+  }
+  // What later launches hand over takes the path a file macOS opens the app
+  // with takes ([IncomingFileSource]); each delivery brings the window
+  // forward as it arrives, whenever the app first listens.
+  ForwardedIncomingFileSource? forwardedFiles;
+  if (claim is SingleInstancePrimary) {
+    // The running instance gives up its claim on an orderly quit, so the next
+    // launch finds no socket, advert or lock left behind.
+    _singleInstanceExitListener?.dispose();
+    _singleInstanceExitListener = releaseSingleInstanceOnExit(claim);
+    forwardedFiles = ForwardedIncomingFileSource(
+      claim.deliveries,
+      onFiles: () => unawaited(bringWindowForward()),
+    );
+  }
+
   // `--import-filelist <path>` produces a `.lintcrux`
   // beside the source filelist. The resulting project is then opened
   // in the UI by the `_maybeLoadCliProject` post-frame callback (it
@@ -571,6 +622,8 @@ Future<bool> bootstrap({
           violationColumnLayout,
         ),
         launchPanelLayoutProvider.overrideWithValue(panelLayout),
+        if (forwardedFiles != null)
+          incomingFileSourceProvider.overrideWithValue(forwardedFiles),
         ...lintcruxPhase5Overrides(),
         // Bind the EULA gate's persistence and quit path — see the web-mode
         // scope above.
