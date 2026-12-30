@@ -26,6 +26,8 @@ The engine needs `yosys`, found the same way the [CDC engine](cdc.md#running) fi
 | [`netlist/unreset-control`](#unreset-control) | Warning | The block that writes each register with no reset whose value reaches a control input |
 | [`netlist/strobe-from-logic`](#strobe-from-logic) | Warning | The logic that drives a tick, strobe or clock enable, found by name |
 | [`netlist/enable-from-logic`](#enable-from-logic) | Warning | The logic that drives a shared enable, found by structure |
+| [`netlist/iob-flop`](#iob-flop) | Warning | The declaration of each top-level data pin whose flop cannot sit in the I/O tile |
+| [`netlist/sync-in-srl`](#sync-in-srl) | Error | The declaration of the first synchronizer flop synthesis packed into a shift-register LUT |
 
 ### netlist/initial-value {#initial-value}
 
@@ -131,6 +133,57 @@ Some shared enables are logic by design: a pipeline stall, or a handshake whose 
 
 A finding sits at the line of the logic that drives the net and names the net when the design gave it a name, what drives it, the registers and flip-flops it enables, and the threshold. With both rules on, a named strobe that is also a wide shared enable is reported once by each.
 
+### netlist/iob-flop {#iob-flop}
+
+A data pin whose timing depends on place and route because no flop can sit in the I/O tile for it (Xilinx ILOGIC or OLOGIC, an IOB flop). The rule reads the design after `flatten; opt_dff; opt_clean`, with any vendor primitive the sources do not define kept as a black box, and checks each bit of each top-level port:
+
+- an **input** must drive a flop's D directly, and that flop must have no enable or synchronous reset in front of D. An input that reaches its flop only through the flop's enable or reset multiplexer, or only through other logic, is a finding;
+- an **output** must come straight from a flop's Q, and that flop must drive nothing else: no other logic and no other output. An output driven by logic, or straight from an input, is a finding.
+
+```systemverilog
+always_ff @(posedge clk) begin
+  if (en) d_q <= din;   // din: reaches its flop through the enable
+  o_q <= d_q;
+end
+assign dout = o_q;        // dout: o_q also drives y
+assign y    = o_q ^ d_q;  // y: driven by logic
+assign led  = ~d_q;       // led: driven by logic
+```
+
+One finding per port and reason, at the port's declaration, naming the flop and what else it drives where there is one. A bus reports the bits a finding is about (`data[3,0]`) when it is not all of them.
+
+Not checked:
+
+- clock pins: a pin that reaches a flop's or a memory's clock, directly or through logic;
+- control inputs: a pin that drives only flop clock, enable or reset pins;
+- constant and unused bits, and `inout` ports;
+- any pin wired to an I/O primitive in the exemption table: the Xilinx 7-series, UltraScale and UltraScale+ input, output and bidirectional buffers (`IBUF`, `IBUFDS`, `OBUF`, `OBUFT`, `IOBUF` and their variants), DDR registers (`IDDR`, `IDDRE1`, `ODDR`, `ODDRE1`, and Spartan-6 `IDDR2`, `ODDR2`), serializers and delays (`ISERDESE2/3`, `OSERDESE2/3`, `IDELAYE2/3`, `ODELAYE2/3`), clock buffers and generators (`BUFG`, `BUFGCE`, `BUFIO`, `BUFR`, `MMCME2/3/4`, `PLLE2/3/4` and the rest), `STARTUPE2` and `STARTUPE3`, and `PULLUP`, `PULLDOWN`, `KEEPER`.
+
+Any other black box counts as logic: an input that reaches one reaches something other than a flop, and an output it drives is not driven by a flop. Undefined modules are kept as black boxes only when the design is read with Yosys's built-in reader; yosys-slang stops at an instance of a module no source defines.
+
+### netlist/sync-in-srl {#sync-in-srl}
+
+A synchronizer whose flops synthesis turned into a shift-register LUT. A chain of back-to-back flops on one clock is exactly what a Xilinx `SRL16E` or `SRLC32E` implements in one cell, and Yosys `synth_xilinx` packs such a chain whether or not it is marked `ASYNC_REG` ([YosysHQ/yosys#6567](https://github.com/YosysHQ/yosys/issues/6567)). The LUT has none of a flop's metastability settling time, so the synchronizer no longer protects its crossing.
+
+```systemverilog
+(* ASYNC_REG = "TRUE" *) logic s1, s2, s3;
+always_ff @(posedge clk_b) begin
+  s1 <= a;   // synth_xilinx packs s1, s2 and s3 into one SRL16E
+  s2 <= s1;
+  s3 <= s2;
+end
+```
+
+A flop is a synchronizer stage when its net carries `ASYNC_REG`, or when the [CDC analysis](cdc.md) recognizes it as a stage of a synchronizer chain. The rule synthesizes the design for the project's target family, ties each shift-register LUT back to the flops it replaced by the names that survive synthesis (and by `src` where no name does), and reports one error per LUT that holds a synchronizer stage, at the first stage's declaration, naming every stage as your RTL does. A plain shift register packed into a LUT is not a finding. To keep the stages flops, give them a reset (Yosys packs no flop with a reset into a shift register), or synthesize with `synth_xilinx -nosrl`.
+
+The rule needs a target family, because it runs that family's synthesis. Set it in the project file, or pick it under `Settings → Engines → Target family`:
+
+```json
+"perEngineOptions": { "netlist": { "rules": ["sync-in-srl"], "targetFamily": "xilinx" } }
+```
+
+`xilinx` is the only family so far. Synthesis takes far longer than elaboration, so a run with this rule on is allowed more time: its budget grows with the source size at about 8 KB a second rather than 256 KB (cv32e40p, about 680 KB of SystemVerilog, took 13 seconds end to end with the OSS CAD Suite's Yosys), never less than every engine's limit, under the same Yosys time limit in `Settings → Engines`.
+
 ### Runs that did not happen {#did-not-run}
 
 Six more ids report that the rules did not run. Each carries the analysis-failed marker, so the headless binary exits `3` on it: a project that cannot be checked is never a clean one.
@@ -146,6 +199,10 @@ The engine was named on its own (`--engine netlist`, `enabledEngineIds`, or an o
 #### netlist/invalid-option {#invalid-option}
 
 A setting an enabled rule reads has a value it cannot use: `strobeNames` that is not a list of patterns or names none, or an `enableFanOut` that is not a whole number of 1 or more. The message names the setting and its value. A setting for a rule that is off is not checked.
+
+#### netlist/needs-target-family {#needs-target-family}
+
+`netlist/sync-in-srl` is on, but the project names no target family, or one the rule does not know. The message names the value and the families there are. Only `netlist/sync-in-srl` is skipped: the other rules the project turns on still run.
 
 #### netlist/unsupported-sources {#unsupported-sources}
 
