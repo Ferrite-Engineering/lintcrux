@@ -96,8 +96,8 @@ final McpTool kRuleTool = McpTool(
   name: kRuleCommand,
   description:
       'What a lint rule checks, its default severity and help link, by the '
-      'engineId/ruleId a finding gives. Only cdc, constraints and netlist '
-      'rules have a sentence.',
+      "engineId/ruleId a finding gives. Only LintCrux's own rules have a "
+      'sentence.',
   fields: const <McpField>[McpField('id', kind: McpFieldKind.text)],
   required: const <String>['id'],
 );
