@@ -824,8 +824,8 @@ class CdcEngine implements LintEngine {
   static const String blackboxedModulesOption = 'blackboxedModules';
 
   /// [slangOptions] plus one `--blackboxed-module` per entry of
-  /// [blackboxedModulesOption].
-  @visibleForTesting
+  /// [blackboxedModulesOption]. The checkrtl engine reads with the same
+  /// options.
   static List<String> slangOptionsFor(LintRunRequest request) => <String>[
     ...slangOptions,
     if (request.options[blackboxedModulesOption] case final List<Object?> names)
