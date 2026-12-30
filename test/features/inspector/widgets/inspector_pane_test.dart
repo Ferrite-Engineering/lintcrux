@@ -274,6 +274,40 @@ void main() {
       );
     });
 
+    testWidgets('a finding several engines reported names every engine', (
+      tester,
+    ) async {
+      final merged = violation.copyWith(
+        relatedLocations: const [relatedA],
+        raw: const <String, dynamic>{
+          'also_reported_by': <String>['slang', 'verible'],
+        },
+      );
+      await tester.pumpWidget(
+        wrap(const InspectorPane(), storeViolations: [merged]),
+      );
+      await tester.pump();
+      await selectViolation(tester, merged);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.inspectorReportedByHeader), findsOneWidget);
+      expect(find.text('verilator, slang, verible'), findsOneWidget);
+      // The other engine's own location is a related location.
+      expect(find.text('/p/pkg.sv:4:1'), findsOneWidget);
+    });
+
+    testWidgets('a finding one engine reported has no engines section', (
+      tester,
+    ) async {
+      await tester.pumpWidget(wrap(const InspectorPane()));
+      await tester.pump();
+      await selectViolation(tester);
+      expect(
+        find.text(l10nOf(tester).inspectorReportedByHeader),
+        findsNothing,
+      );
+    });
+
     testWidgets(
       'related locations inside the project show project-relative, with the '
       'full path as the tooltip',

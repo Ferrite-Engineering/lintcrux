@@ -7,8 +7,21 @@ import 'dart:collection';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/interfaces/violation_store.dart';
 import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 
 /// Pure in-memory implementation of [ViolationStore].
+///
+/// **What it shows is merged.** Engines write their own findings, one slice
+/// per engine; every read ([all], [count], the indices, [filter]) sees those
+/// slices after [FindingMerge.merge]: findings that several engines report
+/// with one merge key read as one finding, kept from the engine first in
+/// [FindingMerge.compareEngines] order and naming the others. This is the
+/// one place the merge is applied, so the table, the inspector, the headless
+/// run (its `--json` document, the MCP `lint` tool, the SARIF export and the
+/// baseline gate) and the Pro baseline all count the same findings. A
+/// mutation that neither drops nor adds a keyed finding takes the indexed
+/// path below unchanged; one that does re-derives the shown findings of the
+/// engines that share those keys.
 ///
 /// The table, status bar, inspector, and export pipeline
 /// all read from this store. Each mutation keeps four indices in sync —
@@ -37,6 +50,16 @@ import 'package:lintcrux/domain/models/violation.dart';
 /// [completeStreaming] is the boundary marker that drives the
 /// [RunCompleted] event.
 class InMemoryViolationStore implements ViolationStore {
+  /// Each engine's findings as the engine (through the transformer chain)
+  /// wrote them, before merging. The shown indices below are derived from
+  /// these; for a finding without a merge key the two are the same object.
+  final Map<String, List<Violation>> _raw = <String, List<Violation>>{};
+
+  /// The shown findings that name another engine as also reporting them:
+  /// what a filter on that engine, and [engineIds], read. Empty unless an
+  /// engine set merge keys.
+  final List<Violation> _merged = <Violation>[];
+
   final List<Violation> _all = <Violation>[];
 
   final Map<Severity, List<Violation>> _bySeverity =
@@ -95,6 +118,12 @@ class InMemoryViolationStore implements ViolationStore {
   Map<String, List<Violation>> get byEngine => _readOnlyView(_byEngine);
 
   @override
+  Set<String> get engineIds => Set<String>.unmodifiable(<String>{
+    ..._byEngine.keys,
+    for (final v in _merged) ...alsoReportedBy(v),
+  });
+
+  @override
   Map<String, List<Violation>> get byRule => _readOnlyView(_byRule);
 
   @override
@@ -107,6 +136,149 @@ class InMemoryViolationStore implements ViolationStore {
     List<Violation> newViolations,
   ) {
     _lastRemovalScans = 0;
+    for (final v in newViolations) {
+      assert(
+        v.engineId == engineId,
+        'Violation.engineId (${v.engineId}) must match '
+        'replacePartialFromEngine bucket ($engineId)',
+      );
+    }
+    final existing = _raw[engineId] ?? const <Violation>[];
+    final touched = <String>{};
+    final survivors = <Violation>[];
+    for (final v in existing) {
+      if (changedFiles.contains(v.location.file)) {
+        _addKey(touched, v);
+      } else {
+        survivors.add(v);
+      }
+    }
+    for (final v in newViolations) {
+      _addKey(touched, v);
+    }
+    _setRaw(engineId, <Violation>[...survivors, ...newViolations]);
+    if (touched.isEmpty) {
+      // No finding that merges was dropped or added: the engine's shown
+      // findings in those files are its raw ones, so patch them in place.
+      _patchShown(engineId, changedFiles, newViolations);
+    } else {
+      _remerge(touched, engineId);
+    }
+    _events.add(
+      EngineReplaced(engineId, (_byEngine[engineId] ?? const []).length),
+    );
+  }
+
+  @override
+  void replaceFromEngine(String engineId, List<Violation> violations) {
+    _lastRemovalScans = 0;
+    // Engine-id consistency is asserted in debug builds: if a caller passes
+    // a Violation whose engineId differs from the bucket it is being
+    // inserted into, the indices would corrupt.
+    for (final v in violations) {
+      assert(
+        v.engineId == engineId,
+        'Violation.engineId (${v.engineId}) must match '
+        'replaceFromEngine bucket ($engineId)',
+      );
+    }
+    final touched = <String>{};
+    for (final v in _raw[engineId] ?? const <Violation>[]) {
+      _addKey(touched, v);
+    }
+    for (final v in violations) {
+      _addKey(touched, v);
+    }
+    _setRaw(engineId, violations);
+    if (touched.isEmpty) {
+      _replaceShown(engineId, violations);
+    } else {
+      _remerge(touched, engineId);
+    }
+    _events.add(
+      EngineReplaced(engineId, (_byEngine[engineId] ?? const []).length),
+    );
+  }
+
+  @override
+  void addStreaming(Violation v) {
+    (_raw[v.engineId] ??= <Violation>[]).add(v);
+    final key = MergeKey.of(v);
+    if (key == null) {
+      _insert(v);
+    } else {
+      _remerge(<String>{key}, v.engineId);
+    }
+    _events.add(ViolationAdded(v));
+  }
+
+  @override
+  void completeStreaming(String engineId) {
+    _events.add(RunCompleted(engineId));
+  }
+
+  // ─── the merged view ────────────────────────────────────────────────────
+
+  static void _addKey(Set<String> keys, Violation v) {
+    final key = MergeKey.of(v);
+    if (key != null) keys.add(key);
+  }
+
+  void _setRaw(String engineId, List<Violation> violations) {
+    if (violations.isEmpty) {
+      _raw.remove(engineId);
+    } else {
+      _raw[engineId] = List<Violation>.of(violations);
+    }
+  }
+
+  /// Re-derives the shown findings of every engine that has a raw finding
+  /// keyed with one of [touched], and of [engineId] itself.
+  ///
+  /// Only those engines can change: a group of equal keys holds findings of
+  /// the engines that reported the key, so an engine with none of [touched]
+  /// keeps exactly the findings it showed. The merge itself runs over every
+  /// engine's raw findings, because an affected engine can share another,
+  /// untouched key with an engine outside the set.
+  void _remerge(Set<String> touched, String engineId) {
+    final affected = <String>{engineId};
+    for (final entry in _raw.entries) {
+      if (affected.contains(entry.key)) continue;
+      for (final v in entry.value) {
+        final key = MergeKey.of(v);
+        if (key != null && touched.contains(key)) {
+          affected.add(entry.key);
+          break;
+        }
+      }
+    }
+    final merged = FindingMerge.merge(<Violation>[
+      for (final id in affected) ...?_raw[id],
+      for (final entry in _raw.entries)
+        if (!affected.contains(entry.key))
+          for (final v in entry.value)
+            if (MergeKey.of(v) != null) v,
+    ]);
+    final shown = <String, List<Violation>>{
+      for (final id in affected) id: <Violation>[],
+    };
+    for (final v in merged) {
+      shown[v.engineId]?.add(v);
+    }
+    for (final entry in shown.entries) {
+      _replaceShown(entry.key, entry.value);
+    }
+  }
+
+  // ─── the shown indices ──────────────────────────────────────────────────
+
+  /// Replaces [engineId]'s shown findings in [changedFiles] with
+  /// [newViolations], leaving its other shown findings in place.
+  void _patchShown(
+    String engineId,
+    Set<String> changedFiles,
+    List<Violation> newViolations,
+  ) {
     final existing = _byEngine[engineId];
     if (existing != null && existing.isNotEmpty) {
       // Drop the engine's existing violations that live in changed
@@ -135,6 +307,7 @@ class InMemoryViolationStore implements ViolationStore {
           <String>{for (final v in toDrop) v.location.file},
           dropSet,
         );
+        _lastRemovalScans += _removeMerged(dropSet);
         // Rebuild the engine bucket from the survivors.
         existing.removeWhere(dropSet.contains);
         if (existing.isEmpty) {
@@ -143,25 +316,13 @@ class InMemoryViolationStore implements ViolationStore {
       }
     }
 
-    for (final v in newViolations) {
-      assert(
-        v.engineId == engineId,
-        'Violation.engineId (${v.engineId}) must match '
-        'replacePartialFromEngine bucket ($engineId)',
-      );
-      _insert(v);
-    }
-
-    _events.add(
-      EngineReplaced(engineId, (_byEngine[engineId] ?? const []).length),
-    );
+    newViolations.forEach(_insert);
   }
 
-  @override
-  void replaceFromEngine(String engineId, List<Violation> violations) {
+  /// Replaces every shown finding of [engineId] with [violations].
+  void _replaceShown(String engineId, List<Violation> violations) {
     // Remove existing violations for this engine from all indices and
     // from `_all`. The `_byEngine` index gives us the existing set in O(1).
-    _lastRemovalScans = 0;
     final existing = _byEngine.remove(engineId);
     if (existing != null && existing.isNotEmpty) {
       // Build an identity set for O(1) lookup during the `_all` filter.
@@ -186,32 +347,19 @@ class InMemoryViolationStore implements ViolationStore {
         <String>{for (final v in existing) v.location.file},
         toDrop,
       );
+      _lastRemovalScans += _removeMerged(toDrop);
     }
 
-    // Add the new violations. Engine-id consistency is asserted in debug
-    // builds — if a caller passes a Violation whose engineId differs from
-    // the bucket it's being inserted into, the indices would corrupt.
-    for (final v in violations) {
-      assert(
-        v.engineId == engineId,
-        'Violation.engineId (${v.engineId}) must match '
-        'replaceFromEngine bucket ($engineId)',
-      );
-      _insert(v);
-    }
-
-    _events.add(EngineReplaced(engineId, violations.length));
+    violations.forEach(_insert);
   }
 
-  @override
-  void addStreaming(Violation v) {
-    _insert(v);
-    _events.add(ViolationAdded(v));
-  }
-
-  @override
-  void completeStreaming(String engineId) {
-    _events.add(RunCompleted(engineId));
+  /// Drops [dropSet] from the list of shown merged findings; returns the
+  /// elements visited (none while nothing is merged).
+  int _removeMerged(Set<Violation> dropSet) {
+    if (_merged.isEmpty) return 0;
+    final scans = _merged.length;
+    _merged.removeWhere(dropSet.contains);
+    return scans;
   }
 
   @override
@@ -225,9 +373,16 @@ class InMemoryViolationStore implements ViolationStore {
         (s) => _bySeverity[s] ?? const <Violation>[],
       );
     } else if (filter.engineIds != null && filter.engineIds!.isNotEmpty) {
-      candidates = filter.engineIds!.expand(
-        (id) => _byEngine[id] ?? const <Violation>[],
-      );
+      final ids = filter.engineIds!;
+      // A merged finding is indexed under the engine kept; one an engine in
+      // the filter also reported is found through the merged list, once.
+      candidates = ids
+          .expand((id) => _byEngine[id] ?? const <Violation>[])
+          .followedBy(
+            _merged.where(
+              (v) => !ids.contains(v.engineId) && _alsoBy(v, ids),
+            ),
+          );
     } else {
       candidates = _all;
     }
@@ -242,7 +397,8 @@ class InMemoryViolationStore implements ViolationStore {
           !filter.severities!.contains(v.severity)) {
         continue;
       }
-      if (filter.engineIds != null && !filter.engineIds!.contains(v.engineId)) {
+      final ids = filter.engineIds;
+      if (ids != null && !ids.contains(v.engineId) && !_alsoBy(v, ids)) {
         continue;
       }
       if (!filter.includeSuppressed && v.isSuppressed) {
@@ -279,7 +435,12 @@ class InMemoryViolationStore implements ViolationStore {
     (_byEngine[v.engineId] ??= <Violation>[]).add(v);
     (_byRule[v.ruleId] ??= <Violation>[]).add(v);
     (_byFile[v.location.file] ??= <Violation>[]).add(v);
+    if (alsoReportedBy(v).isNotEmpty) _merged.add(v);
   }
+
+  /// Whether [v] names an engine in [ids] as also reporting it.
+  static bool _alsoBy(Violation v, Set<String> ids) =>
+      alsoReportedBy(v).any(ids.contains);
 
   /// Drops every violation in [dropSet] from the buckets named by [keys],
   /// one linear pass per distinct key. Returns the number of bucket

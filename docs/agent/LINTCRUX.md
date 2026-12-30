@@ -138,7 +138,11 @@ with `offset` set to `offset + returned`; the next page comes from the same
 run, without running the engines again, as long as no file changed. A finding
 with `suppressed: true` is waived and is not counted by severity. `raw`
 carries an engine's own facts, such as a CDC crossing's clock domains and
-registers. `signature` is the finding's identity across runs (the baseline's
+registers. When several engines report the same thing, the finding appears
+once: `engineId` is the engine whose finding was kept, `raw.also_reported_by`
+lists the others, and their locations are in `relatedLocations`. Counts,
+`total` and paging count it once. Cite every engine that reported it.
+`signature` is the finding's identity across runs (the baseline's
 fingerprint: rule, file and message, never the line). `baseline` is `new` or
 `existing` against the project's baseline, and `null` when there is none. A
 baseline set by an earlier release still matches a finding whose message has

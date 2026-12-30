@@ -19,12 +19,14 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/rules/rule_database_provider.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 
 /// Right-pane inspector that surfaces details for the currently
 /// [selectedViolationProvider] violation.
 ///
 /// Sections (top to bottom):
-///   1. Severity chip + engine-namespaced rule id.
+///   1. Severity chip + engine-namespaced rule id; for a finding several
+///      engines reported, every engine that did.
 ///   2. Engine message text.
 ///   3. file:line:col with an "Open in editor" button.
 ///   4. Rule database metadata (tags + "Learn more" help URL).
@@ -70,6 +72,19 @@ class InspectorPane extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         _RuleHeader(violation: selected),
+        // A finding several engines reported: every one of them, the kept
+        // engine first. The others' own locations are under Related
+        // locations.
+        if (alsoReportedBy(selected).isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _Section(
+            title: l10n.inspectorReportedByHeader,
+            child: SelectableText(
+              reportingEngines(selected).join(', '),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _Section(
           title: l10n.inspectorMessageHeader,

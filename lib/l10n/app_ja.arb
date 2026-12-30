@@ -424,6 +424,10 @@
   "@inspectorRelatedLocationsHeader": {
     "description": "Section header in the inspector pane above the list of additional locations associated with the violation."
   },
+  "inspectorReportedByHeader": "報告したエンジン",
+  "@inspectorReportedByHeader": {
+    "description": "Section header in the inspector pane above the list of every engine that reported a finding, shown when several engines reported the same finding and LintCrux shows it once. The list is engine ids such as cdc, verilator."
+  },
   "inspectorOpenInEditor": "エディターで開く",
   "@inspectorOpenInEditor": {
     "description": "Button label that launches the user's editor at the violation's primary location."
@@ -1547,6 +1551,18 @@
         "type": "String"
       },
       "message": {
+        "type": "String"
+      }
+    }
+  },
+  "accessibilityViolationRowAlsoReportedBy": "{row}。{engines} も報告しています",
+  "@accessibilityViolationRowAlsoReportedBy": {
+    "description": "Screen-reader label for a violation table row whose finding several engines reported and LintCrux shows once: the row's usual sentence, then the other engines. The row placeholder is accessibilityViolationRow or accessibilityViolationRowNoLocation; the engines placeholder is a comma-separated list of engine ids such as checkrtl, verilator.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "engines": {
         "type": "String"
       }
     }

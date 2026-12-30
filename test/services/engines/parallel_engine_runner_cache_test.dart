@@ -355,4 +355,54 @@ void main() {
       expect(cache.storeCalls, equals(0));
     });
   });
+
+  group('the cross-engine merge is a view, never cached', () {
+    Violation keyed(String engine, String rule, int line) => Violation(
+      engineId: engine,
+      ruleId: '$engine/$rule',
+      severity: Severity.warning,
+      message: '$rule $line',
+      location: SourceLocation(file: sourceFile.path, line: line, column: 1),
+      raw: const <String, dynamic>{'merge_key': 'crossing/reg:a.q'},
+    );
+
+    test('each engine caches what it reported; toggling the other engine '
+        'off shows its finding unmerged', () async {
+      final cache = _MemoryCache();
+      addTearDown(cache.shutdown);
+      final store = InMemoryViolationStore();
+      final both = ParallelEngineRunner(store, cache: cache);
+      await both.runAll([
+        pair(engine: _CountingEngine('cdc', [keyed('cdc', 'CDC', 3)])),
+        pair(
+          engine: _CountingEngine('checkrtl', [keyed('checkrtl', 'cdc', 1)]),
+        ),
+      ]);
+      await both.dispose();
+      expect(store.all, hasLength(1));
+      expect(store.all.single.engineId, 'cdc');
+
+      // The dropped engine's cache entry still holds its own finding.
+      final entries = cache._entries.values.toList();
+      final checkrtlEntry = entries.singleWhere(
+        (e) => e.key.engineId == 'checkrtl',
+      );
+      expect(checkrtlEntry.violations.single.ruleId, 'checkrtl/cdc');
+      final cdcEntry = entries.singleWhere((e) => e.key.engineId == 'cdc');
+      expect(
+        cdcEntry.violations.single.raw.containsKey('also_reported_by'),
+        isFalse,
+      );
+
+      // cdc toggled off: checkrtl comes from the cache, as it reported it.
+      final store2 = InMemoryViolationStore();
+      final checkrtl = _CountingEngine('checkrtl', [keyed('checkrtl', 'x', 9)]);
+      final alone = ParallelEngineRunner(store2, cache: cache);
+      addTearDown(alone.dispose);
+      await alone.runAll([pair(engine: checkrtl)]);
+      expect(checkrtl.runCalls, 0);
+      expect(store2.all.single.ruleId, 'checkrtl/cdc');
+      expect(store2.all.single.raw.containsKey('also_reported_by'), isFalse);
+    });
+  });
 }

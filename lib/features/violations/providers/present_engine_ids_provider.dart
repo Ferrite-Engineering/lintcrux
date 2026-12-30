@@ -49,8 +49,10 @@ class PresentEngineIdsNotifier extends Notifier<List<String>> {
     return _compute(store);
   }
 
+  // `engineIds`, not the `byEngine` keys: an engine whose findings were all
+  // merged into another engine's still has a chip, and its filter finds them.
   static List<String> _compute(ViolationStore store) {
-    final ids = store.byEngine.keys.toList()..sort();
+    final ids = store.engineIds.toList()..sort();
     return List<String>.unmodifiable(ids);
   }
 }
