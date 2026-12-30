@@ -80,6 +80,8 @@ clean run over zero files.
 | `--param <NAME=VALUE>` | From 1.2: set a top-level parameter for this run (repeatable), on top of the project file's [`parameters`](../reference/project-file.md#parameters). Passed to Verilator and Slang as `-G` and to the Yosys-based engines as `hierarchy -chparam`, which needs a top module. A malformed value is a usage error (`64`). See [Lint every configuration of a parameterized core](../cookbook-parameterised-core.md). |
 | `--engine <id>` | Run only this engine. Repeatable. One of `verilator`, `verible`, `slang`, `yosys`, `ghdl`, `svlint`, `cdc`, from 1.2 `constraints`, from 2.1 `checkrtl` (which also needs `--checkrtl-plugin` or a plugin set in `Settings → Engines`), and from 2.1 `netlist`. `--engine netlist` runs the [netlist rules](../netlist-rules.md) the project turns on; with none on, the run exits `3`. Overrides the project's `enabledEngineIds` for this invocation: the usual shape for a CI image that installs one engine. |
 | `--constraints <file>` | From 1.2. Check this FPGA constraint file against the design; the extension picks the format. Pin files (`.pcf`, `.lpf`, `.cst`, and from 2.1 `.ccf`) are checked against the top module's ports; from 2.1, SDC and XDC files have their object queries checked against the design, get one summary of ports with no I/O delay, and turn on the combinational loop check. Repeatable, and added to the project's own `constraintFiles`. Needs a top module: a run with none exits `3`, it is never clean. An extension that is none of the six, or a path that does not exist, is a usage error. See [Pin constraints](../pin-constraints.md). |
+| `--liberty <file>` | From 2.1. Check this Liberty file (`.lib`, `.lib.gz`, `.liberty`, `.liberty.gz`) as one corner of the library group `default`. Repeatable, in order: the first is the reference corner. Added to the project's own `libertyFiles`. With no project or source file, the run checks the Liberty files alone. Another extension, or a path that does not exist, is a usage error. See [Liberty libraries](../liberty.md). |
+| `--liberty-group <name>=<file>` | From 2.1. Add this Liberty file as a corner of the library group `name`; files with one name form one library, in order. Repeatable. Groups are checked separately. Adds to the project's `libertyGroups` entry of that name. |
 | `--cdc-strict` | From 2.1. Run the `cdc` engine in strict mode for this run: every synchronizer stage must carry `ASYNC_REG` (`cdc/missing-async-reg`), and an inverter before a synchronizer is an error. The same as `perEngineOptions.cdc.strict` in the project file. See [Strict mode](../cdc.md#strict). |
 | `--test-mode <PORT[=0\|1]>` | From 2.1. Hold this input port at a constant for this run (repeatable; `--test-mode test_mode` holds it at 1), on top of the project file's [`testModePins`](../reference/project-file.md#test-mode-pins) and any SDC `set_case_analysis` on a port. The `cdc` engine treats it as a constant, so a reset synchronizer with a test bypass is not reported as `cdc/async-reset-from-logic`, and the `checkrtl` engine is passed it as `-testmode`. A name that is not a port name, or a value other than 0 or 1, is a usage error (`64`). See [Held test pins](../cdc.md#held-test-pins). |
 | `--cdc-async-input <port>` | From 2.1. Repeatable. Treat this top-level input as asynchronous in the `cdc` engine for this run (`*` and `?` match as in a glob, so `"*"` names every input). Added to `perEngineOptions.cdc.asyncInputs` in the project file; if that value is not a list, a `cdc/analysis-note` says it was ignored and the names given here still count. See [Top-level inputs](../cdc.md#inputs). |
@@ -133,10 +135,11 @@ invocation, as the [CI cookbook](../cookbook/ci-integration.md) does.
 ## Subcommands
 
 From 2.0 the headless binary answers four subcommands before it reads the
-rest of the command line. `rule` and `waivers` are the command-line form of
-a tool the [MCP server](#lintcrux-mcp) offers, with the same inputs and the
-same output; `baseline` writes the baseline file and is not offered to an
-agent. `lintcrux <command> --help` prints that command's usage.
+rest of the command line, and from 2.1 a fifth, `liberty-diff`. `rule` and
+`waivers` are the command-line form of a tool the [MCP server](#lintcrux-mcp)
+offers, with the same inputs and the same output; `baseline` writes the
+baseline file and `liberty-diff` compares two Liberty libraries, and neither
+is offered to an agent. `lintcrux <command> --help` prints that command's usage.
 
 ### `lintcrux rule`
 
@@ -182,6 +185,22 @@ work (exit `3`, `64` or `65`) writes nothing, leaves an existing baseline
 as it was, and exits with its own code. The file is meant to be committed, so it records no machine path and no user name: `projectPath` is relative to the file, each frozen file is relative to the project root, and `createdBy` is written only when you pass `--author <name>`. A baseline written on one machine gates identically when checked out on another, and a file written by an earlier release still reads. `baseline clear` deletes the file
 and exits `0`, also when there was none. Neither needs a license, and
 neither accepts `--json`. See [Baselines](#baselines).
+
+### `lintcrux liberty-diff`
+
+```
+lintcrux liberty-diff <old> <new> [--json] [--fail-on-change]
+```
+
+From 2.1. Lists what changed between two releases of a Liberty library: two
+files, or two directories whose Liberty files are paired by file name (a
+file with no partner is reported). Units come first, then cells removed and
+added, then for each cell in both its pins, `pg_pin`s, functions (compared by
+truth table, so `!A` and `A'` are the same), `dont_use`, area (as written)
+and leakage (in watts, after each file's `leakage_power_unit`). It exits `0`
+whether or not anything changed, `1` with `--fail-on-change` when something
+did, `65` when a file cannot be read and `64` for a usage error. No MCP tool
+serves it. See [Liberty libraries](../liberty.md#liberty-diff).
 
 ### `lintcrux mcp`
 

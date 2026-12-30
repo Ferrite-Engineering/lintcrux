@@ -118,6 +118,22 @@ The files are not sources: no other engine reads them. A project whose
 `enabledEngineIds` is not empty runs the check only when that list
 includes `constraints`. See [Pin constraints](../pin-constraints.md).
 
+## `libertyFiles` and `libertyGroups` {#liberty-files}
+
+From LintCrux 2.1, a project can list Liberty library files for the `liberty` engine:
+
+```json
+"libertyFiles": ["lib/hd_tt.lib", "lib/hd_ss.lib.gz", "lib/hd_ff.lib"],
+"libertyGroups": {"sram": ["macros/sram_tt.lib", "macros/sram_ss.lib"]}
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `libertyFiles` | string list | `.lib`, `.lib.gz`, `.liberty` or `.liberty.gz` files: the corners of one library, the group named `default`. The first is the reference corner the others are compared with. |
+| `libertyGroups` | object of string lists | More libraries, each checked on its own: group name to the files of its corners, in order. A group named `default` adds to `libertyFiles`. Two groups are never compared with each other. |
+
+Relative paths resolve against the project file's directory, like `sourceFiles`. Both keys are omitted when empty, so a project without Liberty files is saved exactly as before. The files are not sources, and a project may list Liberty files and no sources at all: it is then a library check. The `liberty` engine runs whenever the project lists Liberty files, whatever `enabledEngineIds` says. See [Liberty libraries](../liberty.md).
+
 ## Raw flags for any engine {#extra-options}
 
 From 1.2.1, `extraOptions` (a list of strings) is accepted under `verilator`, `verible`, `slang`, `svlint` and `ghdl`. The entries are appended to that engine's command line, after the flags LintCrux sets itself and before the source files, and are passed as written: one list entry is one argument, so `["--std", "08"]`, not `["--std 08"]`. Put the flags a design needs in the project file and the whole team and every CI job run the same command.
