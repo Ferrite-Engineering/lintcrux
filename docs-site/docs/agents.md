@@ -1,8 +1,9 @@
 # LintCrux for coding agents
 
 LintCrux lints Verilog, SystemVerilog and VHDL with the engines a project
-configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, and LintCrux's own
-structural CDC and pin-constraint checks) and answers over the Model Context
+configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, from 2.1 the
+checkrtl Yosys plugin, and LintCrux's own structural CDC and pin-constraint
+checks) and answers over the Model Context
 Protocol (MCP), so a coding agent can lint a design instead of guessing whether
 it is clean. Every answer is also a command, with the same output.
 
@@ -27,7 +28,11 @@ LintCrux desktop app on that machine
 
 The engines are the ones on `PATH`. The server offers no way to name another
 engine binary, to write an export or a baseline, or to tolerate a missing
-engine: a person does those from the command line.
+engine: a person does those from the command line. From 2.1, the `checkrtl`
+engine is a Yosys plugin that a person builds and names (`--checkrtl-plugin`,
+or `Settings → Engines → checkrtl` in the desktop app), so over the server it
+does not run unless a project names it, and then it is reported missing. See
+[checkrtl](projects-and-engines.md#checkrtl).
 
 | Tool | What it returns |
 |---|---|
