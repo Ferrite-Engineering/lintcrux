@@ -521,20 +521,21 @@ class _FileChecker {
 /// The names an expression of one cell may use: its pins, the bits of its
 /// buses, and the state variables of its storage groups.
 ///
-/// crux_liberty keeps the state variables of a cell's one `ff` or `latch`
-/// group ([LibertyCell.storage]) and the arguments of its `ff_bank`,
-/// `latch_bank` and `statetable` groups ([LibertyCell.groups]). Of a cell
-/// with two or more `ff` or `latch` groups it keeps none of their names: it
-/// marks the cell [LibertyCell.hasOtherStorage] and gives no storage. A cell
-/// so marked that has no bank or state table can only be such a cell, and
-/// its expressions may use state variables the scope cannot see, so in it
-/// ([incomplete]) no name is reported unknown: a missed finding is cheaper
-/// than an error on a valid library.
+/// crux_liberty keeps the state variables of every `ff` and `latch` group of
+/// a cell ([LibertyCell.stateNames]) and the arguments of its `ff_bank`,
+/// `latch_bank` and `statetable` groups ([LibertyCell.groups]). A cell read
+/// from a cache written before [LibertyCell.stateNames] existed can have two
+/// or more `ff` or `latch` groups and no names for them (it is marked
+/// [LibertyCell.hasOtherStorage] and has no storage, no bank and no state
+/// table); its expressions may use state variables the scope cannot see, so
+/// in it ([incomplete]) no name is reported unknown: a missed finding is
+/// cheaper than an error on a valid library.
 class _NameScope {
   _NameScope(LibertyCell cell)
     : incomplete =
           cell.hasOtherStorage &&
           cell.storage == null &&
+          cell.stateNames.isEmpty &&
           !cell.groups.any((g) => _storageGroups.contains(g.name)) {
     for (final pin in cell.pins) {
       _names.add(pin.name);
@@ -546,7 +547,9 @@ class _NameScope {
       }
       _names.addAll(pin.memberNames);
     }
-    _names.addAll(cell.storage?.stateNames ?? const <String>[]);
+    _names
+      ..addAll(cell.storage?.stateNames ?? const <String>[])
+      ..addAll(cell.stateNames);
     for (final group in cell.groups) {
       switch (group.name) {
         case 'ff_bank' || 'latch_bank':

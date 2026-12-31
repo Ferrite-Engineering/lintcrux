@@ -87,6 +87,27 @@ Run: `--liberty banks_tt.lib --liberty banks_ss.lib`. 1 finding.
 of `Y[1]` in `BUS2`, `A[1] -> !A[1]`, old location `@tt-BUS2-Y1-function`,
 new location `@ss-BUS2-Y1-function`.
 
+## Several storage groups in one cell (`storage/`)
+
+`storage_tt.lib`, one corner, no `pg_pin`s. Cells:
+
+- `MIXED`, an `ff_bank (IQ, IQN, 2)` and an `ff (X, XN)`; `Q` is
+  `"IQ & X"`, `QN` is `"XN"`;
+- `TWOFF`, two `ff` groups, `ff (IQ0, IQN0)` and `ff (IQ1, IQN1)`; `Q0` is
+  `"IQ0"`, `Q1` is `"IQ11"` (no such state variable);
+- `BANKFF`, an `ff_bank (IQ, IQN, 2)` and an `ff (X, XN)`; `Q` is
+  `"IQ & XX"` (no such state variable).
+
+Run: `--liberty storage_tt.lib`. 3 findings (two rule findings and the
+`single-corner` note).
+
+| # | Planted | Expected (cited at) | Related |
+|---|---|---|---|
+| 1 | `MIXED`: the state variables of the bank and of the `ff` | nothing: a function may name the state variables of every storage group of its cell | |
+| 2 | `TWOFF` `Q1` function `"IQ11"` | `function-unknown-name` at `@st-TWOFF-Q1-function` (1) | |
+| 3 | `BANKFF` `Q` function `"IQ & XX"` | `function-unknown-name` at `@st-BANKFF-Q-function` (1) | |
+| 4 | one file | `single-corner` at `@st-library` (1) | |
+
 ## Grouping (`groups/`)
 
 `std_tt.lib` and `std_ss.lib` (clean, cells `INV`, `NAND2`) and `sram.lib`

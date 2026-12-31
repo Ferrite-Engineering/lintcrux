@@ -235,6 +235,70 @@ library ($name) {
     });
   });
 
+  group('several storage groups in one cell (README, storage/)', () {
+    final storage = fixture('storage/storage_tt.lib');
+
+    test('a misspelled state variable is found; valid ones are not', () {
+      final findings = run(<String, List<String>>{
+        'default': <String>[storage],
+      });
+      expect(
+        sorted(asExpected(findings)),
+        sorted(<Expected>[
+          at(LibertyRules.singleCorner, storage, 'st-library'),
+          at(LibertyRules.functionUnknownName, storage, 'st-TWOFF-Q1-function'),
+          at(LibertyRules.functionUnknownName, storage, 'st-BANKFF-Q-function'),
+        ]),
+      );
+      final two = findings.singleWhere(
+        (f) => f.place.line == lineOf(storage, 'st-TWOFF-Q1-function'),
+      );
+      expect(two.message, contains('`IQ11`'));
+      expect(two.message, isNot(contains('`IQ0`')));
+      final bank = findings.singleWhere(
+        (f) => f.place.line == lineOf(storage, 'st-BANKFF-Q-function'),
+      );
+      expect(bank.message, contains('`XX`'));
+      expect(bank.message, isNot(contains('`IQ`')));
+      expect(bank.message, isNot(contains('`X`')));
+    });
+
+    test('a cell without state names stays unchecked', () {
+      // A cell as an older cache gave it: other storage, but no names.
+      final library = LibertyLibrary(
+        path: 'old.lib',
+        cells: <LibertyCell>[
+          LibertyCell(
+            name: 'OLD',
+            ports: const <LibertyPort>[
+              LibertyPort(name: 'Q', direction: LibertyPortDirection.output),
+            ],
+            hasOtherStorage: true,
+            pins: <LibertyPin>[
+              LibertyPin(
+                name: 'Q',
+                group: 'pin',
+                line: 3,
+                attributes: const <String, String>{'function': 'IQ0'},
+                attributeLines: const <String, int>{'function': 3},
+              ),
+            ],
+          ),
+        ],
+      );
+      final findings = checkLibertyGroups(
+        <String, List<String>>{
+          'default': <String>['old.lib'],
+        },
+        read: (path) => LibertyRead.library(library),
+      );
+      expect(
+        findings.where((f) => f.ruleId == LibertyRules.functionUnknownName),
+        isEmpty,
+      );
+    });
+  });
+
   group('grouping', () {
     final stdTt = fixture('groups/std_tt.lib');
     final stdSs = fixture('groups/std_ss.lib');

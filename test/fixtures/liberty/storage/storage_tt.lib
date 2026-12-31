@@ -1,0 +1,86 @@
+/* Hand-written Liberty fixture: cells that keep their state in several
+   storage groups at once, one of them with a misspelled state variable in
+   a function. Not a real library. */
+library (storage_tt) { /* @st-library */
+  time_unit : "1ns" ;
+
+  cell (MIXED) {
+    area : 12.0 ;
+    ff_bank (IQ, IQN, 2) {
+      next_state : "D" ;
+      clocked_on : "CK" ;
+    }
+    ff (X, XN) {
+      next_state : "D" ;
+      clocked_on : "CK" ;
+    }
+    pin (D) {
+      direction : input ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+    }
+    pin (Q) {
+      direction : output ;
+      function : "IQ & X" ;
+    }
+    pin (QN) {
+      direction : output ;
+      function : "XN" ;
+    }
+  }
+
+  cell (TWOFF) {
+    area : 9.0 ;
+    ff (IQ0, IQN0) {
+      next_state : "D0" ;
+      clocked_on : "CK" ;
+    }
+    ff (IQ1, IQN1) {
+      next_state : "D1" ;
+      clocked_on : "CK" ;
+    }
+    pin (D0) {
+      direction : input ;
+    }
+    pin (D1) {
+      direction : input ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+    }
+    pin (Q0) {
+      direction : output ;
+      function : "IQ0" ;
+    }
+    pin (Q1) {
+      direction : output ;
+      function : "IQ11" ; /* @st-TWOFF-Q1-function */
+    }
+  }
+
+  cell (BANKFF) {
+    area : 14.0 ;
+    ff_bank (IQ, IQN, 2) {
+      next_state : "D" ;
+      clocked_on : "CK" ;
+    }
+    ff (X, XN) {
+      next_state : "D" ;
+      clocked_on : "CK" ;
+    }
+    pin (D) {
+      direction : input ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+    }
+    pin (Q) {
+      direction : output ;
+      function : "IQ & XX" ; /* @st-BANKFF-Q-function */
+    }
+  }
+}
