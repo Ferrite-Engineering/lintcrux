@@ -66,17 +66,44 @@ class BookmarkFreshnessNotifier extends Notifier<String?> {
     final projectRoot = ref.read(currentProjectProvider)?.rootPath;
     final store = ref.read(violationBookmarkStoreProvider);
     if (projectRoot != null && store is JsonFileViolationBookmarkStore) {
-      final firing = <String>{
-        for (final v in ref.read(violationStoreProvider).all)
-          if (!v.isSuppressed)
-            baselineFingerprintFor(v, projectRoot: projectRoot),
-      };
+      final firing = <String>{};
+      // A finding whose fingerprint has changed since an earlier release (a
+      // Yosys loop or latch that moved off `<yosys>` or `<module:NAME>`, the
+      // renamed check summary), by the fingerprint it had then. A bookmark
+      // made in that release is keyed by it: the run counts the bookmark as
+      // seen and re-keys it to the finding as it is now. Where two findings
+      // share one earlier fingerprint (two loops in one module did in 2.0),
+      // the first one this run reported takes the bookmark.
+      final relocated = <String, BookmarkRelocation>{};
+      for (final v in ref.read(violationStoreProvider).all) {
+        if (v.isSuppressed) continue;
+        final fingerprint = baselineFingerprintFor(v, projectRoot: projectRoot);
+        firing.add(fingerprint);
+        final earlier = earlierBaselineFingerprintFor(
+          v,
+          projectRoot: projectRoot,
+        );
+        if (earlier == null) continue;
+        relocated.putIfAbsent(
+          earlier,
+          () => (
+            fingerprint: fingerprint,
+            ruleId: v.ruleId,
+            filePath: v.location.file,
+            lineNumber: v.location.line,
+          ),
+        );
+      }
       // Fire-and-forget, so a failed write (a read-only checkout) has no
       // caller to reach and would surface as an uncaught error after every
       // run. The refreshed freshness still shows; it is just not saved.
       unawaited(
         store
-            .updateLastSeenForRun(runId: runId, firingFingerprints: firing)
+            .updateLastSeenForRun(
+              runId: runId,
+              firingFingerprints: firing,
+              relocatedFingerprints: relocated,
+            )
             .catchError((Object error, StackTrace st) {
               Logger('lintcrux.bookmarks').warning(
                 'Could not save which bookmarks run $runId saw to '

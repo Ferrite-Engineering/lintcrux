@@ -370,11 +370,10 @@ class _BookmarkRow extends ConsumerWidget {
     // stale), close the panel anyway and show nothing — the snackbar
     // story for stale-jump can grow later.
     final visible = ref.read(visibleViolationsProvider);
-    final fingerprint = bookmark.fingerprint;
     final projectRoot = ref.read(currentProjectProvider)?.rootPath ?? '';
     for (final v in visible) {
-      final vfp = computeBookmarkFingerprint(v, projectRoot: projectRoot);
-      if (vfp == fingerprint) {
+      // Also by the fingerprint an earlier release gave the finding.
+      if (bookmarkMarks(bookmark, v, projectRoot: projectRoot)) {
         ref.read(selectedViolationProvider.notifier).select(v);
         break;
       }

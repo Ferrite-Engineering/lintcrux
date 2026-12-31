@@ -67,3 +67,65 @@ String computeBookmarkFingerprint(
   Violation violation, {
   required String projectRoot,
 }) => baselineFingerprintFor(violation, projectRoot: projectRoot);
+
+/// The bookmark [violation] has in [bookmarks] (fingerprint → bookmark, the
+/// shape of [violationBookmarkLookupMapProvider]), or `null`.
+///
+/// The bookmark keyed by the finding's own fingerprint; else the one an
+/// earlier release keyed by the fingerprint the finding had then
+/// ([earlierBaselineFingerprintFor]: a Yosys logic loop or latch LintCrux 2.0
+/// filed under `<yosys>` or `<module:NAME>`, or the check summary it named
+/// `yosys/found-problems-in-check`). Such a bookmark is re-keyed to the
+/// current fingerprint by the first run that sees the finding
+/// (`JsonFileViolationBookmarkStore.updateLastSeenForRun`); until then this
+/// is how the row, the toggle and the panel find it, so the toggle removes
+/// it instead of adding a second one.
+///
+/// Every place that asks whether a violation is bookmarked goes through this
+/// or [lookupBookmarkFor], so they agree.
+BookmarkedViolation? bookmarkForViolation(
+  Map<String, BookmarkedViolation> bookmarks,
+  Violation violation, {
+  required String projectRoot,
+}) {
+  final own =
+      bookmarks[computeBookmarkFingerprint(
+        violation,
+        projectRoot: projectRoot,
+      )];
+  if (own != null) return own;
+  final earlier = earlierBaselineFingerprintFor(
+    violation,
+    projectRoot: projectRoot,
+  );
+  return earlier == null ? null : bookmarks[earlier];
+}
+
+/// [bookmarkForViolation] against [store] rather than a snapshot of it.
+Future<BookmarkedViolation?> lookupBookmarkFor(
+  ViolationBookmarkStore store,
+  Violation violation, {
+  required String projectRoot,
+}) async {
+  final own = await store.lookupByFingerprint(
+    computeBookmarkFingerprint(violation, projectRoot: projectRoot),
+  );
+  if (own != null) return own;
+  final earlier = earlierBaselineFingerprintFor(
+    violation,
+    projectRoot: projectRoot,
+  );
+  return earlier == null ? null : await store.lookupByFingerprint(earlier);
+}
+
+/// Whether [bookmark] marks [violation]: by the finding's own fingerprint or
+/// by the one an earlier release gave it ([bookmarkForViolation]).
+bool bookmarkMarks(
+  BookmarkedViolation bookmark,
+  Violation violation, {
+  required String projectRoot,
+}) =>
+    bookmark.fingerprint ==
+        computeBookmarkFingerprint(violation, projectRoot: projectRoot) ||
+    bookmark.fingerprint ==
+        earlierBaselineFingerprintFor(violation, projectRoot: projectRoot);

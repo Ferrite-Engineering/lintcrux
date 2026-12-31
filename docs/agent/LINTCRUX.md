@@ -177,7 +177,10 @@ baseline set by an earlier release still matches a finding whose message has
 since been reworded; that finding's `signature` is the one its current words
 give. It also still matches a Yosys logic loop or latch that 2.0 placed at
 `<yosys>` or `<module:name>` and 2.1 places at its source line, whose
-`signature` changed with its file.
+`signature` changed with its file, and the Yosys check summary (`Found N
+problems in 'check -assert'.`), which 2.0 reported as an error under
+`yosys/found-problems-in-check` and 2.1 reports as a `yosys/check-summary`
+note, whose `signature` changed with its rule.
 
 **Liberty findings.** A project that lists Liberty files (`libertyFiles`, or
 `libertyGroups` for several libraries) gets `liberty/...` findings, each at a

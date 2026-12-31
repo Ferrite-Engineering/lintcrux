@@ -18,6 +18,7 @@ const Map<String, String> kBundledRuleAliases = <String, String>{
   'verilator/UNUSED': 'verilator/UNUSEDSIGNAL',
   'verilator/WIDTHCONCAT': 'verilator/WIDTH',
   'verible/legacy-no-tabs': 'verible/no-tabs',
+  'yosys/found-problems-in-check': 'yosys/check-summary',
 };
 
 /// A [RuleAliasTable] over [kBundledRuleAliases]: the table every LintCrux

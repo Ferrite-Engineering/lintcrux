@@ -34,6 +34,56 @@ void main() {
     );
   });
 
+  // The 2.0 id of the check summary is what its word heuristic derived from
+  // `Found 1 problems in 'check -assert'.` (the count, a number, is skipped),
+  // as the golden of the loop_and_latch case at the v2.0.0 tag carried it.
+  group('earlierFindingIdentity', () {
+    test('the check -assert summary: 2.0 named it found-problems-in-check, '
+        'at <yosys>', () {
+      expect(
+        earlierFindingIdentity(
+          'yosys/check-summary',
+          "Found 1 problems in 'check -assert'.",
+        ),
+        (ruleId: 'yosys/found-problems-in-check', file: '<yosys>'),
+      );
+    });
+
+    test('the older summary wording was check-summary in 2.0: null', () {
+      expect(
+        earlierFindingIdentity(
+          'yosys/check-summary',
+          'Found and reported 2 problems.',
+        ),
+        isNull,
+      );
+    });
+
+    test('a moved finding keeps its rule and takes its 2.0 file', () {
+      expect(
+        earlierFindingIdentity(
+          'yosys/logic-loop',
+          'found logic loop in module top:',
+        ),
+        (ruleId: 'yosys/logic-loop', file: '<yosys>'),
+      );
+    });
+
+    test('any other finding: null', () {
+      expect(
+        earlierFindingIdentity('yosys/undriven-wire', r'Wire \top.\u'),
+        isNull,
+      );
+      expect(
+        earlierFindingIdentity(
+          'verilator/UNUSEDSIGNAL',
+          "Found 1 problems in 'check -assert'.",
+        ),
+        isNull,
+      );
+    });
+  });
+
   test('every other rule kept its location: null', () {
     for (final rule in const [
       'yosys/undriven-wire',

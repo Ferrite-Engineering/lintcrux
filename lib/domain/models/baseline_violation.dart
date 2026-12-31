@@ -344,26 +344,30 @@ String baselineFingerprintFor(Violation v, {required String projectRoot}) {
 }
 
 /// The fingerprint [v] had in an earlier release, in the project rooted at
-/// [projectRoot], when its rule's findings have since moved off a synthetic
-/// location ([earlierFindingFile]) and [v] is not still on that location;
-/// otherwise `null`.
+/// [projectRoot], when its finding has since moved off a synthetic location
+/// or been renamed ([earlierFindingIdentity]) and [v] is not still under that
+/// identity; otherwise `null`.
 ///
 /// A baseline frozen by that release holds this fingerprint for the finding,
-/// so a match tries it after [baselineFingerprintFor]. Rules that never moved
-/// return `null` without hashing anything, and a moved one is memoized per
-/// instance like [baselineFingerprintFor], so the "Only new" derive hashes
-/// nothing on a filter keystroke.
+/// and a bookmark made in it is keyed by it, so a match tries it after
+/// [baselineFingerprintFor]. Rules that never changed return `null` without
+/// hashing anything, and a changed one is memoized per instance like
+/// [baselineFingerprintFor], so the "Only new" derive hashes nothing on a
+/// filter keystroke.
 String? earlierBaselineFingerprintFor(
   Violation v, {
   required String projectRoot,
 }) {
-  final earlier = earlierFindingFile(v.ruleId, v.message);
-  if (earlier == null || earlier == v.location.file) return null;
+  final earlier = earlierFindingIdentity(v.ruleId, v.message);
+  if (earlier == null) return null;
+  if (earlier.ruleId == v.ruleId && earlier.file == v.location.file) {
+    return null;
+  }
   final cached = _earlierFingerprintCache[v];
   if (cached != null && cached.$1 == projectRoot) return cached.$2;
   final fingerprint = BaselineFingerprint.forProject(
-    ruleId: v.ruleId,
-    filePath: earlier,
+    ruleId: earlier.ruleId,
+    filePath: earlier.file,
     message: v.message,
     projectRoot: projectRoot,
   );

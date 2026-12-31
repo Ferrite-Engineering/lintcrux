@@ -110,6 +110,132 @@ void main() {
     });
   });
 
+  // LintCrux 2.0 filed a Yosys latch under `<module:NAME>` and a loop under
+  // `<yosys>`, and named the check summary `yosys/found-problems-in-check`.
+  // Each 2.0 fingerprint is FNV-1a 64 over `<rule>|<file>|<message>`,
+  // computed outside this code base (the entries of the 2.0 baseline in
+  // test/headless/yosys_locations_doors_test.dart).
+  group('a finding whose identity changed since 2.0', () {
+    const root = '/proj';
+    const latchMessage =
+        r"Latch inferred for signal `\loop_and_latch.\q' from process "
+        r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
+        r'$auto$proc_dlatch.cc:559:proc_dlatch$17';
+    const latch = Violation(
+      engineId: 'yosys',
+      ruleId: 'yosys/latch-inferred',
+      severity: Severity.warning,
+      message: latchMessage,
+      location: SourceLocation(
+        file: '/proj/loop_and_latch.v',
+        line: 15,
+        column: 1,
+      ),
+    );
+    const summary = Violation(
+      engineId: 'yosys',
+      ruleId: 'yosys/check-summary',
+      severity: Severity.note,
+      message: "Found 1 problems in 'check -assert'.",
+      location: SourceLocation(file: '<yosys>', line: 1, column: 1),
+    );
+
+    BookmarkedViolation in20(
+      String id,
+      String fingerprint,
+      String rule,
+      String file,
+      String message,
+    ) => BookmarkedViolation(
+      id: id,
+      fingerprint: fingerprint,
+      ruleId: rule,
+      filePath: file,
+      lineNumber: 1,
+      snippet: message,
+      createdAt: DateTime.utc(2026, 11),
+      updatedAt: DateTime.utc(2026, 11),
+    );
+
+    final latchIn20 = in20(
+      'bm-latch',
+      '0f2d9398bb94498a',
+      'yosys/latch-inferred',
+      '<module:loop_and_latch>',
+      latchMessage,
+    );
+    final summaryIn20 = in20(
+      'bm-summary',
+      '86d7e2171e0dd437',
+      'yosys/found-problems-in-check',
+      '<yosys>',
+      summary.message,
+    );
+
+    test('bookmarkForViolation finds the bookmark 2.0 keyed', () {
+      final map = {
+        latchIn20.fingerprint: latchIn20,
+        summaryIn20.fingerprint: summaryIn20,
+      };
+      expect(bookmarkForViolation(map, latch, projectRoot: root), latchIn20);
+      expect(
+        bookmarkForViolation(map, summary, projectRoot: root),
+        summaryIn20,
+      );
+      expect(bookmarkMarks(latchIn20, latch, projectRoot: root), isTrue);
+      expect(bookmarkMarks(summaryIn20, latch, projectRoot: root), isFalse);
+    });
+
+    test('its own bookmark wins over the 2.0 one', () {
+      final own = BookmarkedViolation.fromViolation(
+        id: 'bm-own',
+        violation: latch,
+        createdAt: DateTime.utc(2026, 12),
+        projectRoot: root,
+      );
+      final map = {latchIn20.fingerprint: latchIn20, own.fingerprint: own};
+      expect(bookmarkForViolation(map, latch, projectRoot: root), own);
+    });
+
+    test('a latch in another module does not find it', () {
+      const elsewhere = Violation(
+        engineId: 'yosys',
+        ruleId: 'yosys/latch-inferred',
+        severity: Severity.warning,
+        message:
+            r"Latch inferred for signal `\other.\q' from process "
+            r"`\other.$proc$loop_and_latch.v:15$3': "
+            r'$auto$proc_dlatch.cc:559:proc_dlatch$17',
+        location: SourceLocation(
+          file: '/proj/loop_and_latch.v',
+          line: 15,
+          column: 1,
+        ),
+      );
+      expect(
+        bookmarkForViolation(
+          {latchIn20.fingerprint: latchIn20},
+          elsewhere,
+          projectRoot: root,
+        ),
+        isNull,
+      );
+    });
+
+    test('lookupBookmarkFor asks the store for the 2.0 key too', () async {
+      final store = _FakeStore();
+      await store.addOrUpdate(latchIn20);
+      expect(
+        await lookupBookmarkFor(store, latch, projectRoot: root),
+        latchIn20,
+      );
+      expect(
+        await lookupBookmarkFor(store, summary, projectRoot: root),
+        isNull,
+      );
+    });
+  });
+
   group('violationBookmarkLookupMapProvider', () {
     test('initial value is an empty map for an empty store', () async {
       final store = _FakeStore();

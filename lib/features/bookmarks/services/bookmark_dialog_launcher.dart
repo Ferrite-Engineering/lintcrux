@@ -32,11 +32,13 @@ Future<void> showBookmarkDialogFor(
   Violation violation,
 ) async {
   final store = container.read(violationBookmarkStoreProvider);
-  final fingerprint = computeBookmarkFingerprint(
+  // Also a bookmark an earlier release keyed by the finding's old
+  // fingerprint: edit it rather than create a second one.
+  final existing = await lookupBookmarkFor(
+    store,
     violation,
     projectRoot: container.read(currentProjectProvider)?.rootPath ?? '',
   );
-  final existing = await store.lookupByFingerprint(fingerprint);
   if (!context.mounted) return;
   await ModalGuard.run(ActiveTab.guardKey(context, 'bookmarkDialog'), () async {
     await showCruxDialog<void>(

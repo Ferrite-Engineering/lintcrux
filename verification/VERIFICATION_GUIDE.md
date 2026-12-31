@@ -195,7 +195,7 @@ Enable `yosys` in a project's `enabledEngineIds`; run against the committed `eng
 
 ### 5.3 Step-by-step expected behavior
 
-1. Run a project with `yosys` enabled — Yosys `Warning:`/`Error:` lines appear as violations under the right module; a warning with no file:line groups under `<module:modname>`. Lint `verification/fixtures/engines/yosys/generated/loop_and_latch/loop_and_latch.v` with `--top loop_and_latch --engine yosys --sarif out.sarif` and a real Yosys: the `yosys/logic-loop` finding sits at line 13, column 15 (`b | n1`) with one related location at line 12, column 15 (`a & n2`); `yosys/latch-inferred` sits at line 15 (the `always @*`); only the `Found 1 problems` summary stays at `<yosys>`. The Tab Diagnostics drawer's Yosys Diagnostics section cites the same file at `:13:15` and `:15` for those two.
+1. Run a project with `yosys` enabled — Yosys `Warning:`/`Error:` lines appear as violations under the right module; a warning with no file:line groups under `<module:modname>`. Lint `verification/fixtures/engines/yosys/generated/loop_and_latch/loop_and_latch.v` with `--top loop_and_latch --engine yosys --sarif out.sarif` and a real Yosys: the `yosys/logic-loop` finding sits at line 13, column 15 (`b | n1`) with one related location at line 12, column 15 (`a & n2`); `yosys/latch-inferred` sits at line 15 (the `always @*`); only the `Found 1 problems` summary stays at `<yosys>`, as `yosys/check-summary` at note severity (Yosys prints it as `ERROR:`, but it counts the two findings above it), so the run reports no error-severity finding. The Tab Diagnostics drawer's Yosys Diagnostics section cites the same file at `:13:15` and `:15` for those two.
 2. Confirm `yosys` is off by default in a fresh `.lintcrux` (must be explicitly enabled).
 3. Add a `.vhd` source and set its language to `vhdl` (or leave `auto` and rely on the extension) — the schema round-trips through `ProjectFileCodec`; the GHDL engine (§6) is what lints it.
 4. Set `Settings > Engines > Yosys check` to **Custom** with a path that does not exist and run — both `yosys` and `cdc` show **Binary not available** (never Completed with 0 violations), and **Probe** reports a probe failure. Point it at a real `yosys` and **Probe** shows that binary's version. The CDC engine has no row of its own: it runs the binary the Yosys check row configures.
@@ -2229,9 +2229,19 @@ convenience, the code is the contract.
       Only new view hides them. Automated in
       `test/headless/yosys_locations_doors_test.dart` with a 2.0-shaped
       baseline over the `loop_and_latch` case, and in
-      `test/services/baseline/baseline_filter_test.dart`. Bookmarks and
-      managed waivers recorded against those synthetic paths are not
-      carried over.
+      `test/services/baseline/baseline_filter_test.dart`. The same
+      baseline's entry for the check summary, which 2.0 named
+      `yosys/found-problems-in-check`, still holds the 2.1
+      `yosys/check-summary` note;
+    - **a bookmark set by LintCrux 2.0 on that loop** (at `<yosys>`) →
+      the loop's row shows it filled, it is not stale after a run (the
+      run re-keys it to the RTL line), and clicking it once leaves no
+      bookmark. Automated in
+      `test/features/bookmarks/widgets/bookmark_column_icon_test.dart` and
+      `test/services/bookmarks/bookmark_freshness_test.dart`. A Pro
+      managed waiver recorded at `<module:loop_and_latch>` still
+      suppresses the latch (one at another module's path does not), and
+      the Waiver Review screen offers **Move to finding** on its row.
 14a. **`lintcrux baseline set` and `baseline clear`.** No licence file
     anywhere. `lintcrux baseline set project.lintcrux` prints the run, then
     `lintcrux: froze N violation(s) into <project>/.lintcrux-baseline.json`,

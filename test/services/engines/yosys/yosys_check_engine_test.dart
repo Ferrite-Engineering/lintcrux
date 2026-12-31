@@ -184,6 +184,57 @@ void main() {
       expect(violations.first.severity, Severity.error);
     });
 
+    // `check -assert` ends a run that found problems with this line (Yosys
+    // 0.70+post, test/fixtures/engines/yosys/generated/loop_and_latch/
+    // output.txt). It counts the findings above it, each reported on its own.
+    group('the check -assert summary', () {
+      const summary = "ERROR: Found 1 problems in 'check -assert'.";
+
+      test('is yosys/check-summary, a catalogued rule', () {
+        final v = YosysCheckEngine().violationsFromStderr(summary).single;
+        expect(v.ruleId, 'yosys/check-summary');
+        expect(
+          v.location,
+          const SourceLocation(file: '<yosys>', line: 1, column: 1),
+        );
+      });
+
+      test('is a note, though Yosys labels it ERROR', () {
+        final v = YosysCheckEngine().violationsFromStderr(summary).single;
+        expect(v.raw['yosys.severityRaw'], 'error');
+        expect(v.severity, Severity.note);
+      });
+
+      test('a run with one design finding reports one warning and a note, '
+          'no error', () async {
+        final engine = YosysCheckEngine(
+          processRunner: _StubProcessRunner(
+            exitCode: 1,
+            stderr:
+                r'Warning: multiple conflicting drivers for top.\q [0]:'
+                '\n'
+                '$summary\n',
+          ),
+        );
+        final violations = await engine.run(_request()).toList();
+        expect(
+          [for (final v in violations) (v.ruleId, v.severity)],
+          [
+            ('yosys/multiple-drivers', Severity.warning),
+            ('yosys/check-summary', Severity.note),
+          ],
+        );
+      });
+
+      test('a summary alone is still reported, never a clean run', () async {
+        final engine = YosysCheckEngine(
+          processRunner: _StubProcessRunner(exitCode: 1, stderr: summary),
+        );
+        final violations = await engine.run(_request()).toList();
+        expect(violations.single.ruleId, 'yosys/check-summary');
+      });
+    });
+
     test(
       'module-name fallback when filePath is null',
       () async {
@@ -859,6 +910,19 @@ void main() {
           ),
         );
         expect(unlocated.single.relatedLocations, isEmpty);
+      });
+
+      test('no error-severity finding: the loop and the latch are warnings '
+          'and the count of them a note', () async {
+        final violations = await lint();
+        expect(
+          {for (final v in violations) v.ruleId: v.severity},
+          {
+            'yosys/latch-inferred': Severity.warning,
+            'yosys/logic-loop': Severity.warning,
+            'yosys/check-summary': Severity.note,
+          },
+        );
       });
 
       test('the SARIF the engine feeds cites the RTL lines', () async {
