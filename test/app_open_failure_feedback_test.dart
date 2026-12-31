@@ -3,7 +3,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/app.dart';
@@ -75,17 +75,25 @@ void main() {
   }
 
   /// Dispatches [action] through the handler the menu, palette and shortcuts
-  /// share, letting the real event loop run the file reads.
+  /// share, letting the real event loop run the file reads until [feedback]
+  /// shows. A fixed 200 ms of real time was too short on a loaded machine:
+  /// the read had not finished, and the test failed about one run in two.
   Future<void> dispatchAndSettle(
     WidgetTester tester,
     LintcruxAction action,
+    Finder feedback,
   ) async {
     await tester.runAsync(() async {
       tester
           .widget<ShortcutManagerWidget>(find.byType(ShortcutManagerWidget))
           .handlers[action]!();
-      await Future<void>.delayed(const Duration(milliseconds: 200));
     });
+    for (var i = 0; i < 100 && feedback.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -99,9 +107,10 @@ void main() {
     await boot(tester);
     picker.workspacePath = writeGarbage('broken.lintcrux-workspace');
 
-    await dispatchAndSettle(tester, LintcruxAction.openWorkspace);
+    final feedback = find.textContaining('Could not load workspace');
+    await dispatchAndSettle(tester, LintcruxAction.openWorkspace, feedback);
 
-    expect(find.textContaining('Failed to load workspace'), findsOneWidget);
+    expect(feedback, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -109,7 +118,11 @@ void main() {
     await boot(tester);
     picker.sessionPath = writeGarbage('broken.lintcrux-session');
 
-    await dispatchAndSettle(tester, LintcruxAction.openSession);
+    await dispatchAndSettle(
+      tester,
+      LintcruxAction.openSession,
+      find.byType(SnackBar),
+    );
 
     expect(find.byType(SnackBar), findsOneWidget);
     expect(tester.takeException(), isNull);

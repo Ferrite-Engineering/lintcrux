@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart' show kCruxTechnicalValueStyle;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/features/diagnostics/providers/diagnostics_providers.dart';
@@ -82,13 +82,13 @@ class _AppDiagnosticsDialogState extends ConsumerState<AppDiagnosticsDialog> {
       titleTrailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          CruxIconButton(
             icon: const Icon(Icons.copy),
             tooltip: l10n.diagnosticsCopyFullReport,
             onPressed: () =>
                 Clipboard.setData(ClipboardData(text: fullReport.toString())),
           ),
-          IconButton(
+          CruxIconButton(
             icon: const Icon(Icons.close),
             tooltip: l10n.diagnosticsCloseTooltip,
             onPressed: () => Navigator.of(context).pop(),

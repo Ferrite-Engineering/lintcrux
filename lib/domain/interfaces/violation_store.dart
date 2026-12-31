@@ -13,6 +13,12 @@ import 'package:lintcrux/domain/models/violation.dart';
 /// [byEngine], …) so interactive filtering stays sub-millisecond on
 /// 50,000-row sets.
 ///
+/// Engines write their own findings; every read sees them after the
+/// cross-engine merge, so findings several engines report with one merge key
+/// read as one finding naming every engine (`FindingMerge`, in
+/// `lib/services/violations/finding_merge.dart`). Counts are over merged
+/// findings.
+///
 /// The indexed in-memory implementation is `InMemoryViolationStore`.
 abstract class ViolationStore {
   /// Replace the violations from a specific engine with a new set
@@ -77,8 +83,13 @@ abstract class ViolationStore {
   /// Pre-computed index by severity. Values are unmodifiable.
   Map<Severity, List<Violation>> get bySeverity;
 
-  /// Pre-computed index by engine ID. Values are unmodifiable.
+  /// Pre-computed index by engine ID. Values are unmodifiable. A merged
+  /// finding is indexed under the engine whose finding was kept.
   Map<String, List<Violation>> get byEngine;
+
+  /// Every engine with a finding in the store: the keys of [byEngine], and
+  /// each engine a merged finding names as also reporting it.
+  Set<String> get engineIds;
 
   /// Pre-computed index by engine-namespaced rule ID. Values are
   /// unmodifiable.

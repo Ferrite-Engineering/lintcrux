@@ -18,6 +18,7 @@ import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/timeout_engine_watchdog.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_budget.dart';
 import 'package:lintcrux/services/lint_cache/cache_fingerprint.dart';
+import 'package:lintcrux/services/violations/parse_limitation.dart';
 
 /// Orchestrates the parallel execution of multiple [LintEngine]s
 /// against a project.
@@ -130,6 +131,12 @@ class ParallelEngineRunner {
   bool get _cacheActive => cacheEnabled && !forceBypassCache;
 
   final Map<String, EngineRunStatus> _statuses = <String, EngineRunStatus>{};
+
+  /// Each engine that completed in the current [runAll]: its raw output (from
+  /// the engine or the cache) and the transformed findings stored from it,
+  /// index for index. What [_reportParseLimitations] reads.
+  final Map<String, _CompletedOutput> _completed = <String, _CompletedOutput>{};
+
   final List<LintEngine> _active = <LintEngine>[];
   final StreamController<EngineRunStatus> _statusCtrl =
       StreamController<EngineRunStatus>.broadcast();
@@ -153,9 +160,14 @@ class ParallelEngineRunner {
   /// has reached a terminal phase. Throws nothing — engine failures
   /// surface as [EngineRunPhase.failed] or [EngineRunPhase.unavailable]
   /// statuses, not exceptions.
+  ///
+  /// Once every engine is terminal, an svlint parse error on a file another
+  /// engine of the run parsed is replaced by the `svlint/parse-limitation`
+  /// note ([ParseLimitation]), before this returns.
   Future<void> runAll(List<EngineRunPair> pairs) async {
     _cancelled = false;
     _cachedEngineIds.clear();
+    _completed.clear();
     _statuses
       ..clear()
       ..addEntries(
@@ -175,6 +187,44 @@ class ParallelEngineRunner {
 
     final futures = pairs.map(_runOne).toList(growable: false);
     await Future.wait<void>(futures);
+    _reportParseLimitations(pairs);
+  }
+
+  /// The cross-engine pass of [ParseLimitation], over the engines of [pairs].
+  ///
+  /// Runs only when svlint completed and the run was not cancelled. svlint's
+  /// raw findings are rewritten; each rewritten one goes through
+  /// [transformer] (so an override or waiver on the note's rule applies),
+  /// every other keeps the finding already stored, and svlint's slice of the
+  /// [store] is replaced once. svlint's status, its count and the cache entry
+  /// stay as they were: the engine ran and reported one finding per file it
+  /// could not parse.
+  ///
+  /// [runIncremental] has no such pass: svlint does not run incrementally
+  /// (its `supportsIncrementalPerFile` is false), so any run that includes it
+  /// is a [runAll].
+  void _reportParseLimitations(List<EngineRunPair> pairs) {
+    if (_cancelled) return;
+    final svlint = _completed[ParseLimitation.engineId];
+    if (svlint == null) return;
+    final rewritten = ParseLimitation.rewrite(svlint.raw, <EngineParseRecord>[
+      for (final pair in pairs)
+        if (pair.engine.id != ParseLimitation.engineId)
+          EngineParseRecord(
+            engineId: pair.engine.id,
+            completed: _completed.containsKey(pair.engine.id),
+            inputs: pair.request.sourceFiles,
+            findings: _completed[pair.engine.id]?.raw ?? const <Violation>[],
+          ),
+    ]);
+    if (identical(rewritten, svlint.raw)) return;
+    store.replaceFromEngine(ParseLimitation.engineId, <Violation>[
+      for (var i = 0; i < rewritten.length; i++)
+        if (identical(rewritten[i], svlint.raw[i]))
+          svlint.shown[i]
+        else
+          transformer.transform(rewritten[i]),
+    ]);
   }
 
   /// Incremental re-run path. Each engine sees only the
@@ -338,6 +388,10 @@ class ParallelEngineRunner {
       await YosysEngineBudget.sourceBytesOf(pair.request.sourceFiles),
       limit: limit,
       minimum: engineTimeout,
+      synthesizes: switch (pair.engine) {
+        final SynthesizingEngine engine => engine.synthesizes(pair.request),
+        _ => false,
+      },
     );
   }
 
@@ -378,6 +432,7 @@ class ParallelEngineRunner {
         final transformed = [
           for (final v in hit.violations) transformer.transform(v),
         ];
+        _completed[engine.id] = _CompletedOutput(hit.violations, transformed);
         store
           ..replaceFromEngine(engine.id, transformed)
           ..completeStreaming(engine.id);
@@ -417,6 +472,7 @@ class ParallelEngineRunner {
     }
 
     final completedAt = DateTime.now();
+    _completed[engine.id] = _CompletedOutput(rawForCache, result.collected);
     store
       ..replaceFromEngine(engine.id, result.collected)
       ..completeStreaming(engine.id);
@@ -654,6 +710,16 @@ class _EngineDrainResult {
 
   /// How the drain terminated.
   final _DrainOutcome outcome;
+}
+
+/// What a completed engine produced in one run: its [raw] output and the
+/// [shown] findings stored from it after the transformer chain, index for
+/// index.
+class _CompletedOutput {
+  const _CompletedOutput(this.raw, this.shown);
+
+  final List<Violation> raw;
+  final List<Violation> shown;
 }
 
 /// One (engine, request) pair for [ParallelEngineRunner.runAll].

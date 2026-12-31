@@ -1,0 +1,553 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "gated_clocks": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "gated_clocks.sv:4.1-43.10"
+      },
+      "ports": {
+        "clk_a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "mode": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "en_b": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "en_c": {
+          "direction": "input",
+          "bits": [ 5 ]
+        },
+        "sel": {
+          "direction": "input",
+          "bits": [ 6 ]
+        },
+        "d_en": {
+          "direction": "input",
+          "bits": [ 7 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 8, 9, 10, 11 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 12, 13, 14, 15 ]
+        }
+      },
+      "cells": {
+        "$and$gated_clocks.sv:20$3": {
+          "hide_name": 1,
+          "type": "$and",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "gated_clocks.sv:20.18-20.46"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 2 ],
+            "B": [ 16 ],
+            "Y": [ 17 ]
+          }
+        },
+        "$and$gated_clocks.sv:29$6": {
+          "hide_name": 1,
+          "type": "$and",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "gated_clocks.sv:29.18-29.29"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 2 ],
+            "B": [ 18 ],
+            "Y": [ 19 ]
+          }
+        },
+        "$not$gated_clocks.sv:40$11": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "gated_clocks.sv:40.37-40.41"
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 20 ],
+            "Y": [ 21 ]
+          }
+        },
+        "$procdff$17": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:42.3-42.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 22 ],
+            "D": [ 11 ],
+            "Q": [ 15 ]
+          }
+        },
+        "$procdff$18": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:40.3-40.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 21 ],
+            "Q": [ 20 ]
+          }
+        },
+        "$procdff$19": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:35.3-35.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 23 ],
+            "D": [ 10 ],
+            "Q": [ 14 ]
+          }
+        },
+        "$procdff$20": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:30.3-30.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 19 ],
+            "D": [ 9 ],
+            "Q": [ 13 ]
+          }
+        },
+        "$procdff$21": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:21.3-21.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 17 ],
+            "D": [ 8 ],
+            "Q": [ 12 ]
+          }
+        },
+        "$procdff$22": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:15.3-15.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 7 ],
+            "Q": [ 24 ]
+          }
+        },
+        "$procmux$15": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "full_case": "00000000000000000000000000000001",
+            "src": "gated_clocks.sv:26.9-26.13|gated_clocks.sv:26.5-27.21"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 4 ],
+            "B": [ 24 ],
+            "S": [ 3 ],
+            "Y": [ 18 ]
+          }
+        },
+        "$ternary$gated_clocks.sv:20$2": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "gated_clocks.sv:20.27-20.45"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 4 ],
+            "B": [ 24 ],
+            "S": [ 3 ],
+            "Y": [ 16 ]
+          }
+        },
+        "$ternary$gated_clocks.sv:34$8": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "gated_clocks.sv:34.18-34.37"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ "0" ],
+            "B": [ 2 ],
+            "S": [ 5 ],
+            "Y": [ 23 ]
+          }
+        },
+        "$ternary$gated_clocks.sv:41$12": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "gated_clocks.sv:41.17-41.34"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 20 ],
+            "B": [ 2 ],
+            "S": [ 6 ],
+            "Y": [ 22 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\div[0:0]": {
+          "hide_name": 1,
+          "bits": [ 21 ],
+          "attributes": {
+            "src": "gated_clocks.sv:40.3-40.42"
+          }
+        },
+        "$0\\en2[0:0]": {
+          "hide_name": 1,
+          "bits": [ 18 ],
+          "attributes": {
+            "src": "gated_clocks.sv:25.14-25.14"
+          }
+        },
+        "$0\\en_a[0:0]": {
+          "hide_name": 1,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "gated_clocks.sv:15.3-15.43"
+          }
+        },
+        "$0\\q[0:0]": {
+          "hide_name": 1,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "gated_clocks.sv:21.3-21.43"
+          }
+        },
+        "$0\\q[1:1]": {
+          "hide_name": 1,
+          "bits": [ 9 ],
+          "attributes": {
+            "src": "gated_clocks.sv:30.3-30.43"
+          }
+        },
+        "$0\\q[2:2]": {
+          "hide_name": 1,
+          "bits": [ 10 ],
+          "attributes": {
+            "src": "gated_clocks.sv:35.3-35.43"
+          }
+        },
+        "$0\\q[3:3]": {
+          "hide_name": 1,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "gated_clocks.sv:42.3-42.42"
+          }
+        },
+        "$1\\en2[0:0]": {
+          "hide_name": 1,
+          "bits": [ 18 ],
+          "attributes": {
+            "src": "gated_clocks.sv:25.14-25.14"
+          }
+        },
+        "$and$gated_clocks.sv:20$3_Y": {
+          "hide_name": 1,
+          "bits": [ 17 ],
+          "attributes": {
+            "src": "gated_clocks.sv:20.18-20.46"
+          }
+        },
+        "$and$gated_clocks.sv:29$6_Y": {
+          "hide_name": 1,
+          "bits": [ 19 ],
+          "attributes": {
+            "src": "gated_clocks.sv:29.18-29.29"
+          }
+        },
+        "$not$gated_clocks.sv:40$11_Y": {
+          "hide_name": 1,
+          "bits": [ 21 ],
+          "attributes": {
+            "src": "gated_clocks.sv:40.37-40.41"
+          }
+        },
+        "$procmux$15_Y": {
+          "hide_name": 1,
+          "bits": [ 18 ],
+          "attributes": {
+          }
+        },
+        "$procmux$16_CMP": {
+          "hide_name": 1,
+          "bits": [ 3 ],
+          "attributes": {
+          }
+        },
+        "$ternary$gated_clocks.sv:20$2_Y": {
+          "hide_name": 1,
+          "bits": [ 16 ],
+          "attributes": {
+            "src": "gated_clocks.sv:20.27-20.45"
+          }
+        },
+        "$ternary$gated_clocks.sv:34$8_Y": {
+          "hide_name": 1,
+          "bits": [ 23 ],
+          "attributes": {
+            "src": "gated_clocks.sv:34.18-34.37"
+          }
+        },
+        "$ternary$gated_clocks.sv:41$12_Y": {
+          "hide_name": 1,
+          "bits": [ 22 ],
+          "attributes": {
+            "src": "gated_clocks.sv:41.17-41.34"
+          }
+        },
+        "clk_a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "gated_clocks.sv:5.24-5.29"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 8, 9, 10, 11 ],
+          "attributes": {
+            "src": "gated_clocks.sv:11.24-11.25"
+          }
+        },
+        "d_en": {
+          "hide_name": 0,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "gated_clocks.sv:10.24-10.28"
+          }
+        },
+        "div": {
+          "hide_name": 0,
+          "bits": [ 20 ],
+          "attributes": {
+            "src": "gated_clocks.sv:39.9-39.12"
+          }
+        },
+        "dmux": {
+          "hide_name": 0,
+          "bits": [ 22 ],
+          "attributes": {
+            "src": "gated_clocks.sv:39.14-39.18"
+          }
+        },
+        "en2": {
+          "hide_name": 0,
+          "bits": [ 18 ],
+          "attributes": {
+            "src": "gated_clocks.sv:24.9-24.12"
+          }
+        },
+        "en_a": {
+          "hide_name": 0,
+          "bits": [ 24 ],
+          "attributes": {
+            "src": "gated_clocks.sv:14.9-14.13"
+          }
+        },
+        "en_b": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "gated_clocks.sv:7.24-7.28"
+          }
+        },
+        "en_c": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "gated_clocks.sv:8.24-8.28"
+          }
+        },
+        "gclk1": {
+          "hide_name": 0,
+          "bits": [ 17 ],
+          "attributes": {
+            "src": "gated_clocks.sv:19.9-19.14"
+          }
+        },
+        "gclk2": {
+          "hide_name": 0,
+          "bits": [ 19 ],
+          "attributes": {
+            "src": "gated_clocks.sv:24.14-24.19"
+          }
+        },
+        "gclk3": {
+          "hide_name": 0,
+          "bits": [ 23 ],
+          "attributes": {
+            "src": "gated_clocks.sv:33.9-33.14"
+          }
+        },
+        "mode": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "gated_clocks.sv:6.24-6.28"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 12, 13, 14, 15 ],
+          "attributes": {
+            "src": "gated_clocks.sv:12.24-12.25"
+          }
+        },
+        "sel": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "gated_clocks.sv:9.24-9.27"
+          }
+        }
+      }
+    }
+  }
+}

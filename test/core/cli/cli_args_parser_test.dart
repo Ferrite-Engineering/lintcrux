@@ -136,11 +136,28 @@ void main() {
         },
       );
 
-      test('an extension that is none of the three is a usage error', () {
-        final r = parser.parse(const ['--constraints', 'timing.sdc']);
+      test('SDC, XDC and CCF are constraint files too', () {
+        final r = parser.parse(const [
+          '--constraints',
+          'timing.sdc',
+          '--constraints',
+          'board.XDC',
+          '--constraints',
+          'pins.ccf',
+          'top.v',
+        ]);
+        expect(r.args!.constraintFiles, [
+          'timing.sdc',
+          'board.XDC',
+          'pins.ccf',
+        ]);
+      });
+
+      test('an extension that is none of the six is a usage error', () {
+        final r = parser.parse(const ['--constraints', 'timing.ucf']);
         expect(r.isSuccess, isFalse);
-        expect(r.error, contains('timing.sdc'));
-        expect(r.error, contains('.pcf, .lpf, .cst'));
+        expect(r.error, contains('timing.ucf'));
+        expect(r.error, contains('.pcf, .lpf, .cst, .ccf, .sdc, .xdc'));
       });
 
       test('no extension at all is a usage error, not a guess', () {
@@ -157,6 +174,116 @@ void main() {
       test('is documented', () {
         expect(parser.usage, contains('--constraints'));
         expect(parser.usage, contains('lintcrux top.v --top top'));
+      });
+    });
+
+    group('--liberty and --liberty-group', () {
+      test('are empty by default', () {
+        final args = parser.parse(const []).args!;
+        expect(args.libertyFiles, isEmpty);
+        expect(args.libertyGroups, isEmpty);
+      });
+
+      test('keep their order, and group by name', () {
+        final r = parser.parse(const [
+          '--liberty',
+          'tt.lib',
+          '--liberty',
+          'SS.LIB.GZ',
+          '--liberty-group',
+          'std=hd_tt.liberty',
+          '--liberty-group',
+          'sram=sram.lib',
+          '--liberty-group',
+          'std=hd_ss.liberty.gz',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.libertyFiles, <String>['tt.lib', 'SS.LIB.GZ']);
+        expect(r.args!.libertyGroups, <String, List<String>>{
+          'std': <String>['hd_tt.liberty', 'hd_ss.liberty.gz'],
+          'sram': <String>['sram.lib'],
+        });
+        expect(r.args!.paths, isEmpty);
+      });
+
+      test('a file that is not Liberty is a usage error', () {
+        for (final argv in <List<String>>[
+          const ['--liberty', 'cells.v'],
+          const ['--liberty-group', 'std=cells.db'],
+        ]) {
+          final r = parser.parse(argv);
+          expect(r.isSuccess, isFalse, reason: '$argv');
+          expect(r.error, contains('.lib, .lib.gz, .liberty, .liberty.gz'));
+        }
+      });
+
+      test('a group without NAME=FILE is a usage error', () {
+        for (final value in const ['hd_tt.lib', '=hd_tt.lib', 'std=']) {
+          final r = parser.parse(<String>['--liberty-group', value]);
+          expect(r.isSuccess, isFalse, reason: value);
+          expect(r.error, contains('NAME=FILE'));
+        }
+      });
+
+      test('a comma in a file name is kept, not split', () {
+        final r = parser.parse(const ['--liberty', 'a,b.lib']);
+        expect(r.args!.libertyFiles, <String>['a,b.lib']);
+      });
+
+      test('are documented, with liberty-diff', () {
+        expect(parser.usage, contains('--liberty'));
+        expect(parser.usage, contains('--liberty-group'));
+        expect(parser.usage, contains('lintcrux liberty-diff'));
+      });
+    });
+
+    group('--dont-use-list, --tie-cell and --supply-net', () {
+      test('are empty by default', () {
+        final args = parser.parse(const []).args!;
+        expect(args.dontUseCellLists, isEmpty);
+        expect(args.tieCells, isEmpty);
+        expect(args.supplyNets, isEmpty);
+      });
+
+      test('repeat, keep their order and do not split on commas', () {
+        final r = parser.parse(const [
+          '--dont-use-list',
+          'drc_exclude.cells',
+          '--dont-use-list',
+          'a,b.cells',
+          '--tie-cell',
+          'MYTIE*',
+          '--supply-net',
+          'VCCIO',
+          '--supply-net',
+          'VDD?',
+          'top.v',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.dontUseCellLists, <String>[
+          'drc_exclude.cells',
+          'a,b.cells',
+        ]);
+        expect(r.args!.tieCells, <String>['MYTIE*']);
+        expect(r.args!.supplyNets, <String>['VCCIO', 'VDD?']);
+        expect(r.args!.paths, <String>['top.v']);
+      });
+
+      test('take part in equality', () {
+        final a = parser.parse(const ['--supply-net', 'VCCIO']).args!;
+        final b = parser.parse(const ['--supply-net', 'VCCIO']).args!;
+        final c = parser.parse(const ['--supply-net', 'VDDIO']).args!;
+        expect(a, b);
+        expect(a.hashCode, b.hashCode);
+        expect(a, isNot(c));
+        expect(a.copyWith(tieCells: <String>['T']).supplyNets, ['VCCIO']);
+      });
+
+      test('are documented, and gatelevel is an engine id', () {
+        expect(parser.usage, contains('--dont-use-list'));
+        expect(parser.usage, contains('--tie-cell'));
+        expect(parser.usage, contains('--supply-net'));
+        expect(parser.usage, contains('gatelevel'));
       });
     });
 
@@ -211,6 +338,82 @@ void main() {
 
       test('is documented', () {
         expect(parser.usage, contains('--param'));
+      });
+    });
+
+    group('--cdc-strict', () {
+      test('is off by default', () {
+        expect(parser.parse(const []).args!.cdcStrict, isFalse);
+      });
+
+      test('turns strict mode on', () {
+        final r = parser.parse(const ['--cdc-strict', 'a.sv']);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.cdcStrict, isTrue);
+        expect(r.args!.paths, ['a.sv']);
+        expect(r.args, isNot(parser.parse(const ['a.sv']).args));
+      });
+
+      test('is documented', () {
+        expect(parser.usage, contains('--cdc-strict'));
+        expect(parser.usage, contains('ASYNC_REG'));
+      });
+    });
+
+    group('--test-mode', () {
+      test('is empty by default', () {
+        expect(parser.parse(const []).args!.testModePins, isEmpty);
+      });
+
+      test('repeats, PORT=0|1 each, a bare PORT held at 1', () {
+        final r = parser.parse(const [
+          '--test-mode',
+          'test_mode=0',
+          '--test-mode',
+          'scan_en',
+          'a.sv',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.testModePins, {'test_mode': 0, 'scan_en': 1});
+        expect(r.args!.paths, ['a.sv']);
+        expect(r.args, isNot(parser.parse(const ['a.sv']).args));
+      });
+
+      test('a malformed one is a usage error, not a dropped pin', () {
+        for (final bad in ['t=2', 't=', '=1', 'a b', '1t', 't[0]=1', 't=x']) {
+          final r = parser.parse(['--test-mode', bad, 'a.sv']);
+          expect(r.isSuccess, isFalse, reason: bad);
+          expect(r.error, contains('--test-mode'), reason: bad);
+        }
+      });
+
+      test('is documented', () {
+        expect(parser.usage, contains('--test-mode'));
+        expect(parser.usage, contains('-testmode'));
+      });
+    });
+
+    group('--cdc-async-input', () {
+      test('is empty by default', () {
+        expect(parser.parse(const []).args!.cdcAsyncInputs, isEmpty);
+      });
+
+      test('repeats, and takes a comma list', () {
+        final r = parser.parse(const [
+          '--cdc-async-input',
+          'rx',
+          '--cdc-async-input=gpio_*,irq',
+          'a.sv',
+        ]);
+        expect(r.isSuccess, isTrue, reason: r.error);
+        expect(r.args!.cdcAsyncInputs, ['rx', 'gpio_*', 'irq']);
+        expect(r.args!.paths, ['a.sv']);
+        expect(r.args, isNot(parser.parse(const ['a.sv']).args));
+      });
+
+      test('is documented', () {
+        expect(parser.usage, contains('--cdc-async-input'));
+        expect(parser.usage, contains('asyncInputs'));
       });
     });
 
@@ -297,6 +500,21 @@ void main() {
         'ghdl': '/opt/ghdl',
         'svlint': '/opt/svlint',
       });
+    });
+
+    test('--checkrtl-plugin is the checkrtl engine binary setting', () {
+      final r = parser.parse(const [
+        '--checkrtl-plugin',
+        '/opt/checkrtl/checkrtl.so',
+        '--yosys-path',
+        '/opt/oss-cad-suite/bin/yosys',
+      ]);
+      expect(r.isSuccess, isTrue);
+      expect(r.args!.engineBinaryPaths, {
+        'checkrtl': '/opt/checkrtl/checkrtl.so',
+        'yosys': '/opt/oss-cad-suite/bin/yosys',
+      });
+      expect(r.usage, contains('--checkrtl-plugin'));
     });
 
     test('engineBinaryPaths defaults to empty when no flags provided', () {

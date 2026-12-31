@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:lintcrux/domain/enums/severity.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/waiver.dart';
 import 'package:meta/meta.dart';
@@ -36,6 +37,7 @@ class Violation {
     this.relatedLocations = const <SourceLocation>[],
     this.suppression,
     this.raw = const <String, dynamic>{},
+    this.sourceContext,
   });
 
   /// Stable engine identifier — matches `LintEngine.id`
@@ -93,6 +95,12 @@ class Violation {
   /// for a typed mirror.
   final Map<String, dynamic> raw;
 
+  /// For a finding read from a SARIF report: the run's `originalUriBaseIds`
+  /// and the report's directory, which the source preview resolves a
+  /// relative [location] against. `null` for a finding an engine reported.
+  /// Not part of equality, like [raw].
+  final SarifSourceContext? sourceContext;
+
   /// Returns a copy with overridden fields. Pass an explicit `null`
   /// `suppression` via [clearSuppression] to remove a waiver — the
   /// `Waiver? suppression` parameter's `null` literal means "don't
@@ -106,6 +114,7 @@ class Violation {
     List<SourceLocation>? relatedLocations,
     Waiver? suppression,
     Map<String, dynamic>? raw,
+    SarifSourceContext? sourceContext,
     bool clearSuppression = false,
   }) {
     return Violation(
@@ -117,6 +126,7 @@ class Violation {
       relatedLocations: relatedLocations ?? this.relatedLocations,
       suppression: clearSuppression ? null : (suppression ?? this.suppression),
       raw: raw ?? this.raw,
+      sourceContext: sourceContext ?? this.sourceContext,
     );
   }
 

@@ -44,7 +44,11 @@ comment lists them):
   declaration, line 13)
 - `UNDRIVEN` for `undriven_sig` (line 19)
 - `MULTIDRIVEN` twice for `md`: once at the second `always_ff` (line 24), once
-  at the declaration (line 15)
+  at the declaration (line 15). From Verilator commit e42e2805
+  (verilator/verilator#8990, after the v5.054 tag) the report at the
+  declaration is gone: drivers of different bits in blocks with different
+  clocking are no longer reported, so a newer Verilator prints `MULTIDRIVEN`
+  once, at line 24. The captures here are of older Verilators and keep both.
 
 Six findings. The tests check the SARIF reader against what the same run's
 stderr says, parsed by the text parser, not against the SARIF reader's own

@@ -72,8 +72,14 @@ void main() {
     ..writeln('};')
     ..writeln()
     ..writeln('/// The one-sentence English summary of each first-party rule')
-    ..writeln('/// (`cdc`, `constraints`), by engine-namespaced id. Rules of')
-    ..writeln('/// third-party engines have none and are not listed.')
+    ..writeln(
+      '/// (`cdc`, `constraints`, `netlist`, and `svlint/parse-limitation`, the',
+    )
+    ..writeln("/// note LintCrux writes in svlint's namespace), by")
+    ..writeln(
+      '/// engine-namespaced id. Rules of third-party engines have none',
+    )
+    ..writeln('/// and are not listed.')
     ..writeln(
       'const Map<String, String> kBundledRuleSummaries = '
       '<String, String>{',

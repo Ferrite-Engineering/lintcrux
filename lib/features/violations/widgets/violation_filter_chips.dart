@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_async/crux_async.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/features/violations/providers/present_engine_ids_provider.dart';
@@ -117,13 +118,13 @@ class _ViolationFilterChipsState extends ConsumerState<ViolationFilterChips> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final s in Severity.values)
-            FilterChip(
+            CruxChip.selectable(
               key: ValueKey('violationFilterChip-severity-${s.name}'),
               // The icon's own semantic label is the same word as the chip
               // label, so without the exclusion the chip was announced
               // "Warning Warning".
               avatar: ExcludeSemantics(child: SeverityIcon(severity: s)),
-              label: Text(severityLabel(l10n, s)),
+              label: severityLabel(l10n, s),
               selected: tableState.severities.contains(s),
               onSelected: (_) {
                 notifier.toggleSeverity(s);
@@ -131,9 +132,9 @@ class _ViolationFilterChipsState extends ConsumerState<ViolationFilterChips> {
               },
             ),
           for (final engineId in engineIds)
-            FilterChip(
+            CruxChip.selectable(
               key: ValueKey('violationFilterChip-engine-$engineId'),
-              label: Text(engineId),
+              label: engineId,
               selected: tableState.engineIds.contains(engineId),
               onSelected: (_) {
                 notifier.toggleEngine(engineId);
@@ -142,14 +143,11 @@ class _ViolationFilterChipsState extends ConsumerState<ViolationFilterChips> {
             ),
           SizedBox(
             width: 240,
-            child: TextField(
+            child: CruxTextField(
               key: const ValueKey('violationFilterRuleField'),
               controller: _ruleCtrl,
               focusNode: ref.watch(violationFilterRuleFocusProvider),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: l10n.violationFilterRuleHint,
-              ),
+              placeholder: l10n.violationFilterRuleHint,
               onChanged: (v) => _ruleDebouncer.run(() {
                 notifier.setRuleSubstring(v);
                 _recordFilterUsed(LintcruxFilterKind.rule);
@@ -158,13 +156,10 @@ class _ViolationFilterChipsState extends ConsumerState<ViolationFilterChips> {
           ),
           SizedBox(
             width: 240,
-            child: TextField(
+            child: CruxTextField(
               key: const ValueKey('violationFilterFileField'),
               controller: _fileCtrl,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: l10n.violationFilterFileHint,
-              ),
+              placeholder: l10n.violationFilterFileHint,
               onChanged: (v) => _fileDebouncer.run(() {
                 notifier.setFileGlob(v);
                 _recordFilterUsed(LintcruxFilterKind.file);

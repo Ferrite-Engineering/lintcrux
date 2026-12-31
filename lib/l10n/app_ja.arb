@@ -424,6 +424,10 @@
   "@inspectorRelatedLocationsHeader": {
     "description": "Section header in the inspector pane above the list of additional locations associated with the violation."
   },
+  "inspectorReportedByHeader": "報告したエンジン",
+  "@inspectorReportedByHeader": {
+    "description": "Section header in the inspector pane above the list of every engine that reported a finding, shown when several engines reported the same finding and LintCrux shows it once. The list is engine ids such as cdc, verilator."
+  },
   "inspectorOpenInEditor": "エディターで開く",
   "@inspectorOpenInEditor": {
     "description": "Button label that launches the user's editor at the violation's primary location."
@@ -477,6 +481,18 @@
         "type": "String"
       }
     }
+  },
+  "sourcePreviewFromReport": "レポートに含まれる抜粋です。ソースファイルを読み込めません。",
+  "@sourcePreviewFromReport": {
+    "description": "Label above the source preview listing when the lines shown are the excerpt the SARIF report carries (region.snippet or contextRegion) because the source file could not be read, as always in the browser."
+  },
+  "sourcePreviewChooseSourceRoot": "ソースフォルダーを選択…",
+  "@sourcePreviewChooseSourceRoot": {
+    "description": "Button in the source preview pane that opens a folder picker to choose where an imported report's relative source paths are found. Shown on the desktop when the file is neither where the report says nor beside the report."
+  },
+  "sourcePreviewChooseSourceRootConfirm": "このフォルダーを使用",
+  "@sourcePreviewChooseSourceRootConfirm": {
+    "description": "Confirm button label of the folder picker opened by sourcePreviewChooseSourceRoot."
   },
   "editorLaunchFailed": "エディターを起動できません ({command})。",
   "@editorLaunchFailed": {
@@ -563,7 +579,89 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "既定でオフのルール",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "これらのルールは、有効にしたプロジェクトでのみ実行されます。各スイッチは開いているプロジェクトの .lintcrux ファイルに保存されるため、コマンドラインでそのプロジェクトを実行しても同じルールが実行されます。",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "これらのルールを有効にするにはプロジェクトを開いてください。各スイッチはプロジェクトの .lintcrux ファイルに保存されます。",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "リセットではなく初期値から始まる信号をそれぞれ報告します。一部の FPGA 合成は初期値を破棄します (Gowin 警告 EX2478)。",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
+  "engineConfigRuleUnresetControlHelp": "リセットのないフリップフロップのうち、その値がイネーブル、リセット、マルチプレクサのセレクト、メモリのイネーブルに届き、リセット解除後に X になるものをそれぞれ報告します。リセットを持つフリップフロップがリセット値を保持している間に決める使い方は報告しません。",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
+  "engineConfigRuleStrobeFromLogicHelp": "名前で見つけた tick、ストローブ、クロックイネーブルのうち、フリップフロップではなくロジックで駆動されているものをそれぞれ報告します。その位置の比較器は、駆動先すべてのパスに入ります。",
+  "@engineConfigRuleStrobeFromLogicHelp": {
+    "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
+  },
+  "engineConfigRuleEnableFromLogicHelp": "ロジックで駆動され、多数のレジスタのイネーブルになっているネットを、名前に関係なくそれぞれ報告します。フリップフロップと入力だけを組み合わせた使用箇所のロジック (tick がフリップフロップから来る場合の tick & run など) は報告しません。",
+  "@engineConfigRuleEnableFromLogicHelp": {
+    "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
+  },
+  "engineConfigStrobeNamesLabel": "信号名",
+  "@engineConfigStrobeNamesLabel": {
+    "description": "Label of the field under the netlist/strobe-from-logic switch that holds the signal-name patterns the rule checks."
+  },
+  "engineConfigStrobeNamesHelp": "strobe-from-logic のパターン (カンマ区切り)。単語は名前のアンダースコアで区切られた部分に一致します (tick は tick_1us に一致)。* と ? は任意の文字列に一致します。cnt、count、counter、ticks を含む名前は対象外です。空欄の場合は既定値を使います。",
+  "@engineConfigStrobeNamesHelp": {
+    "description": "Help under the signal names field. strobe-from-logic is a rule id; tick, tick_1us, cnt, count, counter and ticks are signal names and name parts; all stay untranslated."
+  },
+  "engineConfigStrobeNamesInvalid": "名前のパターンを 1 つ以上入力してください。",
+  "@engineConfigStrobeNamesInvalid": {
+    "description": "Error under the signal names field when its text holds no pattern (only commas); the text is not saved."
+  },
+  "engineConfigEnableFanOutLabel": "ファンアウトしきい値",
+  "@engineConfigEnableFanOutLabel": {
+    "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
+  },
+  "engineConfigEnableFanOutHelp": "ロジックで駆動されるネットがこの数以上のレジスタのイネーブルである場合に、enable-from-logic が報告します。空欄の場合は既定値の {threshold} を使います。",
+  "@engineConfigEnableFanOutHelp": {
+    "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
+    "placeholders": {
+      "threshold": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "engineConfigEnableFanOutInvalid": "1 以上の整数を入力してください。",
+  "@engineConfigEnableFanOutInvalid": {
+    "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
+  },
   "engineConfigOverrideBadge": "上書き済み",
+  "engineConfigRuleIobFlopHelp": "I/O タイルが保持できるフロップ (IOB フロップ) に直接届かない、またはそこから直接出ていないトップレベルのデータピンをそれぞれ報告します。クロックピンと I/O プリミティブのピンは対象外です。",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "合成によってシフトレジスタ LUT (SRL16E、SRLC32E) に詰め込まれた同期化フロップをそれぞれ報告します。synth_xilinx を実行するため時間がかかり、ターゲットファミリが必要です。",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "ターゲットファミリ",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "デザインを合成する FPGA ファミリです。netlist/sync-in-srl に必要です。プロジェクトの .lintcrux ファイルに保存されます。",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "未設定",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },
@@ -825,6 +923,14 @@
   "@engineConfigBinaryPathLabel": {
     "description": "Label for the custom binary-path text field shown when 'Custom' is selected."
   },
+  "engineConfigPluginPathLabel": "プラグインファイル",
+  "@engineConfigPluginPathLabel": {
+    "description": "Label for the path field of an engine that is a Yosys plugin (checkrtl), shown when 'Custom' is selected."
+  },
+  "engineConfigPluginHelp": "Yosys のプラグインです。Yosys check の行で設定した Yosys（0.71 以降）向けにビルドしてください。「自動検出」ではオフです。「カスタム」を選んでプラグインファイルを指定するとオンになります。",
+  "@engineConfigPluginHelp": {
+    "description": "Help under the title of an engine that is a Yosys plugin (checkrtl) in Settings > Engines. 'Yosys check', 'Auto-detect' and 'Custom' are the labels of the Yosys row and of the two segments."
+  },
   "engineConfigBinaryProbeButton": "確認",
   "@engineConfigBinaryProbeButton": {
     "description": "Label for the button that runs `<binary> --version` against the entered custom path and surfaces the detected version."
@@ -874,7 +980,7 @@
   "@webModeHeadline": {
     "description": "Hero headline on the web read-only landing screen — sets the expectation that this is a viewer, not a runner."
   },
-  "webModeBody": "SARIF レポートをアップロードするか、ホストされたレポートの URL を貼り付けてください。ブラウザビューアーは違反テーブル、フィルターチップ、インスペクター、ソースプレビューをデスクトップダッシュボードと同じように表示しますが、リントエンジンの実行やプロジェクト設定の変更はできません。",
+  "webModeBody": "SARIF レポートをアップロードするか、ホストされたレポートの URL を貼り付けてください。ブラウザビューアーは違反テーブル、フィルターチップ、インスペクター、レポートに含まれるソースの抜粋を表示しますが、ソースファイルの読み込み、リントエンジンの実行、プロジェクト設定の変更はできません。",
   "@webModeBody": {
     "description": "Body text on the web read-only landing screen explaining the two ingestion paths and the read-only limitation."
   },
@@ -1551,6 +1657,18 @@
       }
     }
   },
+  "accessibilityViolationRowAlsoReportedBy": "{row}。{engines} も報告しています",
+  "@accessibilityViolationRowAlsoReportedBy": {
+    "description": "Screen-reader label for a violation table row whose finding several engines reported and LintCrux shows once: the row's usual sentence, then the other engines. The row placeholder is accessibilityViolationRow or accessibilityViolationRowNoLocation; the engines placeholder is a comma-separated list of engine ids such as checkrtl, verilator.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "engines": {
+        "type": "String"
+      }
+    }
+  },
   "violationNoSourceLocation": "ソースの場所なし",
   "accessibilityToolbarRegion": "ツールバー",
   "accessibilityStatusBarRegion": "ステータスバー",
@@ -1607,6 +1725,9 @@
   "constraintsCount": "{count, plural, =1{1 個の制約ファイル} other{{count} 個の制約ファイル}}",
   "constraintsRemoveConfirmTitle": "制約ファイルを削除しますか？",
   "constraintsRemoveConfirmBody": "{file} をこのプロジェクトから削除します。ファイル自体は削除されません。",
+  "libertyFilesCount": "{count, plural, =1{1 個の Liberty ファイル} other{{count} 個の Liberty ファイル}}",
+  "libertyRemoveConfirmTitle": "Liberty ファイルを削除しますか？",
+  "libertyRemoveConfirmBody": "{file} をこのプロジェクトとそのライブラリグループから削除します。ファイル自体は削除されません。",
   "rulesPanelSearchHint": "ルールを検索…",
   "rulesPanelAllEngines": "すべてのエンジン",
   "rulesPanelEmpty": "一致するルールがありません。",
@@ -1782,7 +1903,7 @@
   },
   "actionCrossProbeSelection": "選択をクロスプローブ…",
   "settingsElaborationTimeLimitLabel": "Yosys の制限時間",
-  "settingsElaborationTimeLimitDescription": "Yosys check、CDC、Constraints の各エンジンを LintCrux が停止するまでの実行時間です。自動はソースのサイズに比例した時間、延長はその 4 倍、制限なしは完了するか「実行をキャンセル」を選ぶまで実行します。その他のエンジンには影響しません。",
+  "settingsElaborationTimeLimitDescription": "Yosys check、CDC、Constraints、Netlist の各エンジンを LintCrux が停止するまでの実行時間です。自動はソースのサイズに比例した時間、延長はその 4 倍、制限なしは完了するか「実行をキャンセル」を選ぶまで実行します。その他のエンジンには影響しません。",
   "settingsElaborationTimeLimitAutomatic": "自動",
   "settingsElaborationTimeLimitExtended": "延長",
   "settingsElaborationTimeLimitNone": "制限なし",

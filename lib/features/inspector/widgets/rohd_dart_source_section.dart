@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/rohd_dart_source.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
@@ -67,14 +67,11 @@ class RohdDartSourceSection extends ConsumerWidget {
                 style: theme.textTheme.bodyMedium,
                 maxLines: 2,
               ),
-              OutlinedButton.icon(
+              CruxButton(
+                label: l10n.inspectorDartSourceOpen,
                 key: const ValueKey('rohdOpenDartSource'),
                 onPressed: () => _open(context, ref, source.primary),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(
-                  l10n.inspectorDartSourceOpen,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                icon: Icons.open_in_new,
               ),
             ],
           ),

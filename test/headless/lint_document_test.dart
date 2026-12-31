@@ -128,6 +128,41 @@ void main() {
       expect(d.message, contains('cdc.yaml'));
     });
 
+    test(
+      'passing a cdc.yaml to checkrtl is withheld only when checkrtl ran',
+      () {
+        expect(
+          openCoreWithheld(project(), cdcRan: false, checkrtlRan: true),
+          isEmpty,
+          reason: 'no cdc.yaml, nothing to pass',
+        );
+        File(p.join(tmp.path, 'rtl', 'cdc.yaml'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('clocks: []\n');
+        expect(openCoreWithheld(project(), cdcRan: false), isEmpty);
+        final d = openCoreWithheld(
+          project(),
+          cdcRan: false,
+          checkrtlRan: true,
+        ).single;
+        expect(d.code, kMcpWithheldCode);
+        expect(d.severity, McpSeverity.warning);
+        expect(d.message, startsWith('Passing cdc.yaml to checkrtl '));
+        // Both engines ran: each part is said once, the CDC analysis first.
+        expect(
+          openCoreWithheld(
+            project(),
+            cdcRan: true,
+            checkrtlRan: true,
+          ).map((d) => d.message.split(' needs ').first),
+          <String>[
+            'Tracing CDC clock trees and applying cdc.yaml',
+            'Passing cdc.yaml to checkrtl',
+          ],
+        );
+      },
+    );
+
     test('a cdc.yaml the Pro analysis would not read is not withheld', () {
       // In the root only, with the sources in rtl/: Pro reads the one beside
       // the first Verilog or SystemVerilog source, so this one is ignored.

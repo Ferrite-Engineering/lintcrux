@@ -1,0 +1,20 @@
+%Warning-PROCASSINIT: plant.sv:2:32: Procedural assignment to declaration with initial value: 'q'
+                                   : ... note: In instance 'plant'
+                                   : ... Location of variable initialization
+    2 |               output logic q = 1'b0, output logic [7:0] d, output logic [3:0] fo);
+      |                                ^~~~
+                      plant.sv:17:5: ... Location of variable process write
+                                   : ... Perhaps should initialize instead using a reset in this process
+   17 |     q    <= cnt[3];
+      |     ^
+                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052
+                      ... Use "/* verilator lint_off PROCASSINIT */" and lint_on around source to disable this message.
+%Warning-PROCASSINIT: plant.sv:3:21: Procedural assignment to declaration with initial value: 'cnt'
+                                   : ... note: In instance 'plant'
+                                   : ... Location of variable initialization
+    3 |   logic [3:0] cnt = '0;                                  
+      |                     ^~
+                      plant.sv:16:5: ... Location of variable process write
+                                   : ... Perhaps should initialize instead using a reset in this process
+   16 |     cnt  <= cnt + 4'd1;
+      |     ^~~

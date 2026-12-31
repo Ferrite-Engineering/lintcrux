@@ -1,0 +1,37 @@
+# Tab walk: 36 stops, cycles
+1. [Browser dock grouping — No source files in this project.] Sources button selected
+2. Rules button
+3. Hide Panel button
+4. Filter preset button collapsed None
+5. No bookmarks. Open manager button
+6. Fatal button
+7. Error button
+8. Warning button
+9. Note button
+10. Unclassified button
+11. Filter by rule or message… edit
+12. Filter by file glob (e.g. **/top.sv)… edit
+13. Severity button
+14. Engine button
+15. Rule button
+16. File button
+17. Line button
+18. Message button
+19. [Panel dock Source grouping — Select a violation to preview source.] Maximize Panel button
+20. Hide Panel button
+21. [Details dock Details grouping — Select a violation to inspect.] Hide Panel button
+22. [Toolbar grouping] Open Project… (Ctrl+O) button
+23. Save Session As… (Ctrl+Shift+S) button
+24. Close Project (Ctrl+Shift+W) button
+25. Find in Violations… (Ctrl+F) button
+26. Cross-Probe Panel (Ctrl+Shift+X) button
+27. Settings… (Ctrl+,) button
+28. Open Source Files… (Ctrl+Shift+O) button
+29. Open Workspace… button
+30. Import SARIF report… button
+31. Run All Engines button
+32. [Active pane grouping] alpha button selected — <project file>
+33. [alpha button — <project file>] Close alpha button
+34. beta button — <project file>
+35. [beta button — <project file>] Close beta button
+36. Split Pane Right (Ctrl+\) button

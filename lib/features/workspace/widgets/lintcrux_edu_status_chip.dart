@@ -4,8 +4,8 @@
 import 'dart:async';
 
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_status_bar/crux_status_bar.dart';
-import 'package:flutter/material.dart';
 import 'package:lintcrux/core/license/lintcrux_license_badge_strings.dart';
 import 'package:lintcrux/features/settings/open_license_settings.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
@@ -17,11 +17,12 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 ///
 /// Renders nothing unless `licenseStatusProvider` resolves to the
 /// Educational tier, so every bar mounts it unconditionally, last in the
-/// trailing slot (LintCrux's bar has no panel chevron to sit before). The
-/// provider is read from the scope the bar is mounted in: the root scope for
-/// the workspace bar and the imported-report window alike, which is the
-/// scope the Pro overlay overrides with its licence service. Per-tab
-/// containers are parented to that root and do not override it.
+/// trailing slot (LintCrux's bar has no panel chevron to sit before), as
+/// WaveCrux places its chip. The provider is read from the scope the bar is
+/// mounted in: a tab's container for a tab's bar, the root for the empty
+/// canvas's bar and the imported-report window. The Pro overlay overrides
+/// it at the root with its licence service; per-tab containers are parented
+/// to that root and do not override it, so every bar reads the same licence.
 ///
 /// A click opens Settings at the License category, the destination of the
 /// licence-expiry strip's action.

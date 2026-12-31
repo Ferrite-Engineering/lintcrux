@@ -1,0 +1,5 @@
+Error: parse error
+   --> @ROOT@/b.sv:2:18
+  |
+2 |     assign y = a +;
+  |                  ^

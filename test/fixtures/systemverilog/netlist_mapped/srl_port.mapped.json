@@ -1,0 +1,173 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "srl_port": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "srl_port.sv:1.1-13.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "a": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 4 ]
+        }
+      },
+      "cells": {
+        "$auto$clkbufmap.cc:261:execute$20644": {
+          "hide_name": 1,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 5 ],
+            "O": [ 6 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$1515": {
+          "hide_name": 1,
+          "type": "SRL16E",
+          "parameters": {
+            "INIT": "000",
+            "IS_CLK_INVERTED": "0"
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "/opt/homebrew/Cellar/yosys/0.70/bin/../share/yosys/xilinx/cells_map.v:65.61-65.155"
+          },
+          "port_directions": {
+            "A0": "input",
+            "A1": "input",
+            "A2": "input",
+            "A3": "input",
+            "CE": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "A0": [ "0" ],
+            "A1": [ "1" ],
+            "A2": [ "0" ],
+            "A3": [ "0" ],
+            "CE": [ "1" ],
+            "CLK": [ 6 ],
+            "D": [ 7 ],
+            "Q": [ 8 ]
+          }
+        },
+        "$iopadmap$srl_port.a": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 3 ],
+            "O": [ 7 ]
+          }
+        },
+        "$iopadmap$srl_port.clk": {
+          "hide_name": 1,
+          "type": "IBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 2 ],
+            "O": [ 5 ]
+          }
+        },
+        "$iopadmap$srl_port.q": {
+          "hide_name": 1,
+          "type": "OBUF",
+          "parameters": {
+          },
+          "attributes": {
+            "keep": "00000000000000000000000000000001"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 8 ],
+            "O": [ 4 ]
+          }
+        }
+      },
+      "netnames": {
+        "$abc$20637$aiger$o0": {
+          "hide_name": 1,
+          "bits": [ 6 ],
+          "attributes": {
+          }
+        },
+        "$abc$20637$aiger$o1": {
+          "hide_name": 1,
+          "bits": [ 7 ],
+          "attributes": {
+          }
+        },
+        "$abc$20637$aiger$o4": {
+          "hide_name": 1,
+          "bits": [ 8 ],
+          "attributes": {
+          }
+        },
+        "$auto$clkbufmap.cc:262:execute$20645": {
+          "hide_name": 1,
+          "bits": [ 5 ],
+          "attributes": {
+          }
+        },
+        "a": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "srl_port.sv:3.18-3.19"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "srl_port.sv:2.18-2.21"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "srl_port.sv:4.18-4.19"
+          }
+        }
+      }
+    }
+  }
+}

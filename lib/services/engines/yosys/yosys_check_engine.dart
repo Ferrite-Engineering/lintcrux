@@ -26,6 +26,7 @@ import 'package:path/path.dart' as p;
 /// hierarchies). This adapter runs a tightly-scoped Yosys script:
 ///
 /// ```text
+/// read_liberty -lib … (the run's Liberty files, when it names any)
 /// read_verilog … (sources, +incdir+, +define+ translation)
 /// hierarchy -check -top <top>
 /// check -assert
@@ -49,12 +50,18 @@ import 'package:path/path.dart' as p;
 /// - [YosysDiagnosticSeverity.warning] → [Severity.warning]
 /// - [YosysDiagnosticSeverity.info] → [Severity.note]
 ///
+/// Locations: a diagnostic's [YosysDiagnostic.filePath], line and column,
+/// under the project's name for the file. `crux_yosys` finds them for a
+/// logic loop (its first cell's `source:` span; the other cells and wires
+/// become the violation's related locations) and for a latch (the process
+/// that infers it), as well as for a line that opens with `file:line:`.
+///
 /// Module-name fallback: when [YosysDiagnostic.filePath] is null, the
 /// adapter populates the violation's location from a best-effort module
-/// name capture in the diagnostic message (e.g. `Module \mod_a` → file
-/// `<top:mod_a>:0`). This keeps the violation table grouped per-module
-/// for the common case where Yosys reports a problem without a source
-/// citation.
+/// name capture in the diagnostic message (e.g. `module \mod_a` → file
+/// `<module:mod_a>`, line 1, column 1), or `<yosys>` when the message names
+/// no module. This keeps the violation table grouped per-module for a
+/// problem Yosys reports without a source citation.
 ///
 /// The binary comes from [LintRunRequest.binary] like every other engine's
 /// (see [yosysExecutableFor]): a Custom path from Settings > Engines or
@@ -175,6 +182,10 @@ class YosysCheckEngine implements LintEngine {
           parameters: request.parameters,
           frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
           slangOptions: slang ? slangOptions : const <String>[],
+          // A gate-level netlist's cells, as black boxes, so `hierarchy
+          // -check` knows them and `check` sees which pins drive. The cache
+          // key covers these files (`CacheFingerprint.configFilesOf`).
+          libertyFiles: request.libertyFiles,
         ),
       );
 
@@ -479,6 +490,12 @@ class YosysCheckEngine implements LintEngine {
       severity: severity,
       message: d.message,
       location: location,
+      // A logic loop's other cells and wires, each at its own `source:`
+      // span (`YosysDiagnostic.relatedLocations`).
+      relatedLocations: <SourceLocation>[
+        for (final r in d.relatedLocations)
+          _sourceLocation(r.filePath, r.line, r.column, paths),
+      ],
       raw: <String, dynamic>{
         'yosys.severityRaw': d.severity.name,
         if (d.rawLine != null) 'yosys.rawLine': d.rawLine,
@@ -568,25 +585,40 @@ class YosysCheckEngine implements LintEngine {
     }
   }
 
+  /// Where [d] is reported. `crux_yosys` gives a location to a diagnostic
+  /// that opens with `file:line:`, to a logic loop (its first cell's
+  /// `source:` span) and to a latch (the file and line of the process that
+  /// infers it); the project's name for that file is used.
   static SourceLocation _resolveLocation(
     YosysDiagnostic d,
     YosysSpanPathResolver? paths,
   ) {
-    if (d.filePath != null && d.filePath!.isNotEmpty) {
-      return SourceLocation(
-        file: paths?.resolve(d.filePath!) ?? d.filePath!,
-        line: d.line ?? 1,
-        column: d.column ?? 1,
-      );
+    final file = d.filePath;
+    if (file != null && file.isNotEmpty) {
+      return _sourceLocation(file, d.line, d.column, paths);
     }
-    // Module-name fallback: when Yosys cites a module name in the
-    // message (`\modname` is the common syntax for cell/module
-    // references), use it as the synthetic file path so the violation
-    // groups under the right module in the table.
+    // Module-name fallback, only for a finding Yosys cites no source for:
+    // when Yosys names a module in the message (`\modname` is the common
+    // syntax for cell/module references), use it as the synthetic file path
+    // so the violation groups under the right module in the table.
     final match = RegExp(r'\\([A-Za-z_]\w*)').firstMatch(d.message);
     final fallbackPath = match != null
         ? '<module:${match.group(1)}>'
         : '<yosys>';
     return SourceLocation(file: fallbackPath, line: 1, column: 1);
   }
+
+  /// A location Yosys wrote, under the project's name for [file] (yosys-slang
+  /// names files relative to the directory Yosys ran in). A process name
+  /// carries no column, nor does a bare `file:line:` prefix: column 1.
+  static SourceLocation _sourceLocation(
+    String file,
+    int? line,
+    int? column,
+    YosysSpanPathResolver? paths,
+  ) => SourceLocation(
+    file: paths?.resolve(file) ?? file,
+    line: line ?? 1,
+    column: column ?? 1,
+  );
 }

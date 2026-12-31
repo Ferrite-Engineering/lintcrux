@@ -14,22 +14,95 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'cdc/unsync-multi-bit': 'error',
   'cdc/combo-in-sync': 'error',
   'cdc/per-bit-sync-bus': 'error',
+  'cdc/mixed-domain-logic': 'error',
+  'cdc/logic-before-sync': 'error',
+  'cdc/missing-async-reg': 'warning',
+  'cdc/reconvergence': 'warning',
+  'cdc/async-reset-from-logic': 'warning',
   'cdc/reviewed-crossing': 'note',
   'cdc/unsupported-sources': 'error',
   'cdc/needs-slang-frontend': 'error',
   'cdc/elaboration-failed': 'error',
   'cdc/analysis-note': 'note',
   'cdc/summary': 'note',
+  'checkrtl/undriven': 'error',
+  'checkrtl/initonly': 'warning',
+  'checkrtl/unused': 'warning',
+  'checkrtl/combloop': 'error',
+  'checkrtl/multidriven': 'error',
+  'checkrtl/cdc': 'error',
+  'checkrtl/rdc': 'error',
+  'checkrtl/rstsync': 'error',
+  'checkrtl/latch': 'error',
+  'checkrtl/clkdata': 'warning',
+  'checkrtl/rstclk': 'error',
+  'checkrtl/rstglitch': 'error',
+  'checkrtl/rstmix': 'warning',
+  'checkrtl/rststyle': 'warning',
+  'checkrtl/clkedge': 'warning',
+  'checkrtl/dftclk': 'warning',
+  'checkrtl/dftrst': 'warning',
+  'checkrtl/dftx': 'warning',
+  'checkrtl/dftlatch': 'warning',
+  'checkrtl/dfttri': 'warning',
+  'checkrtl/dftpulse': 'warning',
+  'checkrtl/dftnoreset': 'warning',
+  'checkrtl/dftscan': 'warning',
+  'checkrtl/dftscore': 'note',
+  'checkrtl/testability': 'note',
+  'checkrtl/xctrl': 'warning',
+  'checkrtl/rstenable': 'warning',
+  'checkrtl/clkgate': 'error',
+  'checkrtl/looppath': 'error',
+  'checkrtl/reconv': 'error',
+  'checkrtl/cdcbus': 'error',
+  'checkrtl/cdcdup': 'warning',
+  'checkrtl/oneclock': 'warning',
+  'checkrtl/cdcpulse': 'error',
+  'checkrtl/xsource': 'warning',
+  'checkrtl/stuck': 'warning',
+  'checkrtl/portwidth': 'warning',
+  'checkrtl/tristate': 'error',
+  'checkrtl/depth': 'warning',
+  'checkrtl/fsm': 'warning',
+  'checkrtl/dead': 'warning',
+  'checkrtl/casepragma': 'error',
+  'checkrtl/connspec': 'error',
+  'checkrtl/power': 'error',
+  'checkrtl/sdc': 'error',
+  'checkrtl/unsupported-sources': 'error',
+  'checkrtl/bad-option': 'error',
+  'checkrtl/elaboration-failed': 'error',
+  'checkrtl/summary': 'note',
+  'checkrtl/reviewed-crossing': 'note',
+  'checkrtl/intent-not-passed': 'note',
   'constraints/unknown-port': 'error',
   'constraints/unconstrained-port': 'warning',
   'constraints/bit-out-of-range': 'error',
   'constraints/pin-reused': 'error',
   'constraints/port-reassigned': 'warning',
   'constraints/unparsed-line': 'note',
+  'constraints/object-not-found': 'warning',
+  'constraints/unknown-clock': 'note',
+  'constraints/missing-io-delay': 'note',
+  'constraints/combinational-loop': 'warning',
+  'constraints/no-clock': 'warning',
+  'constraints/undriven-clock': 'error',
+  'constraints/clock-mux-in-fabric': 'warning',
+  'constraints/clock-mux-unclocked-input': 'warning',
+  'constraints/clock-mux-unconstrained': 'warning',
+  'constraints/multiple-clocks': 'warning',
+  'constraints/clock-coverage-incomplete': 'note',
   'constraints/no-top-module': 'error',
   'constraints/unsupported-sources': 'error',
   'constraints/elaboration-failed': 'error',
   'constraints/constraint-file-unreadable': 'error',
+  'gatelevel/powered-netlist': 'error',
+  'gatelevel/elaboration-failed': 'error',
+  'gatelevel/dont-use-instance': 'warning',
+  'gatelevel/input-tied-to-constant': 'warning',
+  'gatelevel/input-tied-to-supply-net': 'warning',
+  'gatelevel/floating-input': 'error',
   'ghdl/analyze-assert': 'warning',
   'ghdl/attribute': 'warning',
   'ghdl/binding': 'warning',
@@ -68,6 +141,32 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'ghdl/unused': 'warning',
   'ghdl/useless': 'warning',
   'ghdl/vital-generic': 'warning',
+  'liberty/parse-failed': 'error',
+  'liberty/single-corner': 'note',
+  'liberty/group-mismatch': 'error',
+  'liberty/cell-missing-from-corner': 'warning',
+  'liberty/pin-mismatch-across-corners': 'error',
+  'liberty/cell-attribute-mismatch-across-corners': 'warning',
+  'liberty/pg-pin-mismatch-across-corners': 'error',
+  'liberty/missing-related-power-pin': 'warning',
+  'liberty/missing-related-ground-pin': 'warning',
+  'liberty/unknown-related-pin': 'error',
+  'liberty/function-unparseable': 'error',
+  'liberty/function-unknown-name': 'error',
+  'liberty/duplicate-cell': 'warning',
+  'netlist/initial-value': 'warning',
+  'netlist/unreset-control': 'warning',
+  'netlist/strobe-from-logic': 'warning',
+  'netlist/enable-from-logic': 'warning',
+  'netlist/invalid-option': 'error',
+  'netlist/iob-flop': 'warning',
+  'netlist/sync-in-srl': 'error',
+  'netlist/needs-target-family': 'error',
+  'netlist/no-rules-enabled': 'error',
+  'netlist/unknown-rule': 'error',
+  'netlist/unsupported-sources': 'error',
+  'netlist/elaboration-failed': 'error',
+  'netlist/needs-slang-frontend': 'error',
   'slang/arith-in-shift': 'warning',
   'slang/arith-op-mismatch': 'warning',
   'slang/bad-procedural-force': 'warning',
@@ -473,6 +572,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'svlint/uppercamelcase_interface': 'warning',
   'svlint/uppercamelcase_module': 'warning',
   'svlint/uppercamelcase_package': 'warning',
+  'svlint/parse-limitation': 'note',
   'verible/always-comb': 'warning',
   'verible/always-comb-blocking': 'warning',
   'verible/always-ff-non-blocking': 'warning',
@@ -596,6 +696,7 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
   'verilator/MODDUP': 'warning',
   'verilator/MODMISSING': 'warning',
   'verilator/MULTIDRIVEN': 'warning',
+  'verilator/MULTIDRIVENPROC': 'warning',
   'verilator/MULTITOP': 'warning',
   'verilator/NEWERSTD': 'warning',
   'verilator/NOEFFECT': 'warning',
@@ -677,8 +778,10 @@ const Map<String, String> kBundledRuleSeverities = <String, String>{
 };
 
 /// The one-sentence English summary of each first-party rule
-/// (`cdc`, `constraints`), by engine-namespaced id. Rules of
-/// third-party engines have none and are not listed.
+/// (`cdc`, `constraints`, `netlist`, and `svlint/parse-limitation`, the
+/// note LintCrux writes in svlint's namespace), by
+/// engine-namespaced id. Rules of third-party engines have none
+/// and are not listed.
 const Map<String, String> kBundledRuleSummaries = <String, String>{
   'cdc/unsync-single-bit':
       'A single-bit signal crosses between clock domains with no synchronizer, so the destination flop can go metastable.',
@@ -688,6 +791,16 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'Combinational logic sits between the two flops of a synchronizer, which removes the settling time the chain exists to give.',
   'cdc/per-bit-sync-bus':
       'A bus is synchronized with a separate two-flop chain per bit, so its bits can arrive in different cycles and the bus is incoherent.',
+  'cdc/mixed-domain-logic':
+      'Combinational logic in front of a flop takes inputs from clock domains that are asynchronous to each other, so it can glitch and the flop can capture a value no domain drove.',
+  'cdc/logic-before-sync':
+      'A crossing reaches the first stage of its synchronizer through combinational logic, which can glitch into a pulse the source never sent. A lone inverter is a warning, and an error in strict mode.',
+  'cdc/missing-async-reg':
+      'Strict mode only: a synchronizer stage does not carry the ASYNC_REG attribute, so nothing marks the chain as a synchronizer for synthesis and timing.',
+  'cdc/reconvergence':
+      'Signals synchronized separately from one clock domain are combined in the other, so they can arrive in different cycles and the combination can take a value the source never had.',
+  'cdc/async-reset-from-logic':
+      "A flop's asynchronous set, reset or clear is driven through logic rather than straight by a flop or a port, so a glitch on that logic can set or clear the flop at a time no clock edge decides. An inverter or a buffer is allowed, and a held test pin counts as a constant.",
   'cdc/reviewed-crossing':
       "An unprotected crossing that a cdc.yaml waive rule covers, reported as a note that carries the rule's reason.",
   'cdc/unsupported-sources':
@@ -712,6 +825,28 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
       'One port, or one bit of a bus, is placed on two different pins.',
   'constraints/unparsed-line':
       'A constraint line that none of the readers recognizes, reported so that a misspelled command is not silently ignored.',
+  'constraints/object-not-found':
+      'An SDC or XDC object query, or a bare object name, matches no port, net, cell or pin of the elaborated design, so the constraint applies to nothing.',
+  'constraints/unknown-clock':
+      'An SDC or XDC names a clock that no create_clock or create_generated_clock in the constraint files declares and no MMCM or PLL of the design derives.',
+  'constraints/missing-io-delay':
+      'One summary of the top-level ports that have no set_input_delay or set_output_delay, reported when the project has an SDC or XDC file.',
+  'constraints/combinational-loop':
+      'A combinational loop, named by the nets on it, reported when the project has an SDC or XDC file.',
+  'constraints/no-clock':
+      'A register whose clock pin no create_clock or create_generated_clock in the SDC or XDC files reaches, named by where its clock comes from: a port, a register output, a black box.',
+  'constraints/undriven-clock':
+      'A register whose clock net nothing drives, so it never clocks. Reported when the project has an SDC or XDC file.',
+  'constraints/clock-mux-in-fabric':
+      'A multiplexer built in logic selects between two clocks on their way to a clock pin; it can glitch when its select changes, where a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) switches cleanly.',
+  'constraints/clock-mux-unclocked-input':
+      'An input of a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) that no create_clock or create_generated_clock reaches.',
+  'constraints/clock-mux-unconstrained':
+      'A clock-buffer multiplexer between two clocks with neither one create_generated_clock per input in a physically exclusive group, nor a set_clock_groups or set_false_path between the input clocks.',
+  'constraints/multiple-clocks':
+      "A register's clock pin is reached by two clocks with no set_clock_groups or set_false_path in both directions between them.",
+  'constraints/clock-coverage-incomplete':
+      'A clock constraint LintCrux cannot resolve (a -filter or -of_objects query, a clock name that matches no clock it knows) or a clock tree past its walk limit left some clock checks unmade; the note says which.',
   'constraints/no-top-module':
       'Constraint files are listed but no top module is set, so there are no ports to check them against.',
   'constraints/unsupported-sources':
@@ -719,5 +854,71 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'constraints/elaboration-failed':
       'Yosys could not elaborate the design, or the elaborated design has no module named like the top module, so nothing was checked.',
   'constraints/constraint-file-unreadable':
-      'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf or .cst.',
+      'A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.',
+  'gatelevel/powered-netlist':
+      'The netlist connects power and ground pins, which Yosys does not read from Liberty, so it was not checked; the run does not pass.',
+  'gatelevel/elaboration-failed':
+      'Yosys could not elaborate the netlist over the Liberty cells, or a Liberty file or cell list could not be read, so nothing was checked.',
+  'gatelevel/dont-use-instance':
+      'An instance of a cell marked dont_use in Liberty or named by a project cell list. Cells with no output pin (fill, decap, tap, antenna) are not reported.',
+  'gatelevel/input-tied-to-constant':
+      'A cell input is tied straight to a constant (a literal, a supply0 or supply1 net, or a constant passed down the hierarchy) instead of through a tie cell.',
+  'gatelevel/input-tied-to-supply-net':
+      'A cell input is tied straight to a supply net (a net named like a Liberty pg_pin, or listed in supplyNets) instead of through a tie cell.',
+  'gatelevel/floating-input':
+      'A cell input is left out of the instance, connected to nothing, or driven by x or z. An input on a declared wire with no driver is yosys/undriven-wire instead.',
+  'liberty/parse-failed':
+      'A Liberty file cannot be read, so its library was not checked; the run does not pass.',
+  'liberty/single-corner':
+      'A Liberty group has one file, so no corners of that library were compared.',
+  'liberty/group-mismatch':
+      'Two files of one Liberty group share no cell, so they are not corners of one library.',
+  'liberty/cell-missing-from-corner':
+      'A cell is in one corner of a library and missing from another.',
+  'liberty/pin-mismatch-across-corners':
+      "A cell's pin differs between corners: present in one only, or its direction, range, clock, function or three_state differs.",
+  'liberty/cell-attribute-mismatch-across-corners':
+      'A cell is dont_use in some corners of a library and not in others.',
+  'liberty/pg-pin-mismatch-across-corners':
+      "A cell's pg_pin is in one corner only, or its pg_type differs between corners.",
+  'liberty/missing-related-power-pin':
+      'A signal pin of a cell that declares pg_pins has no related_power_pin.',
+  'liberty/missing-related-ground-pin':
+      'A signal pin of a cell that declares pg_pins has no related_ground_pin.',
+  'liberty/unknown-related-pin':
+      'A related_power_pin or related_ground_pin names a pin the cell does not declare as a pg_pin.',
+  'liberty/function-unparseable':
+      'A function, three_state or storage expression is not a Liberty Boolean expression.',
+  'liberty/function-unknown-name':
+      'An expression names something that is neither a pin of the cell nor a state variable of its storage group.',
+  'liberty/duplicate-cell':
+      'A cell is declared twice in one Liberty file; only the first declaration is used.',
+  'netlist/initial-value':
+      'A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.',
+  'netlist/unreset-control':
+      "A flop with no reset whose value reaches a control input (a flop's enable, reset, set or clear, a multiplexer select or a memory enable) through combinational logic, so the control input is X out of reset. Not reported when a flop that has a reset decides that control input while it holds its reset value. Off by default.",
+  'netlist/strobe-from-logic':
+      'A signal named as a tick, strobe or clock enable (perEngineOptions.netlist.strobeNames; by default tick, *_tick, strobe*, *_stb, *_ce and clk_en, never a count such as tick_cnt) is driven by logic, not by a flop, a constant or an input. A compare in its place sits in the path of everything it drives and can glitch. Off by default.',
+  'netlist/enable-from-logic':
+      'A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. An AND of flops, constants and inputs at the point of use, such as tick_q & run, is not reported. Off by default.',
+  'netlist/invalid-option':
+      'perEngineOptions.netlist.strobeNames or enableFanOut has a value an enabled netlist rule cannot use, so nothing was checked.',
+  'netlist/iob-flop':
+      "A top-level data pin does not reach, or come straight from, a flop the I/O tile can hold (an IOB flop): an input passes through logic or a flop's enable before its flop, or an output comes from logic, or from a flop that also drives something else. Clock pins and pins on I/O primitives (IBUF, OBUF, IDDR, ODDR, IBUFDS, STARTUPE2 and the rest of the Xilinx I/O table) are exempt. Off by default.",
+  'netlist/sync-in-srl':
+      "Synthesis for the project's target family packed synchronizer flops (ASYNC_REG, or a chain the CDC analysis recognizes) into a shift-register LUT such as SRL16E or SRLC32E, which has none of a flop's metastability settling. Runs synth_xilinx, so it is slow; needs perEngineOptions.netlist.targetFamily. Off by default.",
+  'netlist/needs-target-family':
+      'netlist/sync-in-srl is on but the project names no target family it knows (perEngineOptions.netlist.targetFamily, "xilinx"), so it did not run.',
+  'netlist/no-rules-enabled':
+      'The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.',
+  'netlist/unknown-rule':
+      'perEngineOptions.netlist.rules names a rule the netlist engine does not have, so nothing was checked.',
+  'netlist/unsupported-sources':
+      'The design includes VHDL, which the netlist rules do not read, so nothing was checked.',
+  'netlist/elaboration-failed':
+      'Yosys could not elaborate the design, or its netlist could not be read, so nothing was checked.',
+  'netlist/needs-slang-frontend':
+      'The design uses SystemVerilog packages and the Yosys in use has no yosys-slang frontend, so nothing was checked.',
+  'svlint/parse-limitation':
+      'svlint could not parse a file that another engine in the same run parsed without a syntax error, so svlint did not lint that file.',
 };

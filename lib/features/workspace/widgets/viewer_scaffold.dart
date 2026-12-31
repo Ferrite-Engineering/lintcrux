@@ -4,11 +4,11 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart'
     show windowChromeLeftResizeEdge;
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/lintcrux_tab_payload.dart';
 import 'package:lintcrux/features/import_viewer/services/sarif_import_flow.dart';
@@ -22,6 +22,7 @@ import 'package:lintcrux/features/workspace/widgets/empty_canvas_content.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_status_bar.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_toolbar.dart';
 import 'package:lintcrux/features/workspace/widgets/lintcrux_viewer_tab_bar_strings.dart';
+import 'package:lintcrux/features/workspace/widgets/pane_trailing_actions.dart';
 import 'package:lintcrux/features/workspace/widgets/project_tab_content.dart';
 import 'package:lintcrux/features/workspace/widgets/workspace_root.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
@@ -35,11 +36,14 @@ import 'package:path/path.dart' as p;
 /// Main routed scaffold for the LintCrux workspace.
 ///
 /// Renders an [crux.PaneHost] hosting one or two panes of project
-/// tabs. When the workspace has zero tabs, the [crux.PaneHost]
-/// renders [EmptyCanvasContent] instead — with primary actions
-/// wired through this scaffold's `_handle*` methods so the empty
-/// canvas can open projects / sessions / workspaces without
-/// re-implementing the file-picker logic.
+/// tabs, each tab with its own status bar; two panes sit either side of
+/// the shared resizable divider, and each pane's tab bar ends with
+/// [PaneTrailingActions] (the Split Pane Right button). When the
+/// workspace has zero tabs, the [crux.PaneHost] renders [EmptyCanvasContent] over the idle
+/// [LintcruxIdleStatusBar] instead — with primary actions wired through
+/// this scaffold's `_handle*` methods so the empty canvas can open
+/// projects / sessions / workspaces without re-implementing the
+/// file-picker logic.
 ///
 /// Reads the per-tab and per-pane container managers and the tab
 /// navigators from the surrounding [WorkspaceRoot] via
@@ -260,25 +264,56 @@ class ViewerScaffold extends ConsumerWidget {
                       // header + platform Reveal (suite tab-bar canon).
                       tabFilePath: (tab) => tab.payload.projectPath,
                       onRevealTab: revealTabFile,
-                      // The start screen is where lost focus goes back to.
-                      // It is not inside a `CruxIdeLayout`, whose panes are
-                      // regions of their own, so it is made one here; the
-                      // canvas names the region after its title.
-                      emptyCanvasContent: CruxFocusRegion(
-                        primary: true,
-                        child: EmptyCanvasContent(
-                          onOpenProject: () => _handleOpenProject(context, ref),
-                          onOpenSession: () => _handleOpenSession(context, ref),
-                          onOpenWorkspace: () =>
-                              _handleOpenWorkspace(context, ref),
-                          onNewProject: () =>
-                              unawaited(_handleNewProject(context, ref)),
-                          onImportSarif: () =>
-                              unawaited(runSarifImportFlow(context, ref)),
-                          onOpenRecentProject: (path) =>
-                              _handleOpenRecentProject(context, ref, path),
-                        ),
+                      // Each pane's tab bar ends with the Split Pane Right
+                      // button, as in WaveCrux and NetCrux. Built in the
+                      // pane's scope, outside every tab's, from root state
+                      // only, so one shows per pane and never per tab mount.
+                      // Two panes sit in PaneHost's default resizable split
+                      // (no `splitLayoutBuilder`), the ratio saved in the
+                      // workspace document.
+                      paneTrailingActionsBuilder: (_, _) =>
+                          const PaneTrailingActions(),
+                      emptyCanvasContent: Column(
+                        children: [
+                          Expanded(
+                            // The start screen is where lost focus goes back
+                            // to. It is not inside a `CruxIdeLayout`, whose
+                            // panes are regions of their own, so it is made
+                            // one here; the canvas names the region after its
+                            // title.
+                            child: CruxFocusRegion(
+                              primary: true,
+                              child: EmptyCanvasContent(
+                                onOpenProject: () =>
+                                    _handleOpenProject(context, ref),
+                                onOpenSession: () =>
+                                    _handleOpenSession(context, ref),
+                                onOpenWorkspace: () =>
+                                    _handleOpenWorkspace(context, ref),
+                                onNewProject: () =>
+                                    unawaited(_handleNewProject(context, ref)),
+                                onImportSarif: () =>
+                                    unawaited(runSarifImportFlow(context, ref)),
+                                onOpenRecentProject: (path) =>
+                                    _handleOpenRecentProject(
+                                      context,
+                                      ref,
+                                      path,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          // The idle bar under the start screen, as WaveCrux
+                          // keeps one there: no tab, so no tab bar. A region
+                          // of its own, so F6 reaches it when it holds a
+                          // control (the EDU chip, a Pro extension).
+                          const CruxFocusRegion(child: LintcruxIdleStatusBar()),
+                        ],
                       ),
+                      // Each tab mounts its own status bar as its last row
+                      // (`ProjectTabContent`), as in the other three
+                      // products: with two panes split each pane shows its
+                      // own project and tally.
                       tabContentBuilder: (ctx, tab) =>
                           const ProjectTabContent(),
                     ),
@@ -286,10 +321,6 @@ class ViewerScaffold extends ConsumerWidget {
                 ],
               ),
             ),
-            // Window-bottom status bar: active tab's project + live
-            // violation summary on the shared cross-suite CruxStatusBar
-            // chrome. Its own keyboard region, so F6 reaches it.
-            const CruxFocusRegion(child: LintcruxStatusBar()),
           ],
         ),
       ),

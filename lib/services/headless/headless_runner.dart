@@ -14,6 +14,8 @@ import 'package:lintcrux/domain/models/engine_run_outcome.dart';
 import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/baseline/baseline_filter.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_input_declarations.dart';
 import 'package:lintcrux/services/engines/engine_binary_ids.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/parallel_engine_runner.dart';
@@ -154,6 +156,12 @@ class HeadlessRunner {
   /// look at — e.g. a VHDL-only project with only Verilator enabled.
   /// Reported as a run failure: zero engines ran, so "0 violations"
   /// would be a lie of omission.
+  /// Why an engine that reads Liberty files, though selected, did not run.
+  static String _noLibertyFilesMessage(String id) =>
+      'engine "$id" was selected but the run names no Liberty file '
+      "(--liberty, --liberty-group, or the project's libertyFiles and "
+      'libertyGroups), so it was skipped';
+
   static const String _noCompatibleSourcesMessage =
       'No engine had a compatible source file to lint. Check the '
       "project's language declarations and enabledEngineIds.";
@@ -180,10 +188,13 @@ class HeadlessRunner {
   /// [HeadlessRunResult.problems].
   Future<HeadlessRunResult> run(CliArgs args) async {
     // ── 1. Resolve the input ───────────────────────────────────────
-    final resolution = await inputResolver.resolve(
-      args.paths,
-      topModule: args.topModule,
-    );
+    // Liberty files with no positional are a library check alone.
+    final libertyOnly =
+        args.paths.isEmpty &&
+        (args.libertyFiles.isNotEmpty || args.libertyGroups.isNotEmpty);
+    final resolution = libertyOnly
+        ? HeadlessInputResolver.libertyOnly(topModule: args.topModule)
+        : await inputResolver.resolve(args.paths, topModule: args.topModule);
     if (!resolution.isSuccess) {
       // Distinguish "you typed something unusable" (usage) from "the
       // thing you named is broken" (run failure). Both used to be a
@@ -266,12 +277,154 @@ class HeadlessRunner {
       );
     }
 
+    // ── 2b'. Add --liberty and --liberty-group ─────────────────────
+    // Named relative to the working directory like every other path on the
+    // command line; one that does not exist is a mis-wired command line.
+    if (args.libertyFiles.isNotEmpty || args.libertyGroups.isNotEmpty) {
+      String abs(String f) => p.normalize(p.absolute(f));
+      final missing = <String>[
+        for (final f in <String>[
+          ...args.libertyFiles,
+          for (final files in args.libertyGroups.values) ...files,
+        ])
+          if (!File(abs(f)).existsSync()) abs(f),
+      ];
+      if (missing.isNotEmpty) {
+        final problems = <String>[
+          for (final f in missing) 'Liberty file not found: $f',
+        ];
+        return HeadlessRunResult.failed(
+          code: CliExitCode.usage,
+          problems: problems,
+          failures: <HeadlessFailure>[
+            for (final problem in problems)
+              HeadlessFailure(HeadlessFailureKind.usage, 'usage', problem),
+          ],
+          project: project,
+          projectFilePath: projectFilePath,
+        );
+      }
+      List<String> merged(List<String> theirs, List<String> ours) => <String>[
+        ...theirs,
+        for (final f in ours)
+          if (!theirs.contains(abs(f))) abs(f),
+      ];
+      final groups = <String, List<String>>{...project.libertyGroups};
+      for (final entry in args.libertyGroups.entries) {
+        groups[entry.key] = merged(
+          groups[entry.key] ?? const <String>[],
+          entry.value,
+        );
+      }
+      project = project.copyWith(
+        libertyFiles: merged(project.libertyFiles, args.libertyFiles),
+        libertyGroups: groups,
+      );
+    }
+
+    // ── 2b''. Add --dont-use-list, --tie-cell, --supply-net ────────
+    // The gatelevel engine's inputs, on top of the project's own. A cell
+    // list that does not exist is a mis-wired command line: run without it,
+    // the cells it names would pass unreported.
+    if (args.dontUseCellLists.isNotEmpty ||
+        args.tieCells.isNotEmpty ||
+        args.supplyNets.isNotEmpty) {
+      final lists = <String>[
+        for (final f in args.dontUseCellLists) p.normalize(p.absolute(f)),
+      ];
+      final missing = <String>[
+        for (final f in lists)
+          if (!File(f).existsSync()) f,
+      ];
+      if (missing.isNotEmpty) {
+        final problems = <String>[
+          for (final f in missing) 'Cell list not found: $f',
+        ];
+        return HeadlessRunResult.failed(
+          code: CliExitCode.usage,
+          problems: problems,
+          failures: <HeadlessFailure>[
+            for (final problem in problems)
+              HeadlessFailure(HeadlessFailureKind.usage, 'usage', problem),
+          ],
+          project: project,
+          projectFilePath: projectFilePath,
+        );
+      }
+      List<String> merged(List<String> theirs, List<String> ours) => <String>[
+        ...theirs,
+        for (final value in ours)
+          if (!theirs.contains(value)) value,
+      ];
+      project = project.copyWith(
+        dontUseCellLists: merged(project.dontUseCellLists, lists),
+        tieCells: merged(project.tieCells, args.tieCells),
+        supplyNets: merged(project.supplyNets, args.supplyNets),
+      );
+    }
+
     // ── 2c. Add --param ────────────────────────────────────────────
     // On top of the project's own parameters: one project file, one CI job
     // per configuration of a parameterised core.
     if (args.parameters.isNotEmpty) {
       project = project.copyWith(
         parameters: <String, String>{...project.parameters, ...args.parameters},
+      );
+    }
+
+    // ── 2d. Apply --cdc-strict and --cdc-async-input ───────────────
+    // The project option `perEngineOptions.cdc.strict`, for this run.
+    if (args.cdcStrict) {
+      project = project.copyWith(
+        perEngineOptions: <String, Map<String, Object?>>{
+          ...project.perEngineOptions,
+          'cdc': <String, Object?>{
+            ...?project.perEngineOptions['cdc'],
+            CdcEngine.strictOption: true,
+          },
+        },
+      );
+    }
+    // And --cdc-async-input: added to `perEngineOptions.cdc.asyncInputs`.
+    // A project value that is not a list is left as written, so the cdc
+    // engine still reports it, and the names go under
+    // [kCdcAsyncInputsFlagOption], which the engine declares as well.
+    if (args.cdcAsyncInputs.isNotEmpty) {
+      final cdc = project.perEngineOptions['cdc'];
+      final value = cdc?[kCdcAsyncInputsOption];
+      final Map<String, Object?> merged;
+      if (value == null || value is List) {
+        final existing = value is List ? value : const <Object?>[];
+        merged = <String, Object?>{
+          ...?cdc,
+          kCdcAsyncInputsOption: <Object?>[
+            ...existing,
+            for (final name in args.cdcAsyncInputs)
+              if (!existing.contains(name)) name,
+          ],
+        };
+      } else {
+        merged = <String, Object?>{
+          ...?cdc,
+          kCdcAsyncInputsFlagOption: <Object?>[...args.cdcAsyncInputs],
+        };
+      }
+      project = project.copyWith(
+        perEngineOptions: <String, Map<String, Object?>>{
+          ...project.perEngineOptions,
+          'cdc': merged,
+        },
+      );
+    }
+
+    // ── 2e. Add --test-mode ────────────────────────────────────────
+    // On top of the project's own testModePins, as --param is.
+    if (args.testModePins.isNotEmpty) {
+      project = project.copyWith(
+        testModePins: <String, int>{
+          ...project.testModePins,
+          ...args.testModePins,
+        },
       );
     }
 
@@ -326,8 +479,13 @@ class HeadlessRunner {
 
     final diagnostics = <String>[
       for (final id in plan.addedByMandate) _addedByMandateMessage(id),
-      for (final id in plan.enginesWithoutSources)
-        'engine "$id" received no compatible source files and was skipped',
+      // A library check with no design has no sources for any engine to
+      // skip over: saying so for every engine would be noise.
+      if (project.sourceFiles.isNotEmpty)
+        for (final id in plan.enginesWithoutSources)
+          'engine "$id" received no compatible source files and was skipped',
+      for (final id in plan.enginesWithoutLibertyFiles)
+        _noLibertyFilesMessage(id),
     ];
 
     if (plan.pairs.isEmpty) {
@@ -437,6 +595,8 @@ class HeadlessRunner {
           final binaryId = binaryEngineIdFor(status.engineId);
           final pointAtIt = CliArgsParser.binaryPathEngineIds.contains(binaryId)
               ? 'point at it with --$binaryId-path, '
+              : binaryId == 'checkrtl'
+              ? 'point at it with --${CliArgsParser.kCheckrtlPluginOption}, '
               : '';
           if (args.mandatoryEngineIds.contains(status.engineId)) {
             // A mandate is the administrator's statement and

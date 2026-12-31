@@ -12,6 +12,10 @@
 //   <case>/output.txt           the canned engine output (parser input)
 //   <case>/expected.sarif.json  the golden unified SARIF (parser output)
 //
+// A case captured from a real engine run over RTL of its own also writes
+// that RTL (`<case>/<rtlFile>`), so the expected locations its tests assert
+// can be read off the source they cite.
+//
 // Run from the lintcrux package root:
 //
 //   dart run tool/generate_engine_corpus.dart
@@ -42,12 +46,21 @@ class _Case {
     required this.name,
     required this.cmdline,
     required this.output,
+    this.rtlFile,
+    this.rtl = const <String>[],
   });
 
   final String engineId;
   final String name;
   final String cmdline;
   final List<String> output;
+
+  /// The file name [rtl] is written under in the case directory, for a case
+  /// whose [output] was captured from a real run over that RTL.
+  final String? rtlFile;
+
+  /// The RTL the engine ran over, one line per entry.
+  final List<String> rtl;
 }
 
 /// The case table. Each case isolates one parser concern (a basic
@@ -461,6 +474,55 @@ const List<_Case> _cases = <_Case>[
       r'Warning: Found multiply driven net \q in module \regfile',
     ],
   ),
+  // Captured, not typed: the stderr of the real Yosys 0.70+post (Homebrew,
+  // macOS arm64) running the cmdline below from inside the case directory,
+  // so the recorded paths are the bare file name; exit status 1. The script
+  // is the shape LintCrux's Yosys check builds (the `write_json` target was
+  // discarded). The logic loop's cells and the latch's process name carry
+  // their locations away from the warning line itself; the expected lines
+  // are read off the RTL in yosys_check_engine_test.dart.
+  _Case(
+    engineId: 'yosys',
+    name: 'loop_and_latch',
+    cmdline:
+        'yosys -q -p \'read_verilog "loop_and_latch.v"; '
+        'hierarchy -check -top loop_and_latch; proc; check -assert; '
+        'write_json "loop_and_latch.json"\'',
+    output: <String>[
+      r"Warning: Latch inferred for signal `\loop_and_latch.\q' from process "
+          r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
+          r'$auto$proc_dlatch.cc:559:proc_dlatch$17',
+      'Warning: found logic loop in module loop_and_latch:',
+      r'    cell $or$loop_and_latch.v:13$2 ($or) source: '
+          'loop_and_latch.v:13.15-13.21',
+      '      B[0] --> Y[0]',
+      r'    cell $and$loop_and_latch.v:12$1 ($and) source: '
+          'loop_and_latch.v:12.15-12.21',
+      '      B[0] --> Y[0]',
+      "ERROR: Found 1 problems in 'check -assert'.",
+    ],
+    rtlFile: 'loop_and_latch.v',
+    rtl: <String>[
+      '// One combinational loop and one latch, for the Yosys check corpus.',
+      'module loop_and_latch (',
+      '  input  wire a,',
+      '  input  wire b,',
+      '  input  wire en,',
+      '  input  wire d,',
+      '  output wire y,',
+      '  output reg  q',
+      ');',
+      '  wire n1;',
+      '  wire n2;',
+      '  assign n1 = a & n2;',
+      '  assign n2 = b | n1;',
+      '  assign y = n2;',
+      '  always @* begin',
+      '    if (en) q = d;',
+      '  end',
+      'endmodule',
+    ],
+  ),
 ];
 
 void main() {
@@ -481,6 +543,10 @@ void main() {
       File('${dir.path}/cmdline.txt').writeAsStringSync(cmdlineText);
       File('${dir.path}/output.txt').writeAsStringSync(outputText);
       File('${dir.path}/expected.sarif.json').writeAsStringSync(goldenJson);
+      final rtlFile = c.rtlFile;
+      if (rtlFile != null) {
+        File('${dir.path}/$rtlFile').writeAsStringSync('${c.rtl.join('\n')}\n');
+      }
     }
     written++;
   }

@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_keybindings/crux_keybindings.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +17,8 @@ import 'package:lintcrux/core/shortcuts/shortcut_bindings_provider.dart';
 import 'package:lintcrux/features/settings/widgets/shortcuts_settings_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/crux_finders.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -97,10 +99,10 @@ void main() {
   /// follow-up pumps are discrete rather than `pumpAndSettle` so they do
   /// not advance past the SnackBar's auto-dismiss timer.
   Future<void> tapImport(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('Import…'));
+    await tester.ensureVisible(findCruxButton('Import…'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
-      await tester.tap(find.text('Import…'), warnIfMissed: false);
+      await tester.tap(findCruxButton('Import…'), warnIfMissed: false);
       // Let the picker + readAsString + decode start on the real loop.
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
@@ -183,9 +185,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(KeyBindingRow), findsWidgets);
-    expect(find.text('Import…'), findsOneWidget);
-    expect(find.text('Export…'), findsOneWidget);
-    expect(find.text('Reset all'), findsOneWidget);
+    expect(findCruxButton('Import…'), findsOneWidget);
+    expect(findCruxButton('Export…'), findsOneWidget);
+    expect(findCruxButton('Reset all'), findsOneWidget);
   });
 
   testWidgets(
@@ -237,6 +239,22 @@ void main() {
     expect(find.text('Preset'), findsOneWidget);
     expect(find.text('LintCrux (Default)'), findsOneWidget);
     expect(find.text('Custom'), findsNothing);
+  });
+
+  testWidgets('the preset description is shown in full, not cut to a line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrap(await freshPrefs()));
+    await tester.pumpAndSettle();
+
+    final text = tester.widget<Text>(
+      find.text(
+        'Load a complete set of key bindings. You can still customize '
+        'individual shortcuts afterward.',
+      ),
+    );
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNot(TextOverflow.ellipsis));
   });
 
   testWidgets('preset dropdown shows Custom after a hand edit', (tester) async {

@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
@@ -23,6 +23,7 @@ import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
+
 import '../../../support/telemetry_test_store.dart';
 
 class _FakeEngine implements LintEngine {
@@ -87,9 +88,9 @@ Widget _harness({
       locale: locale,
       localizationsDelegates: const [
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
       ],
       supportedLocales: L10N.supportedLocales,
       home: const Scaffold(body: ViolationTable()),
@@ -291,9 +292,9 @@ void main() {
         child: const MaterialApp(
           localizationsDelegates: [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
           home: Scaffold(body: ViolationTable()),

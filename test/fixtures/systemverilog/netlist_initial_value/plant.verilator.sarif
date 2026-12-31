@@ -1,0 +1,131 @@
+{
+    "$schema": "https://json.schemastore.org/sarif-2.1.0-rtm.5.json",
+    "version": "2.1.0",
+    "runs": [
+        {
+            "tool": {
+                "driver": {
+                    "name": "Verilator",
+                    "version": "5.052 2026-09-05 rev vUNKNOWN-built20260905",
+                    "informationUri": "https://verilator.org",
+                    "rules": [
+                        {
+                            "id": "PROCASSINIT",
+                            "helpUri": "https://verilator.org/warn/PROCASSINIT?v=5.052"
+                        }
+                    ]
+                }
+            },
+            "invocations": [
+                {
+                    "commandLine": "--lint-only -Wall -Wno-fatal --diagnostics-sarif-output plant.verilator.sarif plant.sv",
+                    "executionSuccessful": true
+                }
+            ],
+            "results": [
+                {
+                    "level": "warning",
+                    "message": {
+                        "text": "Procedural assignment to declaration with initial value: 'q'\n... note: In instance 'plant'\n... Location of variable initialization\n... Location of variable process write\n... Perhaps should initialize instead using a reset in this process\n... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.",
+                        "markdown": "```\n%Warning-PROCASSINIT: plant.sv:2:32: Procedural assignment to declaration with initial value: 'q'\n                                   : ... note: In instance 'plant'\n                                   : ... Location of variable initialization\n    2 |               output logic q = 1'b0, output logic [7:0] d, output logic [3:0] fo);\n      |                                ^~~~\n                      plant.sv:17:5: ... Location of variable process write\n                                   : ... Perhaps should initialize instead using a reset in this process\n   17 |     q    <= cnt[3];\n      |     ^\n                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n                      ... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.\n\n```\n"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:plant.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 2,
+                                    "startColumn": 32,
+                                    "endColumn": 36,
+                                    "snippit": {
+                                        "text": "              output logic q = 1'b0, output logic [7:0] d, output logic [3:0] fo);",
+                                        "markdown": "```\n    2 |               output logic q = 1'b0, output logic [7:0] d, output logic [3:0] fo);\n      |                                ^~~~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "relatedLocations": [
+                        {
+                            "message": {
+                                "text": "... Location of variable process write\n... Perhaps should initialize instead using a reset in this process\n... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.",
+                                "markdown": "```\n                      plant.sv:17:5: ... Location of variable process write\n                                   : ... Perhaps should initialize instead using a reset in this process\n   17 |     q    <= cnt[3];\n      |     ^\n                      ... For warning description see https://verilator.org/warn/PROCASSINIT?v=5.052\n                      ... Use \"/* verilator lint_off PROCASSINIT */\" and lint_on around source to disable this message.\n\n```\n"
+                            },
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:plant.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 17,
+                                    "startColumn": 5,
+                                    "endColumn": 6,
+                                    "snippit": {
+                                        "text": "    q    <= cnt[3];",
+                                        "markdown": "```\n   17 |     q    <= cnt[3];\n      |     ^\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "ruleId": "PROCASSINIT",
+                    "ruleIndex": 0
+                },
+                {
+                    "level": "warning",
+                    "message": {
+                        "text": "Procedural assignment to declaration with initial value: 'cnt'\n... note: In instance 'plant'\n... Location of variable initialization\n... Location of variable process write\n... Perhaps should initialize instead using a reset in this process",
+                        "markdown": "```\n%Warning-PROCASSINIT: plant.sv:3:21: Procedural assignment to declaration with initial value: 'cnt'\n                                   : ... note: In instance 'plant'\n                                   : ... Location of variable initialization\n    3 |   logic [3:0] cnt = '0;                                  \n      |                     ^~\n                      plant.sv:16:5: ... Location of variable process write\n                                   : ... Perhaps should initialize instead using a reset in this process\n   16 |     cnt  <= cnt + 4'd1;\n      |     ^~~\n\n```\n"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:plant.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 3,
+                                    "startColumn": 21,
+                                    "endColumn": 23,
+                                    "snippit": {
+                                        "text": "  logic [3:0] cnt = '0;",
+                                        "markdown": "```\n    3 |   logic [3:0] cnt = '0;                                  \n      |                     ^~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "relatedLocations": [
+                        {
+                            "message": {
+                                "text": "... Location of variable process write\n... Perhaps should initialize instead using a reset in this process",
+                                "markdown": "```\n                      plant.sv:16:5: ... Location of variable process write\n                                   : ... Perhaps should initialize instead using a reset in this process\n   16 |     cnt  <= cnt + 4'd1;\n      |     ^~~\n\n```\n"
+                            },
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "file:plant.sv"
+                                },
+                                "region": {
+                                    "sourceLanguage": "systemverilog",
+                                    "startLine": 16,
+                                    "startColumn": 5,
+                                    "endColumn": 8,
+                                    "snippit": {
+                                        "text": "    cnt  <= cnt + 4'd1;",
+                                        "markdown": "```\n   16 |     cnt  <= cnt + 4'd1;\n      |     ^~~\n\n```\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "ruleId": "PROCASSINIT",
+                    "ruleIndex": 0
+                }
+            ]
+        }
+    ]
+}

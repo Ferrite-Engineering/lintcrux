@@ -1,0 +1,272 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "io_prims": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "io_prims.sv:1.1-23.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "rx_p": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "rx_n": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "tx": {
+          "direction": "output",
+          "bits": [ 5 ]
+        },
+        "d_rise": {
+          "direction": "input",
+          "bits": [ 6 ]
+        },
+        "d_fall": {
+          "direction": "input",
+          "bits": [ 7 ]
+        },
+        "spi_clk": {
+          "direction": "input",
+          "bits": [ 8 ]
+        },
+        "eos": {
+          "direction": "output",
+          "bits": [ 9 ]
+        },
+        "usr_in": {
+          "direction": "input",
+          "bits": [ 10 ]
+        },
+        "usr_out": {
+          "direction": "output",
+          "bits": [ 11 ]
+        }
+      },
+      "cells": {
+        "$procdff$3": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "io_prims.sv:18.3-21.6"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 10 ],
+            "Q": [ 12 ]
+          }
+        },
+        "$procdff$4": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "io_prims.sv:18.3-21.6"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 13 ],
+            "Q": [ 11 ]
+          }
+        },
+        "$xor$io_prims.sv:20$2": {
+          "hide_name": 1,
+          "type": "$xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "io_prims.sv:20.14-20.23"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 14 ],
+            "B": [ 12 ],
+            "Y": [ 13 ]
+          }
+        },
+        "u_rx": {
+          "hide_name": 0,
+          "type": "IBUFDS",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "io_prims.sv:14.10-14.44"
+          },
+          "connections": {
+            "I": [ 3 ],
+            "IB": [ 4 ],
+            "O": [ 14 ]
+          }
+        },
+        "u_startup": {
+          "hide_name": 0,
+          "type": "STARTUPE2",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "io_prims.sv:16.13-16.72"
+          },
+          "connections": {
+            "EOS": [ 9 ],
+            "USRCCLKO": [ 8 ],
+            "USRCCLKTS": [ "0" ]
+          }
+        },
+        "u_tx": {
+          "hide_name": 0,
+          "type": "ODDR",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "io_prims.sv:15.8-15.87"
+          },
+          "connections": {
+            "C": [ 2 ],
+            "CE": [ "1" ],
+            "D1": [ 6 ],
+            "D2": [ 7 ],
+            "Q": [ 5 ],
+            "R": [ "0" ],
+            "S": [ "0" ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\out_q[0:0]": {
+          "hide_name": 1,
+          "bits": [ 13 ],
+          "attributes": {
+            "src": "io_prims.sv:18.3-21.6"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "io_prims.sv:2.18-2.21"
+          }
+        },
+        "d_fall": {
+          "hide_name": 0,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "io_prims.sv:7.18-7.24"
+          }
+        },
+        "d_rise": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "io_prims.sv:6.18-6.24"
+          }
+        },
+        "eos": {
+          "hide_name": 0,
+          "bits": [ 9 ],
+          "attributes": {
+            "src": "io_prims.sv:9.18-9.21"
+          }
+        },
+        "in_q": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "io_prims.sv:17.9-17.13"
+          }
+        },
+        "out_q": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "io_prims.sv:17.15-17.20"
+          }
+        },
+        "rx": {
+          "hide_name": 0,
+          "bits": [ 14 ],
+          "attributes": {
+            "src": "io_prims.sv:13.9-13.11"
+          }
+        },
+        "rx_n": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "io_prims.sv:4.18-4.22"
+          }
+        },
+        "rx_p": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "io_prims.sv:3.18-3.22"
+          }
+        },
+        "spi_clk": {
+          "hide_name": 0,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "io_prims.sv:8.18-8.25"
+          }
+        },
+        "tx": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "io_prims.sv:5.18-5.20"
+          }
+        },
+        "usr_in": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "src": "io_prims.sv:10.18-10.24"
+          }
+        },
+        "usr_out": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "io_prims.sv:11.18-11.25"
+          }
+        }
+      }
+    }
+  }
+}

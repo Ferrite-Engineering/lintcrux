@@ -310,4 +310,99 @@ void main() {
       expect(delta.newViolations, equals([moved]));
     });
   });
+
+  // LintCrux 2.0 filed a Yosys logic loop or latch under `<module:NAME>`
+  // (the first `\NAME` its message quotes) or `<yosys>`; 2.1 puts it at its
+  // RTL line. A 2.0 baseline entry, at the synthetic location, still holds
+  // the finding.
+  group('a finding an earlier release filed at a synthetic location', () {
+    const root = '/work/soc';
+    const latchMessage =
+        r"Latch inferred for signal `\top.\q' from process "
+        r"`\top.$proc$rtl/top.v:15$3': $auto$proc_dlatch.cc:559:proc_dlatch$17";
+    const loopMessage = 'found logic loop in module top:';
+
+    Violation yosys(String rule, String message, String file) => Violation(
+      engineId: 'yosys',
+      ruleId: 'yosys/$rule',
+      severity: Severity.warning,
+      message: message,
+      location: SourceLocation(file: file, line: 15, column: 1),
+    );
+
+    LintBaseline frozenAt20(List<Violation> at20) => LintBaseline(
+      baselineId: 'set-by-2.0',
+      createdAt: DateTime.utc(2026, 12),
+      projectPath: root,
+      frozenViolations: [
+        for (final v in at20)
+          BaselineViolation.fromViolation(v, projectRoot: root),
+      ],
+    );
+
+    test('a latch frozen at <module:top> persists at its RTL line', () {
+      final at20 = yosys('latch-inferred', latchMessage, '<module:top>');
+      final now = yosys('latch-inferred', latchMessage, '$root/rtl/top.v');
+      final delta = BaselineFilter.classify(
+        current: [now],
+        baseline: frozenAt20([at20]),
+        projectRoot: root,
+      );
+      expect(delta.persistingViolations, [now]);
+      expect(delta.newViolations, isEmpty);
+      expect(delta.resolvedViolations, isEmpty);
+    });
+
+    test('a loop frozen at <yosys> persists at its RTL line', () {
+      final at20 = yosys('logic-loop', loopMessage, '<yosys>');
+      final now = yosys('logic-loop', loopMessage, '$root/rtl/top.v');
+      final delta = BaselineFilter.classify(
+        current: [now],
+        baseline: frozenAt20([at20]),
+        projectRoot: root,
+      );
+      expect(delta.persistingViolations, [now]);
+      expect(delta.resolvedViolations, isEmpty);
+    });
+
+    test('a 2.0 entry at another module does not hold the latch', () {
+      // 2.0 would have filed this latch under <module:top>, not <module:other>.
+      final elsewhere = yosys('latch-inferred', latchMessage, '<module:other>');
+      final now = yosys('latch-inferred', latchMessage, '$root/rtl/top.v');
+      final delta = BaselineFilter.classify(
+        current: [now],
+        baseline: frozenAt20([elsewhere]),
+        projectRoot: root,
+      );
+      expect(delta.newViolations, [now]);
+      expect(delta.resolvedViolations, hasLength(1));
+    });
+
+    test('a rule whose findings never moved gets no earlier match', () {
+      const message = r'Wire top.\u is used but has no driver.';
+      final at20 = yosys('undriven-wire', message, '<module:top>');
+      final now = yosys('undriven-wire', message, '$root/rtl/top.v');
+      final delta = BaselineFilter.classify(
+        current: [now],
+        baseline: frozenAt20([at20]),
+        projectRoot: root,
+      );
+      expect(delta.newViolations, [now]);
+    });
+
+    test('another message under the same rule is new', () {
+      final at20 = yosys('logic-loop', loopMessage, '<yosys>');
+      final now = yosys(
+        'logic-loop',
+        'found logic loop in module core:',
+        '$root/rtl/core.v',
+      );
+      final delta = BaselineFilter.classify(
+        current: [now],
+        baseline: frozenAt20([at20]),
+        projectRoot: root,
+      );
+      expect(delta.newViolations, [now]);
+    });
+  });
 }

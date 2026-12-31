@@ -85,6 +85,17 @@ final class DesignElaborationFailed extends DesignElaboration {
 /// [DesignElaborated.netlistFile] is that file and [DesignElaborated.rawJson]
 /// is empty. The caller removes the file. A run that fails leaves none.
 ///
+/// [allowUndefinedModules] keeps an instance of a module no source defines
+/// (a vendor primitive such as `ODDR`) as a black-box cell of its own type
+/// instead of failing (`YosysRunRequest.allowUndefinedModules`). The
+/// built-in reader honours it; yosys-slang still refuses an unknown module.
+///
+/// [libertyFiles] are read before the sources, each with
+/// `read_liberty -lib` (`YosysRunRequest.libertyFiles`), so a gate-level
+/// netlist's cells are black boxes `hierarchy -check` accepts. Yosys reads
+/// only their signal pins: a netlist that connects a `pg_pin` fails
+/// `hierarchy -check` with "does not have a port named".
+///
 /// Throws the engine exception [yosysRunException] builds for every outcome
 /// that says nothing about the design.
 Future<DesignElaboration> elaborateDesign(
@@ -97,6 +108,8 @@ Future<DesignElaboration> elaborateDesign(
   YosysFrontend frontend = YosysFrontend.verilog,
   List<String> slangOptions = const <String>[],
   bool keepNetlist = false,
+  bool allowUndefinedModules = false,
+  List<String> libertyFiles = const <String>[],
 }) async {
   final executable = yosysExecutableFor(
     request.binary,
@@ -119,6 +132,8 @@ Future<DesignElaboration> elaborateDesign(
     frontend: frontend,
     slangOptions: slangOptions,
     parameters: request.parameters,
+    allowUndefinedModules: allowUndefinedModules,
+    libertyFiles: libertyFiles,
   );
   final result = keepNetlist
       ? await runner.runKeepingJson(yosysRequest)
@@ -300,6 +315,12 @@ List<ElaboratedPort>? readTopModulePorts(String rawJson, String? topModule) {
   } on FormatException {
     return null;
   }
+  return readTopModulePortsFrom(doc, topModule);
+}
+
+/// [readTopModulePorts] over a document already decoded, for a caller that
+/// reads more of it.
+List<ElaboratedPort>? readTopModulePortsFrom(Object? doc, String? topModule) {
   if (doc is! Map<String, Object?>) return null;
   final modules = doc['modules'];
   if (modules is! Map<String, Object?>) return null;

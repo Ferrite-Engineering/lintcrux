@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
 const _script = 'tool/build_cli.sh';
+const _sharedScript = 'crux-shared/tool/build-cli.sh';
 
 List<String> _activeLines(YamlMap step) => '${step['run'] ?? ''}'
     .split('\n')
@@ -66,21 +67,32 @@ void main() {
     }
   });
 
+  // The build is crux-shared's one CLI build; this product's script names
+  // the entry point. Both halves are read, so neither can drop the compile or
+  // the smoke run unseen.
   test('$_script builds with dart build cli and runs the executable', () {
-    final lines = File(_script)
+    List<String> code(String path) => File(path)
         .readAsLinesSync()
         .map((line) => line.trim())
         .where((line) => !line.startsWith('#'))
         .toList();
+    final lines = code(_script);
     expect(lines, contains('set -euo pipefail'));
     expect(
       lines.any(
-        (l) => l.startsWith('dart build cli -t bin/lintcrux.dart'),
+        (l) =>
+            l.startsWith('crux-shared/tool/build-cli.sh . bin/lintcrux.dart'),
       ),
       isTrue,
+      reason: '$_script must build bin/lintcrux.dart through the shared build.',
+    );
+    final shared = code(_sharedScript);
+    expect(
+      shared,
+      contains(r'dart build cli -t "$ENTRY" -o "$OUT_DIR"'),
       reason: 'The release builds the shipped binary with `dart build cli`.',
     );
-    expect(lines, contains(r'"${BIN}" --version'));
-    expect(lines, contains(r'"${BIN}" --help > /dev/null'));
+    expect(shared, contains(r'"$BIN" --version'));
+    expect(shared, contains(r'"$BIN" --help > /dev/null'));
   });
 }

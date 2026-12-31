@@ -10,7 +10,9 @@ test/fixtures/engines/<engine>/
 ├── generated/<case>/
 │   ├── cmdline.txt          # the exact engine invocation (documentation)
 │   ├── output.txt           # captured raw engine output (parser input)
-│   └── expected.sarif.json  # golden unified SARIF (parser output)
+│   ├── expected.sarif.json  # golden unified SARIF (parser output)
+│   └── <rtl file>           # optional: the RTL a real run read, so tests
+│                            # can read expected locations off it
 └── captured/<case>/         # real output rebuilt from public OSS RTL
     ├── output.txt
     ├── expected.sarif.json
@@ -29,7 +31,8 @@ dart run tool/generate_engine_corpus.dart
 
 This declares the case table in Dart, runs the **real** parser on every
 case's `output.txt`, and rewrites `cmdline.txt`, `output.txt`, and
-`expected.sarif.json` into both the `test/` and `verification/` trees. The
+`expected.sarif.json` (plus a case's RTL, when it has one) into both the
+`test/` and `verification/` trees. The
 golden test (`test/services/engines/engine_golden_test.dart`) re-derives the
 SARIF and compares; `REGENERATE=1 flutter test …/engine_golden_test.dart`
 refreshes just the goldens after an intentional parser change.

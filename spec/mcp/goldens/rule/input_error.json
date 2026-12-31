@@ -13,7 +13,7 @@
     {
       "severity": "error",
       "code": "rule.unknown_engine",
-      "message": "LintCrux has no engine `nosuch`. Its engines are verilator, verible, slang, yosys, ghdl, svlint, cdc, constraints.",
+      "message": "LintCrux has no engine `nosuch`. Its engines are verilator, verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl, netlist, liberty, gatelevel.",
       "fix": null,
       "location": null
     }

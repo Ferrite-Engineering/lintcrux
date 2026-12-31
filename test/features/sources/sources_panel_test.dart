@@ -3,7 +3,8 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
@@ -81,6 +82,10 @@ void main() {
     expect(find.text('fifo.v'), findsOneWidget);
     expect(find.text('2 source files'), findsOneWidget);
     expect(find.byIcon(Icons.close), findsNWidgets(2));
+    // Owned controls: one row and one remove button per source, the button
+    // named by its tooltip.
+    expect(find.byType(CruxListRow), findsNWidgets(2));
+    expect(find.byType(CruxIconButton), findsNWidgets(2));
   });
 
   testWidgets('lists pin-constraint files in their own section', (
@@ -190,6 +195,90 @@ void main() {
         container.read(currentProjectProvider)!.constraintFiles,
         <String>[p.join(dir.path, 'alt', 'pins.cst')],
       );
+      expect(run.runs, hasLength(1), reason: 'the findings are re-derived');
+    },
+  );
+
+  testWidgets('lists Liberty files in their own section, each once', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container
+        .read(currentProjectProvider.notifier)
+        .load(
+          const LintProject(
+            name: 'lib',
+            rootPath: '/w/lib',
+            libertyFiles: <String>['/w/lib/hd_tt.lib', '/w/lib/hd_ss.lib'],
+            libertyGroups: <String, List<String>>{
+              'sram': <String>['/w/lib/sram.lib', '/w/lib/hd_tt.lib'],
+            },
+          ),
+        );
+    await tester.pumpWidget(_host(container));
+    await tester.pumpAndSettle();
+
+    // A Liberty-only project is a library check, not an empty project.
+    expect(find.textContaining('No source files'), findsNothing);
+    expect(find.text('3 Liberty files'), findsOneWidget);
+    expect(find.text('hd_tt.lib'), findsOneWidget);
+    expect(find.text('hd_ss.lib'), findsOneWidget);
+    expect(find.text('sram.lib'), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsNWidgets(3));
+  });
+
+  testWidgets(
+    'removing a Liberty file takes it out of libertyFiles and every group, '
+    'and drops a group left empty',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('sources_panel_l');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final projectPath = p.join(dir.path, 'lib.lintcrux');
+      const service = ProjectFileService();
+      const authored = LintProject(
+        name: 'lib',
+        rootPath: '.',
+        libertyFiles: <String>['hd_tt.lib', 'hd_ss.lib'],
+        libertyGroups: <String, List<String>>{
+          'mirror': <String>['hd_tt.lib'],
+          'sram': <String>['sram.lib'],
+        },
+      );
+      await tester.runAsync(() => service.write(projectPath, authored));
+
+      final run = _RecordingRun();
+      final container = ProviderContainer(
+        overrides: [lintRunProvider.overrideWith(() => run)],
+      );
+      addTearDown(container.dispose);
+      container
+          .read(currentProjectProvider.notifier)
+          .load(
+            resolveProjectPaths(authored, dir.path),
+            projectFilePath: projectPath,
+          );
+      await tester.pumpWidget(_host(container));
+      await tester.pumpAndSettle();
+
+      // Rows: hd_tt.lib, hd_ss.lib, sram.lib.
+      await tester.tap(find.byIcon(Icons.close).at(0));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove Liberty file?'), findsOneWidget);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 100 && run.runs.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+
+      final reread = await tester.runAsync(() => service.read(projectPath));
+      expect(reread!.libertyFiles, <String>['hd_ss.lib']);
+      expect(reread.libertyGroups, <String, List<String>>{
+        'sram': <String>['sram.lib'],
+      });
       expect(run.runs, hasLength(1), reason: 'the findings are re-derived');
     },
   );

@@ -10,6 +10,7 @@ import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/named_filter_preset.dart';
 import 'package:lintcrux/domain/models/project_identity.dart';
 import 'package:lintcrux/domain/models/project_source_file.dart';
+import 'package:lintcrux/domain/models/test_mode_pin.dart';
 import 'package:lintcrux/domain/models/top_parameters.dart';
 
 /// The current `.lintcrux` schema version. Bump whenever a
@@ -50,11 +51,28 @@ class ProjectFileCodec {
       // files encodes byte-for-byte as it did before the key existed.
       if (project.constraintFiles.isNotEmpty)
         'constraintFiles': List<String>.from(project.constraintFiles),
+      // Written only when there are some, like constraintFiles.
+      if (project.libertyFiles.isNotEmpty)
+        'libertyFiles': List<String>.from(project.libertyFiles),
+      if (project.libertyGroups.isNotEmpty)
+        'libertyGroups': <String, List<String>>{
+          for (final e in project.libertyGroups.entries)
+            e.key: List<String>.from(e.value),
+        },
+      // The gate-level inputs, each written only when there are some.
+      if (project.dontUseCellLists.isNotEmpty)
+        'dontUseCellLists': List<String>.from(project.dontUseCellLists),
+      if (project.tieCells.isNotEmpty)
+        'tieCells': List<String>.from(project.tieCells),
+      if (project.supplyNets.isNotEmpty)
+        'supplyNets': List<String>.from(project.supplyNets),
       'includePaths': List<String>.from(project.includePaths),
       'defines': Map<String, String>.from(project.defines),
       // Written only when there are some, like constraintFiles.
       if (project.parameters.isNotEmpty)
         'parameters': Map<String, String>.from(project.parameters),
+      if (project.testModePins.isNotEmpty)
+        'testModePins': Map<String, int>.from(project.testModePins),
       if (project.topModule != null) 'topModule': project.topModule,
       'language': _languageToString(project.language),
       'enabledEngineIds': List<String>.from(project.enabledEngineIds),
@@ -158,7 +176,41 @@ class ProjectFileCodec {
       customRegexRules: _customRegexRuleList(raw, 'customRegexRules'),
       sourceFileProvenance: _stringMap(raw, 'sourceFileProvenance'),
       constraintFiles: _stringList(raw, 'constraintFiles'),
+      testModePins: _testModePinMap(raw, 'testModePins'),
+      libertyFiles: _stringList(raw, 'libertyFiles'),
+      libertyGroups: _libertyGroupMap(raw, 'libertyGroups'),
+      dontUseCellLists: _stringList(raw, 'dontUseCellLists'),
+      tieCells: _stringList(raw, 'tieCells'),
+      supplyNets: _stringList(raw, 'supplyNets'),
     );
+  }
+
+  /// The `libertyGroups` map: group name to a list of Liberty files, in
+  /// order. A malformed entry fails the load: a corner silently left out of
+  /// its group would report its cells as missing, or a group silently
+  /// merged with another would compare two libraries with each other.
+  static Map<String, List<String>> _libertyGroupMap(
+    Map<String, dynamic> m,
+    String key,
+  ) {
+    final v = m[key];
+    if (v == null) return const {};
+    if (v is! Map) {
+      throw ProjectFileException('"$key" must be a JSON object');
+    }
+    final out = <String, List<String>>{};
+    v.forEach((name, files) {
+      if (name is! String || name.isEmpty) {
+        throw ProjectFileException('"$key" group names must be non-empty');
+      }
+      if (files is! List || files.any((f) => f is! String)) {
+        throw ProjectFileException(
+          '"$key.$name" must be a JSON array of file paths',
+        );
+      }
+      out[name] = List<String>.unmodifiable(files.cast<String>());
+    });
+    return out;
   }
 
   /// The `projectId` declared by the `.lintcrux` JSON in [jsonString], or
@@ -415,6 +467,26 @@ class ProjectFileCodec {
       final problem = parameterProblem(name, value);
       if (problem != null) throw ProjectFileException('"$key": $problem');
       out[name] = value;
+    });
+    return out;
+  }
+
+  /// The `testModePins` map: port name to 0 or 1, each entry one
+  /// [testModePinProblem] accepts. A refused entry fails the load: a run
+  /// with a held pin silently missing reports a test bypass as a defect, or
+  /// with a misspelt one holds nothing.
+  static Map<String, int> _testModePinMap(Map<String, dynamic> m, String key) {
+    final v = m[key];
+    if (v == null) return const {};
+    if (v is! Map) {
+      throw ProjectFileException('"$key" must be a JSON object');
+    }
+    final out = <String, int>{};
+    v.forEach((k, val) {
+      final name = k as String;
+      final problem = testModePinProblem(name, val is int ? val : null);
+      if (problem != null) throw ProjectFileException('"$key": $problem');
+      out[name] = val as int;
     });
     return out;
   }

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +17,7 @@ import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:lintcrux/features/settings/widgets/settings_engines_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// persistence, and the standard locale sweep.
 /// (`settings_screen_test.dart` only exercises the General / Appearance /
 /// Editors rails; this file owns the Engines content.)
+/// The engine row's path field: the first text field of the section. The
+/// netlist rule settings further down (Signal names, Fan-out threshold) are
+/// text fields too.
+final Finder _pathField = find.byType(CruxTextField).first;
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -45,9 +51,9 @@ void main() {
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: Scaffold(body: child),
@@ -85,9 +91,9 @@ void main() {
           find.text(l10n.engineConfigBinaryOverridesHeader),
           findsOneWidget,
         );
-        // The default registry ships seven open-core engines and six
-        // binaries; each binary row renders the engine display name plus the
-        // segmented choices.
+        // The default registry ships nine open-core engines, six binaries
+        // and one plugin (checkrtl); each of those seven rows renders the
+        // engine display name plus the segmented choices.
         //
         // CDC has no row: it has no binary of its own — it runs yosys, the
         // binary the Yosys check row configures — so a CDC row would offer a
@@ -97,9 +103,12 @@ void main() {
         expect(find.text('Slang'), findsOneWidget);
         expect(find.text('Yosys check'), findsOneWidget);
         expect(find.text('CDC'), findsNothing);
+        // The plugin row says what it is.
+        expect(find.text('checkrtl'), findsOneWidget);
+        expect(find.text(l10n.engineConfigPluginHelp), findsOneWidget);
         expect(
           find.text(l10n.engineConfigBinarySourceAuto),
-          findsNWidgets(6),
+          findsNWidgets(7),
         );
         // No Bundled choice: no engine binaries ship, so it would resolve
         // exactly as Auto-detect does.
@@ -114,7 +123,7 @@ void main() {
         }
         expect(
           find.text(l10n.engineConfigBinarySourceCustom),
-          findsNWidgets(6),
+          findsNWidgets(7),
         );
         // Regression: the severity-override list at the bottom of the
         // card must lay out inside the section's unbounded scrollable
@@ -164,6 +173,32 @@ void main() {
     );
 
     testWidgets(
+      'the checkrtl row names a plugin file and probes it in Yosys',
+      (tester) async {
+        await tester.pumpWidget(
+          wrap(
+            const SettingsEnginesSection(),
+            overrides: [registryWith(CheckrtlEngine())],
+          ),
+        );
+        await tester.pump();
+        final l10n = l10nOf(tester);
+        expect(find.text(l10n.engineConfigPluginHelp), findsOneWidget);
+
+        await switchToCustom(tester);
+        expect(find.text(l10n.engineConfigPluginPathLabel), findsOneWidget);
+        expect(find.text(l10n.engineConfigBinaryPathLabel), findsNothing);
+
+        // No file named yet: the probe says so without starting Yosys.
+        await tester.tap(find.text(l10n.engineConfigBinaryProbeButton));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('no checkrtl plugin is configured'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'selecting Custom reveals the path field and persists the override',
       (tester) async {
         final engine = _FakeEngine();
@@ -203,7 +238,7 @@ void main() {
         await tester.pump();
         await switchToCustom(tester);
 
-        await tester.enterText(find.byType(TextField), '/opt/fake/bin/fake');
+        await tester.enterText(_pathField, '/opt/fake/bin/fake');
         await tester.tap(
           find.text(l10nOf(tester).engineConfigBinaryProbeButton),
         );
@@ -253,22 +288,17 @@ void main() {
         );
         await tester.pump();
         await switchToCustom(tester);
-        await tester.enterText(find.byType(TextField), '/opt/fake/bin/fake');
+        await tester.enterText(_pathField, '/opt/fake/bin/fake');
         await tester.pump();
 
         final label = l10nOf(tester).engineConfigBinaryPathLabel;
         // The row's own label: the field carries no labelText of its own,
         // which the desktop theme would hide once it holds a value.
         expect(find.text(label), findsOneWidget);
-        expect(
-          tester
-              .widget<TextField>(find.byType(TextField))
-              .decoration
-              ?.labelText,
-          isNull,
-        );
         // The accessible name is the same label the field had.
-        final node = tester.getSemantics(find.byType(TextField));
+        final node = tester.getSemantics(
+          find.descendant(of: _pathField, matching: find.byType(EditableText)),
+        );
         expect(node.label, contains(label));
         expect(node.value, '/opt/fake/bin/fake');
         semantics.dispose();

@@ -3,15 +3,17 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lintcrux/features/web_viewer/providers/sarif_file_loader_provider.dart';
 import 'package:lintcrux/features/web_viewer/providers/web_sarif_source_provider.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
+import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
 
 /// Landing screen for the web read-only mode.
@@ -64,6 +66,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
     final loader = ref.read(sarifFileLoaderProvider);
     final store = ref.read(violationStoreProvider);
     final notifier = ref.read(webSarifSourceProvider.notifier);
+    final previews = ref.read(sourcePreviewReportGenerationProvider.notifier);
     final router = GoRouter.of(context);
     notifier.markLoading();
     try {
@@ -72,6 +75,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
         0,
         (sum, r) => sum + r.violations.length,
       );
+      previews.reportLoaded();
       notifier.markLoaded(
         WebSarifSourceUrl(url),
         violationCount: count,
@@ -87,6 +91,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
     final loader = ref.read(sarifFileLoaderProvider);
     final store = ref.read(violationStoreProvider);
     final notifier = ref.read(webSarifSourceProvider.notifier);
+    final previews = ref.read(sourcePreviewReportGenerationProvider.notifier);
     final router = GoRouter.of(context);
     final file = await openFile(
       acceptedTypeGroups: const <XTypeGroup>[
@@ -105,6 +110,7 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
         0,
         (sum, r) => sum + r.violations.length,
       );
+      previews.reportLoaded();
       notifier.markLoaded(
         WebSarifSourceFile(file.name),
         violationCount: count,
@@ -161,10 +167,11 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
-                  FilledButton.icon(
+                  CruxButton(
+                    label: l10n.webModeOpenFileButton,
                     onPressed: state.isLoading ? null : _pickAndLoadFile,
-                    icon: const Icon(Icons.upload_file),
-                    label: Text(l10n.webModeOpenFileButton),
+                    variant: CruxButtonVariant.primary,
+                    icon: Icons.upload_file,
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -184,24 +191,21 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: Semantics(
-                                label: l10n.webModeUrlFieldLabel,
-                                child: TextField(
-                                  controller: _urlController,
-                                  enabled: !state.isLoading,
-                                  decoration: const InputDecoration(
-                                    hintText: 'https://...',
-                                  ),
-                                  onSubmitted: (_) => _loadFromUrlField(),
-                                ),
+                              child: CruxTextField(
+                                controller: _urlController,
+                                enabled: !state.isLoading,
+                                placeholder: 'https://...',
+                                onSubmitted: (_) => _loadFromUrlField(),
+                                semanticLabel: l10n.webModeUrlFieldLabel,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            FilledButton(
+                            CruxButton(
+                              label: l10n.webModeUrlOpenButton,
                               onPressed: state.isLoading
                                   ? null
                                   : _loadFromUrlField,
-                              child: Text(l10n.webModeUrlOpenButton),
+                              variant: CruxButtonVariant.primary,
                             ),
                           ],
                         ),

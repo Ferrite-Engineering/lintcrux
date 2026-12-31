@@ -1,0 +1,932 @@
+{
+  "creator": "Yosys 0.69+286 (git sha1 37f25dae9, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "modules": {
+    "cdc_reconv_bus": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "cdc_reconv_bus.sv:3.8"
+      },
+      "ports": {
+        "clk_a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "inc": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "xi": {
+          "direction": "input",
+          "bits": [ 5 ]
+        },
+        "yi": {
+          "direction": "input",
+          "bits": [ 6 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 7, 8, 9, 10 ]
+        }
+      },
+      "cells": {
+        "$0": {
+          "hide_name": 1,
+          "type": "$xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:14.17-14.43"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 11, 12, 13, 14 ],
+            "B": [ 15, 16, 17, "0" ],
+            "Y": [ 18, 19, 20, 21 ]
+          }
+        },
+        "$1": {
+          "hide_name": 1,
+          "type": "$buf",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 18, 19, 20, 21 ],
+            "Y": [ 22, 15, 16, 17 ]
+          }
+        },
+        "$12": {
+          "hide_name": 1,
+          "type": "$eq",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:25.39-25.50"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 23, 24, 25, 26 ],
+            "B": [ "1", "1", "1", "1" ],
+            "Y": [ 27 ]
+          }
+        },
+        "$15": {
+          "hide_name": 1,
+          "type": "$eq",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:30.39-30.50"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 28, 29, 30, 31 ],
+            "B": [ "0", "0", "0", "1" ],
+            "Y": [ 32 ]
+          }
+        },
+        "$18": {
+          "hide_name": 1,
+          "type": "$and",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:35.38-35.45"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 33 ],
+            "B": [ 34 ],
+            "Y": [ 35 ]
+          }
+        },
+        "$3": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:16.23-16.35"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 36, 37, 38, 39 ],
+            "B": [ "1", "0", "0", "0" ],
+            "Y": [ 40, 41, 42, 43 ]
+          }
+        },
+        "$5": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:17.26-17.37"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 22, 15, 16, 17 ],
+            "B": [ "1", "0", "0", "0" ],
+            "Y": [ 44, 45, 46, 47 ]
+          }
+        },
+        "$7": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:17.48-17.59"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 22, 15, 16, 17 ],
+            "B": [ "1", "0", "0", "0" ],
+            "Y": [ 48, 49, 50, 51 ]
+          }
+        },
+        "$8": {
+          "hide_name": 1,
+          "type": "$xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:17.24-17.60"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 45, 46, 47, "0" ],
+            "B": [ 48, 49, 50, 51 ],
+            "Y": [ 52, 53, 54, 55 ]
+          }
+        },
+        "$driver$b1m": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:24.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 36, 37, 38, 39 ],
+            "Q": [ 56, 57, 58, 59 ]
+          }
+        },
+        "$driver$b1s": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:24.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 56, 57, 58, 59 ],
+            "Q": [ 23, 24, 25, 26 ]
+          }
+        },
+        "$driver$b2m": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:29.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 11, 12, 13, 14 ],
+            "Q": [ 60, 61, 62, 63 ]
+          }
+        },
+        "$driver$b2s": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:29.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 60, 61, 62, 63 ],
+            "Q": [ 28, 29, 30, 31 ]
+          }
+        },
+        "$driver$bin_a": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:15.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 64, 65, 66, 67 ],
+            "Q": [ 36, 37, 38, 39 ]
+          }
+        },
+        "$driver$gray_a": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:15.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 68, 69, 70, 71 ],
+            "Q": [ 11, 12, 13, 14 ]
+          }
+        },
+        "$driver$q[0:0]": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:25.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 27 ],
+            "Q": [ 7 ]
+          }
+        },
+        "$driver$q[1:1]": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:30.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 32 ],
+            "Q": [ 8 ]
+          }
+        },
+        "$driver$q[2:2]": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:35.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 35 ],
+            "Q": [ 9 ]
+          }
+        },
+        "$driver$q[3:3]": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:40.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 72 ],
+            "Q": [ 10 ]
+          }
+        },
+        "$driver$x_a": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:15.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 5 ],
+            "Q": [ 73 ]
+          }
+        },
+        "$driver$xm": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:34.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 73 ],
+            "Q": [ 74 ]
+          }
+        },
+        "$driver$xm2": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:39.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 73 ],
+            "Q": [ 75 ]
+          }
+        },
+        "$driver$xs": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:34.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 74 ],
+            "Q": [ 33 ]
+          }
+        },
+        "$driver$xs2": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:39.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 75 ],
+            "Q": [ 72 ]
+          }
+        },
+        "$driver$y_a": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:15.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 6 ],
+            "Q": [ 76 ]
+          }
+        },
+        "$driver$ym": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:34.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 76 ],
+            "Q": [ 77 ]
+          }
+        },
+        "$driver$ys": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:34.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 77 ],
+            "Q": [ 34 ]
+          }
+        },
+        "$procmux$2": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:17.14-17.61|cdc_reconv_bus.sv:17.5-17.61"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 11, 12, 13, 14 ],
+            "B": [ 52, 53, 54, 55 ],
+            "S": [ 4 ],
+            "Y": [ 68, 69, 70, 71 ]
+          }
+        },
+        "$procmux$4": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:16.14-16.36|cdc_reconv_bus.sv:16.5-16.36"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 36, 37, 38, 39 ],
+            "B": [ 40, 41, 42, 43 ],
+            "S": [ 4 ],
+            "Y": [ 64, 65, 66, 67 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0y": {
+          "hide_name": 1,
+          "bits": [ 18, 19, 20, 21 ],
+          "attributes": {
+          }
+        },
+        "$12y": {
+          "hide_name": 1,
+          "bits": [ 27 ],
+          "attributes": {
+          }
+        },
+        "$15y": {
+          "hide_name": 1,
+          "bits": [ 32 ],
+          "attributes": {
+          }
+        },
+        "$18y": {
+          "hide_name": 1,
+          "bits": [ 35 ],
+          "attributes": {
+          }
+        },
+        "$3y": {
+          "hide_name": 1,
+          "bits": [ 40, 41, 42, 43 ],
+          "attributes": {
+          }
+        },
+        "$5y": {
+          "hide_name": 1,
+          "bits": [ 44, 45, 46, 47 ],
+          "attributes": {
+          }
+        },
+        "$6y": {
+          "hide_name": 1,
+          "bits": [ 45, 46, 47, "0" ],
+          "attributes": {
+          }
+        },
+        "$7y": {
+          "hide_name": 1,
+          "bits": [ 48, 49, 50, 51 ],
+          "attributes": {
+          }
+        },
+        "$8y": {
+          "hide_name": 1,
+          "bits": [ 52, 53, 54, 55 ],
+          "attributes": {
+          }
+        },
+        "$bin_a$4": {
+          "hide_name": 1,
+          "bits": [ 64, 65, 66, 67 ],
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:16.5-16.36"
+          }
+        },
+        "$gray_a$9": {
+          "hide_name": 1,
+          "bits": [ 68, 69, 70, 71 ],
+          "attributes": {
+            "src": "cdc_reconv_bus.sv:17.5-17.61"
+          }
+        },
+        "$procmux$2_Y": {
+          "hide_name": 1,
+          "bits": [ 68, 69, 70, 71 ],
+          "attributes": {
+          }
+        },
+        "$procmux$3_CMP": {
+          "hide_name": 1,
+          "bits": [ 4 ],
+          "attributes": {
+          }
+        },
+        "$procmux$4_Y": {
+          "hide_name": 1,
+          "bits": [ 64, 65, 66, 67 ],
+          "attributes": {
+          }
+        },
+        "$procmux$5_CMP": {
+          "hide_name": 1,
+          "bits": [ 4 ],
+          "attributes": {
+          }
+        },
+        "b1m": {
+          "hide_name": 0,
+          "bits": [ 56, 57, 58, 59 ],
+          "attributes": {
+            "hdlname": "b1m",
+            "src": "cdc_reconv_bus.sv:23.15"
+          }
+        },
+        "b1s": {
+          "hide_name": 0,
+          "bits": [ 23, 24, 25, 26 ],
+          "attributes": {
+            "hdlname": "b1s",
+            "src": "cdc_reconv_bus.sv:23.20"
+          }
+        },
+        "b2m": {
+          "hide_name": 0,
+          "bits": [ 60, 61, 62, 63 ],
+          "attributes": {
+            "hdlname": "b2m",
+            "src": "cdc_reconv_bus.sv:28.15"
+          }
+        },
+        "b2s": {
+          "hide_name": 0,
+          "bits": [ 28, 29, 30, 31 ],
+          "attributes": {
+            "hdlname": "b2s",
+            "src": "cdc_reconv_bus.sv:28.20"
+          }
+        },
+        "bin_a": {
+          "hide_name": 0,
+          "bits": [ 36, 37, 38, 39 ],
+          "attributes": {
+            "hdlname": "bin_a",
+            "src": "cdc_reconv_bus.sv:12.15"
+          }
+        },
+        "clk_a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "clk_a",
+            "src": "cdc_reconv_bus.sv:4.24"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "clk_b",
+            "src": "cdc_reconv_bus.sv:5.24"
+          }
+        },
+        "gbin": {
+          "hide_name": 0,
+          "bits": [ 22, 15, 16, 17 ],
+          "attributes": {
+            "hdlname": "gbin",
+            "src": "cdc_reconv_bus.sv:12.30"
+          }
+        },
+        "gray_a": {
+          "hide_name": 0,
+          "bits": [ 11, 12, 13, 14 ],
+          "attributes": {
+            "hdlname": "gray_a",
+            "src": "cdc_reconv_bus.sv:12.22"
+          }
+        },
+        "inc": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "hdlname": "inc",
+            "src": "cdc_reconv_bus.sv:6.24"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 7, 8, 9, 10 ],
+          "attributes": {
+            "hdlname": "q",
+            "src": "cdc_reconv_bus.sv:9.24"
+          }
+        },
+        "x_a": {
+          "hide_name": 0,
+          "bits": [ 73 ],
+          "attributes": {
+            "hdlname": "x_a",
+            "src": "cdc_reconv_bus.sv:13.15"
+          }
+        },
+        "xi": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "hdlname": "xi",
+            "src": "cdc_reconv_bus.sv:7.24"
+          }
+        },
+        "xm": {
+          "hide_name": 0,
+          "bits": [ 74 ],
+          "attributes": {
+            "hdlname": "xm",
+            "src": "cdc_reconv_bus.sv:33.9"
+          }
+        },
+        "xm2": {
+          "hide_name": 0,
+          "bits": [ 75 ],
+          "attributes": {
+            "hdlname": "xm2",
+            "src": "cdc_reconv_bus.sv:38.9"
+          }
+        },
+        "xs": {
+          "hide_name": 0,
+          "bits": [ 33 ],
+          "attributes": {
+            "hdlname": "xs",
+            "src": "cdc_reconv_bus.sv:33.13"
+          }
+        },
+        "xs2": {
+          "hide_name": 0,
+          "bits": [ 72 ],
+          "attributes": {
+            "hdlname": "xs2",
+            "src": "cdc_reconv_bus.sv:38.14"
+          }
+        },
+        "y_a": {
+          "hide_name": 0,
+          "bits": [ 76 ],
+          "attributes": {
+            "hdlname": "y_a",
+            "src": "cdc_reconv_bus.sv:13.20"
+          }
+        },
+        "yi": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "hdlname": "yi",
+            "src": "cdc_reconv_bus.sv:8.24"
+          }
+        },
+        "ym": {
+          "hide_name": 0,
+          "bits": [ 77 ],
+          "attributes": {
+            "hdlname": "ym",
+            "src": "cdc_reconv_bus.sv:33.17"
+          }
+        },
+        "ys": {
+          "hide_name": 0,
+          "bits": [ 34 ],
+          "attributes": {
+            "hdlname": "ys",
+            "src": "cdc_reconv_bus.sv:33.21"
+          }
+        }
+      }
+    }
+  }
+}

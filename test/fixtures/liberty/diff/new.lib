@@ -1,0 +1,56 @@
+/* Hand-written Liberty fixture: the new release of a library, for
+   lintcrux liberty-diff. Not a real library. */
+library (diffy) {
+  time_unit : "1ns" ;
+  leakage_power_unit : "1pW" ;
+  capacitive_load_unit (1, pf) ;
+
+  cell (INV) {
+    area : 1.25 ;
+    cell_leakage_power : 1500 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A'" ;
+    }
+  }
+
+  cell (NAND2) {
+    area : 4.0 ;
+    cell_leakage_power : 2500 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+    }
+    pin (B) {
+      direction : input ;
+    }
+    pin (C) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!(A&B&C)" ;
+    }
+  }
+
+  cell (NEW1) {
+    area : 1.0 ;
+    pin (A) {
+      direction : input ;
+    }
+  }
+}

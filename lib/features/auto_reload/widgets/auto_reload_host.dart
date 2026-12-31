@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/features/auto_reload/providers/auto_reload_controller.dart';
 import 'package:lintcrux/features/run/providers/lint_run_notifier.dart';

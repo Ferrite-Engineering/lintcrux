@@ -4,7 +4,6 @@
 import 'package:crux_settings/crux_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/app_settings.dart';
-import 'package:lintcrux/domain/models/panel_layout_state.dart';
 
 void main() {
   group('AppSettings', () {
@@ -13,7 +12,6 @@ void main() {
       () {
         const settings = AppSettings();
         expect(settings.core, const CoreSettings.defaults());
-        expect(settings.panelLayout, const PanelLayoutState());
       },
     );
 
@@ -41,7 +39,6 @@ void main() {
       );
       // Nothing else moved.
       expect(off.core, base.core);
-      expect(off.panelLayout, base.panelLayout);
     });
 
     test('autoCheckForUpdates participates in equality and hashCode', () {
@@ -60,8 +57,6 @@ void main() {
       const base = AppSettings();
       final next = base.copyWith(themeMode: AppThemeMode.light);
       expect(next.themeMode, AppThemeMode.light);
-      // panelLayout is unchanged.
-      expect(next.panelLayout, base.panelLayout);
     });
 
     test('copyWith — explicit core override wins over flat forwarders', () {
@@ -83,23 +78,11 @@ void main() {
       expect(a.hashCode, b.hashCode);
     });
 
-    test('copyWith — panelLayout field round-trips', () {
-      const base = AppSettings();
-      const tweaked = PanelLayoutState(
-        ruleBrowserVisible: false,
-        ruleBrowserWidth: 280,
-      );
-      final next = base.copyWith(panelLayout: tweaked);
-      expect(next.panelLayout, tweaked);
-      expect(next.core, base.core);
-    });
-
-    test('== rejects differing panelLayout', () {
-      const a = AppSettings();
-      const b = AppSettings(
-        panelLayout: PanelLayoutState(ruleBrowserVisible: false),
-      );
-      expect(a, isNot(b));
+    // The panel layout is not here: `panelLayoutProvider` owns and saves it
+    // (a field that nothing read or wrote once made it look persisted when it
+    // was not), so `AppSettings` carrying a copy would be a second, dead one.
+    test('toString names no panel layout', () {
+      expect(const AppSettings().toString(), isNot(contains('panelLayout')));
     });
 
     // The four CXP settings are not here: the shared runtime owns and saves

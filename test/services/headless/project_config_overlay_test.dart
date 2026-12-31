@@ -110,6 +110,21 @@ void main() {
       expect(out.sourceFiles, project.sourceFiles);
       expect(apply(const <String, dynamic>{}).constraintFiles, isEmpty);
     });
+
+    test('the gate-level inputs are replaced; cell lists resolve as files', () {
+      final out = apply(const <String, dynamic>{
+        'dontUseCellLists': <String>['pdk/drc_exclude.cells'],
+        'tieCells': <String>['MYTIE*'],
+        'supplyNets': <String>['VCCIO'],
+      });
+      expect(out.dontUseCellLists, [p.join(base, 'pdk', 'drc_exclude.cells')]);
+      expect(out.tieCells, <String>['MYTIE*']);
+      expect(out.supplyNets, <String>['VCCIO']);
+      expect(
+        () => apply(const <String, dynamic>{'supplyNets': 'VCCIO'}),
+        throwsA(isA<ProjectConfigOverlayException>()),
+      );
+    });
   });
 
   group('malformed overlays fail loudly', () {

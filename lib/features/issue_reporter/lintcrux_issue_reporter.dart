@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_issue_reporter/crux_issue_reporter.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/features/engine_config/providers/engine_versions_provider.dart';

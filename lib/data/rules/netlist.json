@@ -1,0 +1,131 @@
+{
+  "engineId": "netlist",
+  "displayName": "Netlist",
+  "helpBaseUrl": "https://docs.lintcrux.app/netlist-rules/",
+  "note": "First-party rules. LintCrux emits these itself from its own rules over the netlist Yosys elaborates, so unlike the external engines this list is exhaustive by construction. Every netlist rule is off until the project turns it on under perEngineOptions.netlist.rules.",
+  "rules": [
+    {
+      "id": "initial-value",
+      "defaultSeverity": "warning",
+      "summary": "A signal starts from an initial value (a declaration initializer or an initial block) rather than from a reset. Some FPGA synthesis drops it (Gowin warning EX2478), so the chip and simulation can start differently. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "reset"
+      ]
+    },
+    {
+      "id": "unreset-control",
+      "defaultSeverity": "warning",
+      "summary": "A flop with no reset whose value reaches a control input (a flop's enable, reset, set or clear, a multiplexer select or a memory enable) through combinational logic, so the control input is X out of reset. Not reported when a flop that has a reset decides that control input while it holds its reset value. Off by default.",
+      "tags": [
+        "netlist",
+        "reset",
+        "x-propagation"
+      ]
+    },
+    {
+      "id": "strobe-from-logic",
+      "defaultSeverity": "warning",
+      "summary": "A signal named as a tick, strobe or clock enable (perEngineOptions.netlist.strobeNames; by default tick, *_tick, strobe*, *_stb, *_ce and clk_en, never a count such as tick_cnt) is driven by logic, not by a flop, a constant or an input. A compare in its place sits in the path of everything it drives and can glitch. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "timing"
+      ]
+    },
+    {
+      "id": "enable-from-logic",
+      "defaultSeverity": "warning",
+      "summary": "A net that is the enable of at least perEngineOptions.netlist.enableFanOut registers (4 by default) is driven by logic, not by a flop, a constant or an input: a shared enable found by structure, whatever it is called. An AND of flops, constants and inputs at the point of use, such as tick_q & run, is not reported. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "timing"
+      ]
+    },
+    {
+      "id": "invalid-option",
+      "defaultSeverity": "error",
+      "summary": "perEngineOptions.netlist.strobeNames or enableFanOut has a value an enabled netlist rule cannot use, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "iob-flop",
+      "defaultSeverity": "warning",
+      "summary": "A top-level data pin does not reach, or come straight from, a flop the I/O tile can hold (an IOB flop): an input passes through logic or a flop's enable before its flop, or an output comes from logic, or from a flop that also drives something else. Clock pins and pins on I/O primitives (IBUF, OBUF, IDDR, ODDR, IBUFDS, STARTUPE2 and the rest of the Xilinx I/O table) are exempt. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "timing"
+      ]
+    },
+    {
+      "id": "sync-in-srl",
+      "defaultSeverity": "error",
+      "summary": "Synthesis for the project's target family packed synchronizer flops (ASYNC_REG, or a chain the CDC analysis recognizes) into a shift-register LUT such as SRL16E or SRLC32E, which has none of a flop's metastability settling. Runs synth_xilinx, so it is slow; needs perEngineOptions.netlist.targetFamily. Off by default.",
+      "tags": [
+        "netlist",
+        "synthesis",
+        "cdc"
+      ]
+    },
+    {
+      "id": "needs-target-family",
+      "defaultSeverity": "error",
+      "summary": "netlist/sync-in-srl is on but the project names no target family it knows (perEngineOptions.netlist.targetFamily, \"xilinx\"), so it did not run.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "no-rules-enabled",
+      "defaultSeverity": "error",
+      "summary": "The netlist engine was named on its own (--engine netlist, enabledEngineIds or a mandate) but the project turns no netlist rule on, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "unknown-rule",
+      "defaultSeverity": "error",
+      "summary": "perEngineOptions.netlist.rules names a rule the netlist engine does not have, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "unsupported-sources",
+      "defaultSeverity": "error",
+      "summary": "The design includes VHDL, which the netlist rules do not read, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "elaboration-failed",
+      "defaultSeverity": "error",
+      "summary": "Yosys could not elaborate the design, or its netlist could not be read, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    },
+    {
+      "id": "needs-slang-frontend",
+      "defaultSeverity": "error",
+      "summary": "The design uses SystemVerilog packages and the Yosys in use has no yosys-slang frontend, so nothing was checked.",
+      "tags": [
+        "netlist",
+        "tooling"
+      ]
+    }
+  ]
+}

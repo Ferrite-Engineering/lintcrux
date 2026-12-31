@@ -9,7 +9,7 @@ import 'package:meta/meta.dart';
 /// The central plugin contract for a wrapped lint engine.
 ///
 /// One concrete implementation per engine (Verilator, Verible, Slang,
-/// GHDL, Yosys check, Svlint, CDC, custom regex).
+/// GHDL, Yosys check, Svlint, CDC, Constraints, Netlist, custom regex).
 ///
 /// Plugins do *not* evaluate rules — they wrap an existing engine
 /// subprocess, parse its output, and emit normalized [Violation]
@@ -71,6 +71,18 @@ abstract class LintEngine {
   EngineCapabilities get capabilities;
 }
 
+/// An engine that, for some requests, synthesizes the design with Yosys
+/// after elaborating it (the `netlist` engine with `netlist/sync-in-srl`
+/// on).
+///
+/// Synthesis takes far longer than elaboration on the same sources, so
+/// `ParallelEngineRunner` gives such a run the synthesis budget of
+/// `YosysEngineBudget` instead of the elaboration one.
+abstract interface class SynthesizingEngine {
+  /// Whether running [request] synthesizes the design.
+  bool synthesizes(LintRunRequest request);
+}
+
 /// One invocation request for a [LintEngine].
 @immutable
 class LintRunRequest {
@@ -88,7 +100,62 @@ class LintRunRequest {
     this.options = const <String, Object?>{},
     this.projectRoot = '',
     this.constraintFiles = const <String>[],
+    this.hostBinary,
+    this.testModePins = const <String, int>{},
+    this.libertyGroups = const <String, List<String>>{},
+    this.dontUseCellLists = const <String>[],
+    this.tieCells = const <String>[],
+    this.supplyNets = const <String>[],
   });
+
+  /// Liberty files as absolute paths, by library group: group name to the
+  /// files of its corners in the order given, the first the reference
+  /// corner (`LintProject.libertyCornerGroups`). The project's
+  /// `libertyFiles` and `--liberty` form the group `default`;
+  /// `libertyGroups` and `--liberty-group` the rest.
+  ///
+  /// The `liberty` engine checks them, comparing files only within one
+  /// group; the `gatelevel` engine reads their cells, and the `yosys` engine
+  /// reads them as black boxes before the sources. They are not sources: no
+  /// language router sees them.
+  final Map<String, List<String>> libertyGroups;
+
+  /// Cell list files (one name or `*`/`?` glob per line, `#` comments) whose
+  /// cells the `gatelevel` engine reports as `dont_use`, as absolute paths
+  /// (`LintProject.dontUseCellLists` with any `--dont-use-list` on top).
+  final List<String> dontUseCellLists;
+
+  /// Cell names and globs the `gatelevel` engine treats as tie cells besides
+  /// the ones whose Liberty function is a constant (`LintProject.tieCells`
+  /// with any `--tie-cell` on top).
+  final List<String> tieCells;
+
+  /// Net names and globs the `gatelevel` engine treats as supply nets
+  /// besides the Liberty `pg_pin` names (`LintProject.supplyNets` with any
+  /// `--supply-net` on top).
+  final List<String> supplyNets;
+
+  /// Every Liberty file of every group, in group order, each once.
+  List<String> get libertyFiles {
+    final seen = <String>{};
+    return <String>[
+      for (final files in libertyGroups.values)
+        for (final file in files)
+          if (seen.add(file)) file,
+    ];
+  }
+
+  /// Test pins held at a constant, port name to 0 or 1
+  /// (`LintProject.testModePins` with any `--test-mode` on top). The cdc
+  /// and checkrtl engines read them, with any SDC `set_case_analysis` on a
+  /// port beneath them, through `heldTestPinsFor`.
+  final Map<String, int> testModePins;
+
+  /// The binary setting of the engine a plugin engine loads into
+  /// (`EngineCapabilities.pluginOf`): for `checkrtl`, the Yosys binary
+  /// setting, while [binary] names the plugin file. `null` for every other
+  /// engine.
+  final EngineBinaryConfig? hostBinary;
 
   /// Pin-constraint files (`.pcf`, `.lpf`, `.cst`) the project lists, as
   /// absolute paths.
@@ -178,8 +245,20 @@ class LintRunRequest {
     Map<String, Object?>? options,
     String? projectRoot,
     List<String>? constraintFiles,
+    EngineBinaryConfig? hostBinary,
+    Map<String, int>? testModePins,
+    Map<String, List<String>>? libertyGroups,
+    List<String>? dontUseCellLists,
+    List<String>? tieCells,
+    List<String>? supplyNets,
   }) {
     return LintRunRequest(
+      libertyGroups: libertyGroups ?? this.libertyGroups,
+      dontUseCellLists: dontUseCellLists ?? this.dontUseCellLists,
+      tieCells: tieCells ?? this.tieCells,
+      supplyNets: supplyNets ?? this.supplyNets,
+      hostBinary: hostBinary ?? this.hostBinary,
+      testModePins: testModePins ?? this.testModePins,
       constraintFiles: constraintFiles ?? this.constraintFiles,
       sourceFiles: sourceFiles ?? this.sourceFiles,
       // Must be carried: the incremental re-run path calls
@@ -344,10 +423,69 @@ class EngineCapabilities {
     this.supportsConfigFile = false,
     this.cacheable = true,
     this.elaboratesWithYosys = false,
+    this.pluginOf,
+    this.runsOnlyWithEnabledRules = false,
+    this.readsLibertyFiles = false,
+    this.needsLibertyFiles = false,
   });
 
+  /// Whether the engine checks the sources against the run's Liberty files
+  /// and has nothing to do without them (the `gatelevel` engine).
+  ///
+  /// `EngineRunPlanner` selects such an engine as it does one that
+  /// [readsLibertyFiles]: it joins the selection when the project or the
+  /// command line names Liberty files, whether or not `enabledEngineIds`
+  /// names it, and is left out of the plan when none is named (and reported
+  /// in `EngineRunPlan.enginesWithoutLibertyFiles` when it was named
+  /// explicitly). Unlike that engine it receives the sources the language
+  /// router gives it, as every other engine does, beside the Liberty groups.
+  final bool needsLibertyFiles;
+
+  /// Whether the engine checks the run's Liberty files
+  /// ([LintRunRequest.libertyGroups]) and reads no source file (the
+  /// `liberty` engine).
+  ///
+  /// `EngineRunPlanner` gives such an engine no sources and no language
+  /// routing: it runs when the project or the command line names Liberty
+  /// files, whatever the sources and whether or not the project's
+  /// `enabledEngineIds` names it (naming the files is the request), and is
+  /// left out of the plan entirely when none is named, so a run without
+  /// Liberty files has no status row for it. Only `--engine`, which replaces
+  /// the selection for one run, can leave it out while files are named.
+  final bool readsLibertyFiles;
+
+  /// The engine whose binary this engine loads into, when the engine is a
+  /// plugin rather than a program (`checkrtl` is a Yosys plugin: `yosys`).
+  ///
+  /// Such an engine's own binary setting names the plugin file, and
+  /// [LintRunRequest.hostBinary] carries the host's binary setting. Nothing
+  /// ships the plugin, so the engine is off until a plugin is configured:
+  /// `EngineRunPlanner` leaves it out of the default selection (every
+  /// registered engine) while its binary setting names no file, and runs it
+  /// only when a project, `--engine` or a policy names it.
+  final String? pluginOf;
+
+  /// The per-engine option that lists the rules a project turned on, for an
+  /// engine whose rules are all off by default ([runsOnlyWithEnabledRules]).
+  static const String enabledRulesOption = 'rules';
+
+  /// Whether every rule of the engine is off until the project lists it in
+  /// `perEngineOptions.<engine>.rules` (the `netlist` engine).
+  ///
+  /// `EngineRunPlanner` runs such an engine only when that option holds
+  /// anything but an empty list, and then whether or not the project's
+  /// `enabledEngineIds` names it, so turning a rule on is one line in the
+  /// project file. A value that is not a list runs it too, so the engine
+  /// can say the value is wrong. With the option absent or an empty list the
+  /// engine is left out of the plan entirely: no run, no status row, no
+  /// "unavailable" on a machine without its binary. Named
+  /// explicitly (`--engine`, an `enabledEngineIds` entry, a mandate) it
+  /// runs anyway and says that no rule is enabled.
+  final bool runsOnlyWithEnabledRules;
+
   /// Whether the engine elaborates the whole design with Yosys before it
-  /// reports anything (the `yosys`, `cdc` and `constraints` engines).
+  /// reports anything (the `yosys`, `cdc`, `constraints` and `netlist`
+  /// engines).
   ///
   /// Such an engine streams nothing while Yosys reads a large design, so the
   /// fixed inactivity watchdog every engine gets would stop a healthy run.

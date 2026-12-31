@@ -8,10 +8,14 @@
 /// binary settings — Settings > Engines > Yosys check, and `--yosys-path` —
 /// rather than from a CDC setting that would have to be kept in step with
 /// Yosys by hand. The constraints engine reads its top module's ports from the
-/// same Yosys elaboration and shares the binary the same way.
+/// same Yosys elaboration and shares the binary the same way, as do the
+/// netlist engine, whose rules read the netlist that elaboration writes, and
+/// the gatelevel engine, which reads a gate-level netlist over Liberty cells.
 const Map<String, String> _kSharedBinaryEngineIds = <String, String>{
   'cdc': 'yosys',
   'constraints': 'yosys',
+  'netlist': 'yosys',
+  'gatelevel': 'yosys',
 };
 
 /// The engine id whose binary configuration [engineId] runs with.
@@ -20,8 +24,17 @@ const Map<String, String> _kSharedBinaryEngineIds = <String, String>{
 String binaryEngineIdFor(String engineId) =>
     _kSharedBinaryEngineIds[engineId] ?? engineId;
 
+/// Engines that start no program at all: the `liberty` engine's checks are
+/// Dart over the Liberty reader.
+const Set<String> _kNoBinaryEngineIds = <String>{'liberty'};
+
 /// Whether [engineId] has a binary configuration of its own.
 ///
 /// Settings > Engines shows a binary row only for these, so a user is never
 /// offered a path that the engine does not read.
-bool hasOwnBinary(String engineId) => binaryEngineIdFor(engineId) == engineId;
+bool hasOwnBinary(String engineId) =>
+    binaryEngineIdFor(engineId) == engineId && !startsNoProgram(engineId);
+
+/// Whether [engineId] starts no program at all, its own or another
+/// engine's: it has no binary setting and no `--<id>-path` flag.
+bool startsNoProgram(String engineId) => _kNoBinaryEngineIds.contains(engineId);

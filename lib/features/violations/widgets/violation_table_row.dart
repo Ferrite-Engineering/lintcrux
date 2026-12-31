@@ -5,9 +5,9 @@ import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_table/crux_table.dart';
 import 'package:flutter/gestures.dart' show kPrimaryButton;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/violation.dart';
@@ -22,6 +22,7 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/plugins/violation_context_menu_provider.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 import 'package:lintcrux/shared/widgets/lintcrux_feature_tier_badge.dart';
 import 'package:path/path.dart' as p;
 
@@ -188,7 +189,7 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
     // implementation-flow report) is read without a file and a line: the
     // reader's placeholder line 1 is not a place in any file.
     final hasFile = violation.location.file.isNotEmpty;
-    final spoken = hasFile
+    final rowSentence = hasFile
         ? l10n.accessibilityViolationRow(
             severityLabel(l10n, violation.severity),
             violation.ruleId,
@@ -200,6 +201,15 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
             severityLabel(l10n, violation.severity),
             violation.ruleId,
             violation.message,
+          );
+    // A finding several engines reported reads as one row; the sentence
+    // names the other engines, as the Engine cell shows them.
+    final others = alsoReportedBy(violation);
+    final spoken = others.isEmpty
+        ? rowSentence
+        : l10n.accessibilityViolationRowAlsoReportedBy(
+            rowSentence,
+            others.join(', '),
           );
     final row = SizedBox(
       height: kCruxTableRowHeight,
@@ -217,12 +227,11 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
           children: [
             SizedBox(
               width: 32,
-              child: Checkbox(
+              child: CruxCheckbox(
                 key: ValueKey('violationRowCheckbox-$id'),
                 focusNode: _node,
                 value: selected,
                 semanticLabel: spoken,
-                visualDensity: VisualDensity.compact,
                 onChanged: (_) => notifier.toggleSelection(id),
               ),
             ),
@@ -314,7 +323,9 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
                             ),
                           ),
                           CruxTableCell(
-                            text: violation.engineId,
+                            // Every engine that reported it, the kept one
+                            // first: `cdc, checkrtl`.
+                            text: reportingEngines(violation).join(', '),
                             flex: layout.flexOf(ViolationTableColumn.engine),
                           ),
                           CruxTableCell(

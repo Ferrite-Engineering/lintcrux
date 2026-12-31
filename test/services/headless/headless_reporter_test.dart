@@ -111,7 +111,33 @@ void main() {
         ),
       );
       expect(lines, hasLength(1));
-      expect(lines.single, contains('1 violations'));
+      expect(lines.single, contains('1 violation '));
+      expect(lines.single, isNot(contains('1 violations')));
+    });
+
+    test('summary pluralises the violation count: 0, 1 and 2', () {
+      const reporter = HeadlessReporter(quiet: true);
+      String summary(List<Violation> vs) => reporter
+          .stdoutLines(
+            HeadlessRunResult(
+              exitCode: CliExitCode.clean,
+              statuses: completed,
+              violations: vs,
+            ),
+          )
+          .single
+          .split(' [exit ')
+          .first;
+
+      expect(summary(const <Violation>[]), 'lintcrux: no violations');
+      expect(
+        summary(<Violation>[violation()]),
+        'lintcrux: 1 violation (1 warning)',
+      );
+      expect(
+        summary(<Violation>[violation(line: 1), violation(line: 2)]),
+        'lintcrux: 2 violations (2 warning)',
+      );
     });
 
     test('new-vs-baseline violations are annotated', () {

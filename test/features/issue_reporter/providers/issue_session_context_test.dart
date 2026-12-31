@@ -69,6 +69,7 @@ final _violations = <Violation>[
 
 ProviderContainer _container({
   bool loaded = true,
+  LintProject project = _project,
   Map<String, String> versions = const {
     'verilator': 'Verilator 5.022 2024-07-01 rev v5.022',
     'verible': 'v0.0-3752-g8b9f4d0',
@@ -102,7 +103,7 @@ ProviderContainer _container({
     ],
   );
   if (loaded) {
-    container.read(currentProjectProvider.notifier).load(_project);
+    container.read(currentProjectProvider.notifier).load(project);
   }
   addTearDown(container.dispose);
   return container;
@@ -309,6 +310,46 @@ void main() {
       expect(snapshot.attributes['violationCount'], 3);
       expect(snapshot.attributes['waiverCount'], 0);
       expect(snapshot.attributes['enabledEngineCount'], 2);
+    });
+
+    // The report names the engines a run selects (lintcrux#71): the netlist
+    // engine, whose rules are all off by default, only when a rule is on.
+    List<String> enginesEnabled(CruxIssueSessionContext snapshot) => snapshot
+        .fields
+        .firstWhere((f) => f.label == 'Engines enabled')
+        .value
+        .split(', ')
+        .map((e) => e.split(' ').first)
+        .toList();
+
+    test('"Engines enabled" leaves out the netlist engine with no rule on, '
+        'as the run does', () async {
+      final container = _container(
+        project: _project.copyWith(enabledEngineIds: const <String>[]),
+      );
+      final engines = enginesEnabled(await _snapshot(container));
+      expect(engines, contains('verilator'));
+      expect(engines, isNot(contains('netlist')));
+    });
+
+    test('"Engines enabled" lists the netlist engine when a rule is on, '
+        'even beside a listed selection', () async {
+      final container = _container(
+        project: _project.copyWith(
+          perEngineOptions: const <String, Map<String, Object?>>{
+            'netlist': <String, Object?>{
+              'rules': <String>['initial-value'],
+            },
+          },
+        ),
+      );
+      final snapshot = await _snapshot(container);
+      expect(enginesEnabled(snapshot), <String>[
+        'verilator',
+        'verible',
+        'netlist',
+      ]);
+      expect(snapshot.attributes['enabledEngineCount'], 3);
     });
   });
 }

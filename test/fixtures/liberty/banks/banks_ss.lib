@@ -1,0 +1,165 @@
+/* Hand-written Liberty fixture: the slow corner of a library whose cells
+   keep their state in an ff_bank, two ff groups or a statetable, and whose
+   bus pins declare their bits. Not a real library. */
+library (banks_ss) { /* @ss-library */
+  time_unit : "1ns" ;
+  type (bus4) {
+    base_type : array ;
+    data_type : bit ;
+    bit_width : 4 ;
+    bit_from : 3 ;
+    bit_to : 0 ;
+    downto : true ;
+  }
+  type (bus2) {
+    base_type : array ;
+    data_type : bit ;
+    bit_width : 2 ;
+    bit_from : 1 ;
+    bit_to : 0 ;
+    downto : true ;
+  }
+
+  cell (DFF4) {
+    area : 16.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    ff_bank (IQ, IQN, 4) {
+      next_state : "D" ;
+      clocked_on : "CK" ;
+    }
+    bus (D) {
+      bus_type : bus4 ;
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    bus (Q) {
+      bus_type : bus4 ;
+      direction : output ;
+      function : "IQ" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (DFF2) {
+    area : 9.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    ff (IQ0, IQN0) {
+      next_state : "D0" ;
+      clocked_on : "CK" ;
+    }
+    ff (IQ1, IQN1) {
+      next_state : "D1" ;
+      clocked_on : "CK" ;
+    }
+    pin (D0) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (D1) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Q0) {
+      direction : output ;
+      function : "IQ0" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Q1) {
+      direction : output ;
+      function : "IQ1" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (ICG) {
+    area : 5.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    statetable ("CK EN", "IQ") {
+      table : "L L : - : L, \
+               L H : - : H, \
+               H - : - : N" ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (EN) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (GCK) {
+      direction : output ;
+      function : "CK & IQ" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (BUS2) {
+    area : 2.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    bus (A) {
+      bus_type : bus2 ;
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    bus (Y) {
+      bus_type : bus2 ;
+      direction : output ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+      pin (Y[0]) {
+        function : "A[0]" ;
+        related_power_pin : VPWR ;
+        related_ground_pin : VGND ;
+      }
+      pin (Y[1]) {
+        function : "!A[1]" ; /* @ss-BUS2-Y1-function */
+        related_power_pin : VPWR ;
+        related_ground_pin : VGND ;
+      }
+    }
+  }
+}

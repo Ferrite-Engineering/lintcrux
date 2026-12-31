@@ -12,7 +12,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lintcrux/features/inspector/widgets/inspector_pane.dart';
@@ -175,7 +175,11 @@ void main() {
         tester,
         () =>
             tab
-                .read(sourcePreviewWindowProvider(selectedViolation))
+                .read(
+                  sourcePreviewWindowProvider(
+                    SourcePreviewRequest.of(selectedViolation),
+                  ),
+                )
                 .value
                 ?.file ==
             topSv,
@@ -235,7 +239,14 @@ void main() {
       final secondWindow = await pumpUntil(
         tester,
         () =>
-            tab.read(sourcePreviewWindowProvider(secondSelected)).value?.file ==
+            tab
+                .read(
+                  sourcePreviewWindowProvider(
+                    SourcePreviewRequest.of(secondSelected),
+                  ),
+                )
+                .value
+                ?.file ==
             utilSv,
       );
       expect(

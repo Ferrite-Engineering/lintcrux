@@ -20,6 +20,7 @@ import 'package:lintcrux/domain/models/lint_baseline.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
+import 'package:lintcrux/services/engines/cdc/cdc_input_declarations.dart';
 import 'package:lintcrux/services/engines/constraints/constraints_engine.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
@@ -95,6 +96,19 @@ class _ParameterRecordingEngine extends _FakeEngine {
   @override
   Stream<Violation> run(LintRunRequest request) {
     seen.add(request.parameters);
+    return super.run(request);
+  }
+}
+
+/// An engine that records the options bag each run hands it.
+class _OptionsRecordingEngine extends _FakeEngine {
+  _OptionsRecordingEngine(super.id, this.seen);
+
+  final List<Map<String, Object?>> seen;
+
+  @override
+  Stream<Violation> run(LintRunRequest request) {
+    seen.add(request.options);
     return super.run(request);
   }
 }
@@ -1065,6 +1079,112 @@ module top; endmodule
         ),
       );
       expect(seen.single, {'EN_WAIT4REGS': '1', 'W': '4'});
+    });
+  });
+
+  group('--cdc-strict', () {
+    test('sets the cdc option for the run and keeps the others', () async {
+      File(projectPath).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'name': 'design',
+          'rootPath': '.',
+          'sourceFiles': <String>['top.sv'],
+          'language': 'systemverilog',
+          'perEngineOptions': <String, Object?>{
+            'cdc': <String, Object?>{
+              'blackboxedModules': <String>['analog'],
+            },
+          },
+        }),
+      );
+      final cdc = <Map<String, Object?>>[];
+      final other = <Map<String, Object?>>[];
+      await runnerWith([
+        _OptionsRecordingEngine('cdc', cdc),
+        _OptionsRecordingEngine('fake', other),
+      ]).run(CliArgs(paths: <String>[projectPath], cdcStrict: true));
+      expect(cdc.single, <String, Object?>{
+        'blackboxedModules': <String>['analog'],
+        'strict': true,
+      });
+      expect(other.single, isEmpty);
+    });
+
+    test('without it, the project decides', () async {
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(args());
+      expect(cdc.single['strict'], isNull);
+    });
+  });
+
+  group('--cdc-async-input', () {
+    test("adds to the project's asyncInputs for the run", () async {
+      File(projectPath).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'name': 'design',
+          'rootPath': '.',
+          'sourceFiles': <String>['top.sv'],
+          'language': 'systemverilog',
+          'perEngineOptions': <String, Object?>{
+            'cdc': <String, Object?>{
+              'asyncInputs': <String>['rx'],
+              'strict': true,
+            },
+          },
+        }),
+      );
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(
+        CliArgs(
+          paths: <String>[projectPath],
+          cdcAsyncInputs: const <String>['rx', 'irq'],
+        ),
+      );
+      expect(cdc.single, <String, Object?>{
+        'asyncInputs': <Object?>['rx', 'irq'],
+        'strict': true,
+      });
+    });
+
+    test('without it, the project decides', () async {
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(args());
+      expect(cdc.single['asyncInputs'], isNull);
+    });
+
+    test('a project value that is not a list is kept for the engine to '
+        'report, and the flag still declares its names', () async {
+      File(projectPath).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'name': 'design',
+          'rootPath': '.',
+          'sourceFiles': <String>['top.sv'],
+          'language': 'systemverilog',
+          'perEngineOptions': <String, Object?>{
+            'cdc': <String, Object?>{'asyncInputs': 'rx'},
+          },
+        }),
+      );
+      final cdc = <Map<String, Object?>>[];
+      await runnerWith([_OptionsRecordingEngine('cdc', cdc)]).run(
+        CliArgs(
+          paths: <String>[projectPath],
+          cdcAsyncInputs: const <String>['en'],
+        ),
+      );
+      expect(cdc.single, <String, Object?>{
+        'asyncInputs': 'rx',
+        'asyncInputsFromCommandLine': <Object?>['en'],
+      });
+      final declared = asyncInputsFromOptions(cdc.single);
+      expect(declared.asynchronous.map((p) => p.pattern), <String>['en']);
+      expect(declared.asynchronous.single.origin, '--cdc-async-input');
+      expect(declared.notes, <String>[
+        'asyncInputs must be a list of top-level input names; it was ignored',
+      ]);
     });
   });
 

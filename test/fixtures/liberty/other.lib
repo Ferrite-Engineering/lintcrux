@@ -1,0 +1,59 @@
+/* Hand-written Liberty fixture: a clean library that shares no cell with
+   fx. Put in one group with fx_tt.lib it is the wrong grouping that
+   liberty/group-mismatch reports. Not a real library. */
+library (other_tt) { /* @other-library */
+  time_unit : "1ns" ;
+  leakage_power_unit : "1nW" ;
+
+  cell (AND2) {
+    area : 2.5 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (B) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A&B" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (OR2) {
+    area : 2.5 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (B) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A|B" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+}

@@ -100,7 +100,7 @@
   "@settingsShortcutExportSuccess": {
     "description": "Snackbar after a successful keymap export"
   },
-  "settingsShortcutExportFailure": "Couldn’t export shortcuts: {error}",
+  "settingsShortcutExportFailure": "Could not export shortcuts: {error}",
   "@settingsShortcutExportFailure": {
     "description": "Snackbar when keymap export fails",
     "placeholders": {
@@ -122,7 +122,7 @@
       }
     }
   },
-  "settingsShortcutImportFailure": "Couldn’t import shortcuts: {error}",
+  "settingsShortcutImportFailure": "Could not import shortcuts: {error}",
   "@settingsShortcutImportFailure": {
     "description": "Snackbar when keymap import fails",
     "placeholders": {
@@ -452,6 +452,10 @@
   "@inspectorRelatedLocationsHeader": {
     "description": "Section header in the inspector pane above the list of additional locations associated with the violation."
   },
+  "inspectorReportedByHeader": "Reported by",
+  "@inspectorReportedByHeader": {
+    "description": "Section header in the inspector pane above the list of every engine that reported a finding, shown when several engines reported the same finding and LintCrux shows it once. The list is engine ids such as cdc, verilator."
+  },
   "inspectorOpenInEditor": "Open in editor",
   "@inspectorOpenInEditor": {
     "description": "Button label that launches the user's editor at the violation's primary location."
@@ -505,6 +509,18 @@
         "type": "String"
       }
     }
+  },
+  "sourcePreviewFromReport": "Excerpt from the report. The source file could not be read.",
+  "@sourcePreviewFromReport": {
+    "description": "Label above the source preview listing when the lines shown are the excerpt the SARIF report carries (region.snippet or contextRegion) because the source file could not be read, as always in the browser."
+  },
+  "sourcePreviewChooseSourceRoot": "Choose Source Folder…",
+  "@sourcePreviewChooseSourceRoot": {
+    "description": "Button in the source preview pane that opens a folder picker to choose where an imported report's relative source paths are found. Shown on the desktop when the file is neither where the report says nor beside the report."
+  },
+  "sourcePreviewChooseSourceRootConfirm": "Use Folder",
+  "@sourcePreviewChooseSourceRootConfirm": {
+    "description": "Confirm button label of the folder picker opened by sourcePreviewChooseSourceRoot."
   },
   "editorLaunchFailed": "Could not launch editor ({command}). Set the full editor path in Settings > Editors.",
   "@editorLaunchFailed": {
@@ -602,7 +618,89 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "Rules off by default",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "These rules run only in a project that turns them on. Each switch is saved in the open project's .lintcrux file, so a command-line run of the project runs the same rules.",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "Open a project to turn these rules on. Each switch is saved in the project's .lintcrux file.",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "Reports each signal that starts from an initial value instead of a reset. Some FPGA synthesis drops initial values (Gowin warning EX2478).",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
+  "engineConfigRuleUnresetControlHelp": "Reports each flop with no reset whose value reaches an enable, a reset, a multiplexer select or a memory enable, which is then X out of reset. A use that a flop with a reset decides while it holds its reset value is not reported.",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
+  "engineConfigRuleStrobeFromLogicHelp": "Reports each tick, strobe or clock enable, found by name, that logic drives instead of a flop. A compare in its place sits in the path of everything it drives.",
+  "@engineConfigRuleStrobeFromLogicHelp": {
+    "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
+  },
+  "engineConfigRuleEnableFromLogicHelp": "Reports each net that logic drives and that is the enable of many registers, whatever it is called. Logic at the point of use that combines only flops and inputs, such as tick & run with tick from a flop, is not reported.",
+  "@engineConfigRuleEnableFromLogicHelp": {
+    "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
+  },
+  "engineConfigStrobeNamesLabel": "Signal names",
+  "@engineConfigStrobeNamesLabel": {
+    "description": "Label of the field under the netlist/strobe-from-logic switch that holds the signal-name patterns the rule checks."
+  },
+  "engineConfigStrobeNamesHelp": "Patterns for strobe-from-logic, separated by commas. A word matches a part of a name between underscores (tick matches tick_1us); * and ? match any text. Names with cnt, count, counter or ticks are skipped. Empty uses the defaults.",
+  "@engineConfigStrobeNamesHelp": {
+    "description": "Help under the signal names field. strobe-from-logic is a rule id; tick, tick_1us, cnt, count, counter and ticks are signal names and name parts; all stay untranslated."
+  },
+  "engineConfigStrobeNamesInvalid": "Enter at least one name pattern.",
+  "@engineConfigStrobeNamesInvalid": {
+    "description": "Error under the signal names field when its text holds no pattern (only commas); the text is not saved."
+  },
+  "engineConfigEnableFanOutLabel": "Fan-out threshold",
+  "@engineConfigEnableFanOutLabel": {
+    "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
+  },
+  "engineConfigEnableFanOutHelp": "enable-from-logic reports a net that logic drives when it is the enable of at least this many registers. Empty uses the default, {threshold}.",
+  "@engineConfigEnableFanOutHelp": {
+    "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
+    "placeholders": {
+      "threshold": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "engineConfigEnableFanOutInvalid": "Enter a whole number of 1 or more.",
+  "@engineConfigEnableFanOutInvalid": {
+    "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
+  },
   "engineConfigOverrideBadge": "overridden",
+  "engineConfigRuleIobFlopHelp": "Reports each top-level data pin that does not reach, or come straight from, a flop the I/O tile can hold (an IOB flop). Clock pins and pins on I/O primitives are exempt.",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "Reports each synchronizer flop that synthesis packs into a shift-register LUT (SRL16E, SRLC32E). Runs synth_xilinx, so it is slow, and needs a target family.",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "Target family",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "The FPGA family the design is synthesized for. netlist/sync-in-srl needs it. Saved in the project's .lintcrux file.",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "Not set",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },
@@ -860,6 +958,14 @@
   "@engineConfigBinaryPathLabel": {
     "description": "Label for the custom binary-path text field shown when 'Custom' is selected."
   },
+  "engineConfigPluginPathLabel": "Plugin file",
+  "@engineConfigPluginPathLabel": {
+    "description": "Label for the path field of an engine that is a Yosys plugin (checkrtl), shown when 'Custom' is selected."
+  },
+  "engineConfigPluginHelp": "A Yosys plugin, built for the Yosys set in the Yosys check row (0.71 or later). It is off on Auto-detect: choose Custom and name the plugin file to turn it on.",
+  "@engineConfigPluginHelp": {
+    "description": "Help under the title of an engine that is a Yosys plugin (checkrtl) in Settings > Engines. 'Yosys check', 'Auto-detect' and 'Custom' are the labels of the Yosys row and of the two segments."
+  },
   "engineConfigBinaryProbeButton": "Probe",
   "@engineConfigBinaryProbeButton": {
     "description": "Label for the button that runs `<binary> --version` against the entered custom path and surfaces the detected version."
@@ -909,7 +1015,7 @@
   "@webModeHeadline": {
     "description": "Hero headline on the web read-only landing screen — sets the expectation that this is a viewer, not a runner."
   },
-  "webModeBody": "Upload a SARIF report or paste a URL to a hosted report. The browser viewer renders the violation table, filter chips, inspector, and source preview just like the desktop dashboard, but cannot run lint engines or modify project settings.",
+  "webModeBody": "Upload a SARIF report or paste a URL to a hosted report. The browser viewer shows the violation table, filter chips, inspector, and the source excerpts included in the report. It cannot read source files, run lint engines, or modify project settings.",
   "@webModeBody": {
     "description": "Body text on the web read-only landing screen explaining the two ingestion paths and the read-only limitation."
   },
@@ -949,7 +1055,7 @@
   "@webViewerOpenAnotherButton": {
     "description": "App bar action label on the web viewer screen — returns the user to the landing screen to upload a different SARIF report."
   },
-  "importSarifFailed": "Couldn't import SARIF report: {error}",
+  "importSarifFailed": "Could not import SARIF report: {error}",
   "@importSarifFailed": {
     "description": "Snackbar shown on the desktop when importing a SARIF report fails (malformed / truncated / unreadable file). The previously-loaded report, if any, is left intact.",
     "placeholders": {
@@ -1153,7 +1259,7 @@
   "@actionPreviousTab": {
     "description": "Menu / command palette label for the action that activates the previous tab in the active pane."
   },
-  "workspaceLoadFailed": "Failed to load workspace: {message}",
+  "workspaceLoadFailed": "Could not load workspace: {message}",
   "@workspaceLoadFailed": {
     "description": "Snackbar message shown when loading a `.lintcrux-workspace` file fails.",
     "placeholders": {
@@ -1252,7 +1358,7 @@
       }
     }
   },
-  "saveWorkspaceFailed": "Failed to save workspace: {message}",
+  "saveWorkspaceFailed": "Could not save workspace: {message}",
   "@saveWorkspaceFailed": {
     "description": "Snackbar shown when saving the workspace via `LintcruxAction.saveWorkspaceAs` fails.",
     "placeholders": {
@@ -1261,7 +1367,7 @@
       }
     }
   },
-  "saveSessionFailed": "Failed to export session: {message}",
+  "saveSessionFailed": "Could not export session: {message}",
   "@saveSessionFailed": {
     "description": "Snackbar shown when exporting the active tab as a .lintcrux-session via `LintcruxAction.exportTabAsSession` fails.",
     "placeholders": {
@@ -1429,7 +1535,7 @@
   "@actionSearchAcrossProjects": {
     "description": "Menu / command palette label for the Pro-tier action that opens the cross-project violation-search dialog (Cmd/Ctrl+Shift+F)."
   },
-  "configLoadFailedTitle": "Couldn't load this project",
+  "configLoadFailedTitle": "Could not load this project",
   "@configLoadFailedTitle": {
     "description": "Title of the empty-state error surface rendered inside a project tab when its .lintcrux file could not be loaded (file missing, permission denied, schema invalid, …)."
   },
@@ -1643,7 +1749,7 @@
       }
     }
   },
-  "updateCheckFailed": "Couldn't check for updates.",
+  "updateCheckFailed": "Could not check for updates.",
   "@updateCheckFailed": {
     "description": "Snackbar shown when a manual update check could not reach the version manifest."
   },
@@ -1893,6 +1999,18 @@
         "type": "String"
       },
       "message": {
+        "type": "String"
+      }
+    }
+  },
+  "accessibilityViolationRowAlsoReportedBy": "{row}. Also reported by {engines}",
+  "@accessibilityViolationRowAlsoReportedBy": {
+    "description": "Screen-reader label for a violation table row whose finding several engines reported and LintCrux shows once: the row's usual sentence, then the other engines. The row placeholder is accessibilityViolationRow or accessibilityViolationRowNoLocation; the engines placeholder is a comma-separated list of engine ids such as checkrtl, verilator.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "engines": {
         "type": "String"
       }
     }
@@ -2169,6 +2287,28 @@
       }
     }
   },
+  "libertyFilesCount": "{count, plural, =1{1 Liberty file} other{{count} Liberty files}}",
+  "@libertyFilesCount": {
+    "description": "Section header count of Liberty (.lib) library files in the sources panel. Liberty is a file format name and stays untranslated.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libertyRemoveConfirmTitle": "Remove Liberty file?",
+  "@libertyRemoveConfirmTitle": {
+    "description": "Title of the confirmation dialog for removing a Liberty (.lib) library file from a project."
+  },
+  "libertyRemoveConfirmBody": "{file} will be removed from this project and its library groups. The file itself is not deleted.",
+  "@libertyRemoveConfirmBody": {
+    "description": "Body of the remove-Liberty-file confirmation. Says the file on disk is untouched.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "rulesPanelSearchHint": "Search rules…",
   "@rulesPanelSearchHint": {
     "description": "Placeholder in the rule browser's search field."
@@ -2389,11 +2529,11 @@
   },
   "settingsElaborationTimeLimitLabel": "Yosys time limit",
   "@settingsElaborationTimeLimitLabel": {
-    "description": "Settings > Engines row label for how long an engine that elaborates the design with Yosys (Yosys check, CDC, Constraints) may run before LintCrux stops it."
+    "description": "Settings > Engines row label for how long an engine that elaborates the design with Yosys (Yosys check, CDC, Constraints, Netlist) may run before LintCrux stops it."
   },
-  "settingsElaborationTimeLimitDescription": "How long the Yosys check, CDC and Constraints engines may run before LintCrux stops them. Automatic allows time in proportion to the size of the sources; Extended allows four times that; No limit lets them run until they finish or you choose Cancel Run. The other engines are not affected.",
+  "settingsElaborationTimeLimitDescription": "How long the Yosys check, CDC, Constraints and Netlist engines may run before LintCrux stops them. Automatic allows time in proportion to the size of the sources; Extended allows four times that; No limit lets them run until they finish or you choose Cancel Run. The other engines are not affected.",
   "@settingsElaborationTimeLimitDescription": {
-    "description": "Help text under the Yosys time limit row in Settings > Engines. Automatic, Extended and No limit are the three choices of the control. Yosys check, CDC and Constraints are engine names and stay untranslated."
+    "description": "Help text under the Yosys time limit row in Settings > Engines. Automatic, Extended and No limit are the three choices of the control. Yosys check, CDC, Constraints and Netlist are engine names and stay untranslated."
   },
   "settingsElaborationTimeLimitAutomatic": "Automatic",
   "@settingsElaborationTimeLimitAutomatic": {
@@ -2567,7 +2707,7 @@
   "@appearanceConfirmUninstallConfirmLabel": {
     "description": "Destructive confirm action on the uninstall confirmation dialog"
   },
-  "appearanceImportFailedMessage": "Failed to import theme pack: {reason}",
+  "appearanceImportFailedMessage": "Could not import theme pack: {reason}",
   "@appearanceImportFailedMessage": {
     "description": "Snackbar shown when importing a theme pack fails",
     "placeholders": {
@@ -2594,7 +2734,7 @@
       }
     }
   },
-  "appearanceExportFailedMessage": "Failed to export theme: {reason}",
+  "appearanceExportFailedMessage": "Could not export theme: {reason}",
   "@appearanceExportFailedMessage": {
     "description": "Snackbar shown when exporting the active theme fails",
     "placeholders": {

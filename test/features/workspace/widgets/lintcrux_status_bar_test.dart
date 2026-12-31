@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_status_bar/crux_status_bar.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -74,25 +74,32 @@ const _warning = Violation(
   location: SourceLocation(file: '/w/top.sv', line: 1, column: 1),
 );
 
-/// [body] under a root scope, the way the workspace mounts the bar: the tab
-/// containers below are separate, and the licence is read from this root.
-Widget _app(Widget body, {CruxLicenseStatus? license}) {
-  return ProviderScope(
-    overrides: [
-      if (license != null) licenseStatusProvider.overrideWithValue(license),
-    ],
+const _delegates = <LocalizationsDelegate<Object?>>[
+  L10N.delegate,
+  cruxMaterialLocalizationsDelegate,
+  GlobalWidgetsLocalizations.delegate,
+  cruxCupertinoLocalizationsDelegate,
+];
+
+/// [root] mounted as the window's scope, the way the workspace mounts it: tab
+/// containers are its children, and the licence is read from it.
+Widget _window(ProviderContainer root, Widget body) {
+  return UncontrolledProviderScope(
+    container: root,
     child: MaterialApp(
-      localizationsDelegates: const [
-        L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: _delegates,
       supportedLocales: L10N.supportedLocales,
       home: Scaffold(body: body),
     ),
   );
 }
+
+ProviderContainer _rootContainer({CruxLicenseStatus? license}) =>
+    ProviderContainer.test(
+      overrides: [
+        if (license != null) licenseStatusProvider.overrideWithValue(license),
+      ],
+    );
 
 CruxLicenseStatus _license(LicenseTier tier) => CruxLicenseStatus(
   activation: CruxLicenseActivation.active,
@@ -106,8 +113,13 @@ CruxLicenseStatus _license(LicenseTier tier) => CruxLicenseStatus(
   ),
 );
 
-ProviderContainer _tabContainer({String projectName = 'demo_soc'}) {
-  return ProviderContainer.test(
+/// A tab's container, parented to [root] as `WorkspaceRoot` parents it.
+ProviderContainer _tabContainer(
+  ProviderContainer root, {
+  String projectName = 'demo_soc',
+}) {
+  final container = ProviderContainer(
+    parent: root,
     overrides: [
       currentProjectProvider.overrideWith(
         () => _StubProject(LintProject(name: projectName, rootPath: '/w')),
@@ -115,10 +127,14 @@ ProviderContainer _tabContainer({String projectName = 'demo_soc'}) {
       visibleViolationsProvider.overrideWith(_DerivedVisible.new),
       waivedViolationCountProvider.overrideWith(_StubWaived.new),
       lintRunProvider.overrideWith(() => _StubRun(running: false)),
+      _derivedCount.overrideWith(_Count.new),
     ],
   );
+  addTearDown(container.dispose);
+  return container;
 }
 
+/// The tab bar under one scope carrying every value it reads.
 Widget _harness({
   LintProject? project,
   List<Violation> violations = const <Violation>[],
@@ -136,19 +152,25 @@ Widget _harness({
     ],
     child: MaterialApp(
       locale: locale,
-      localizationsDelegates: const [
-        L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: _delegates,
       supportedLocales: L10N.supportedLocales,
       home: const Scaffold(
-        body: Column(children: <Widget>[Spacer(), LintcruxStatusBarBody()]),
+        body: Column(children: <Widget>[Spacer(), LintcruxStatusBar()]),
       ),
     ),
   );
 }
+
+Widget _idle({CruxLicenseStatus? license}) => ProviderScope(
+  overrides: [
+    if (license != null) licenseStatusProvider.overrideWithValue(license),
+  ],
+  child: const MaterialApp(
+    localizationsDelegates: _delegates,
+    supportedLocales: L10N.supportedLocales,
+    home: Scaffold(body: LintcruxIdleStatusBar()),
+  ),
+);
 
 void main() {
   group('LintcruxStatusBar', () {
@@ -168,7 +190,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('shows the project name and a run spinner while running', (
+    testWidgets('shows the project and a run spinner while running', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -180,31 +202,46 @@ void main() {
       await tester.pump();
 
       expect(find.byType(CruxStatusBar), findsOneWidget);
+      // No project file named: the project's name stands in for it.
       expect(find.text('demo_soc'), findsOneWidget);
       expect(find.byType(CruxStatusBusyIndicator), findsOneWidget);
     });
 
-    testWidgets('the no-tab bar says so rather than rendering blank', (
+    // The suite's file segment: the bare file name, as WaveCrux shows its
+    // waveform file, with no "File:" or "Project:" label.
+    testWidgets('the file segment is the project file’s bare name', (
       tester,
     ) async {
-      // `LintcruxStatusBar` (the outer widget) resolves no active-tab
-      // container outside a workspace, which is the empty-canvas path. It used
-      // to render a bare `CruxStatusBar()` — a 24 dp strip of nothing — while
-      // NetCrux showed "No design loaded" in the same state.
+      final root = _rootContainer();
+      addTearDown(root.dispose);
+      final tab = ProviderContainer(parent: root);
+      addTearDown(tab.dispose);
+      tab
+          .read(currentProjectProvider.notifier)
+          .load(
+            const LintProject(name: 'demo_soc', rootPath: '/w/soc'),
+            projectFilePath: '/w/soc/chip_top.lintcrux',
+          );
+
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            localizationsDelegates: [
-              L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: L10N.supportedLocales,
-            home: Scaffold(body: LintcruxStatusBar()),
+        _window(
+          root,
+          UncontrolledProviderScope(
+            container: tab,
+            child: const LintcruxStatusBar(),
           ),
         ),
       );
+      await tester.pump();
+
+      expect(find.text('chip_top.lintcrux'), findsOneWidget);
+      expect(find.text('demo_soc'), findsNothing);
+      expect(find.textContaining('/w/soc'), findsNothing);
+      expect(find.textContaining('File'), findsNothing);
+    });
+
+    testWidgets('the idle bar says no project is open', (tester) async {
+      await tester.pumpWidget(_idle());
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
@@ -213,7 +250,7 @@ void main() {
     });
 
     // Both bars name their region the way every product in the suite does,
-    // so a screen reader entering the bottom of the window hears "Status bar".
+    // so a screen reader entering the bottom of a pane hears "Status bar".
     testWidgets('the tab bar carries the "Status bar" region label', (
       tester,
     ) async {
@@ -225,23 +262,10 @@ void main() {
       );
     });
 
-    testWidgets('the no-tab bar carries the "Status bar" region label', (
+    testWidgets('the idle bar carries the "Status bar" region label', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            localizationsDelegates: [
-              L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: L10N.supportedLocales,
-            home: Scaffold(body: LintcruxStatusBar()),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_idle());
       await tester.pumpAndSettle();
       expect(
         tester.widget<CruxStatusBar>(find.byType(CruxStatusBar)).semanticsLabel,
@@ -249,7 +273,7 @@ void main() {
       );
     });
 
-    // The status bar is the suite's densest single row of text — a project
+    // The status bar is the suite's densest single row of text — a file
     // name, a five-part violation summary and a run indicator sharing one
     // line — which makes it the first place a longer CJK rendering overflows.
     // Additive: renders in every supported locale and asserts nothing throws,
@@ -269,12 +293,22 @@ void main() {
     }
   });
 
-  group('LintcruxTabStatusBar', () {
-    testWidgets('shows the tab container it is bound to', (tester) async {
-      final container = _tabContainer();
+  group('LintcruxStatusBar in a tab scope', () {
+    testWidgets('shows the tab container it is mounted in', (tester) async {
+      final root = _rootContainer();
+      addTearDown(root.dispose);
+      final container = _tabContainer(root);
       container.read(_derivedCount.notifier).set(3);
 
-      await tester.pumpWidget(_app(LintcruxTabStatusBar(container: container)));
+      await tester.pumpWidget(
+        _window(
+          root,
+          UncontrolledProviderScope(
+            container: container,
+            child: const LintcruxStatusBar(),
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('demo_soc'), findsOneWidget);
@@ -284,33 +318,90 @@ void main() {
       );
     });
 
-    // The tab's content mounts its own scope for the tab container. The bar
-    // used to mount a second one; Riverpod flushes a container from inside
-    // each of its scopes' builds, so whichever of the two built first
-    // notified the other's widgets mid-build and tripped Flutter's
-    // "setState() or markNeedsBuild() called during build" assertion. On CI
-    // that failed "Open Workspace… skips a tab whose project file is
-    // missing"; in the app it fired whenever a tab's violations changed.
-    testWidgets('shares the tab container with the tab content without '
-        'marking it dirty mid-build', (tester) async {
-      final container = _tabContainer();
+    // Two panes split, in miniature: each tab's bar reads its own scope, so
+    // the two show different counts at once.
+    testWidgets('two tab scopes side by side each show their own', (
+      tester,
+    ) async {
+      final root = _rootContainer();
+      addTearDown(root.dispose);
+      final alpha = _tabContainer(root, projectName: 'alpha');
+      final beta = _tabContainer(root, projectName: 'beta');
+      alpha.read(_derivedCount.notifier).set(2);
+      beta.read(_derivedCount.notifier).set(5);
 
       await tester.pumpWidget(
-        _app(
-          Column(
+        _window(
+          root,
+          Row(
             children: [
-              Expanded(
-                child: UncontrolledProviderScope(
-                  container: container,
+              for (final c in [alpha, beta])
+                Expanded(
+                  child: UncontrolledProviderScope(
+                    container: c,
+                    child: const Column(
+                      children: [Spacer(), LintcruxStatusBar()],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(CruxStatusBar), findsNWidgets(2));
+      expect(find.text('alpha'), findsOneWidget);
+      expect(find.text('beta'), findsOneWidget);
+      expect(
+        find.text('2 total · 0 errors · 2 warnings · 0 notes · 0 waived'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('5 total · 0 errors · 5 warnings · 0 notes · 0 waived'),
+        findsOneWidget,
+      );
+
+      // A change in one tab reaches only that tab's bar.
+      alpha.read(_derivedCount.notifier).set(1);
+      await tester.pump();
+      expect(find.textContaining('1 total'), findsOneWidget);
+      expect(find.textContaining('5 total'), findsOneWidget);
+      expect(find.textContaining('2 total'), findsNothing);
+    });
+
+    // The bar shares its tab's one scope with the tab's content. It used to
+    // sit outside the tab and mount a second scope over the same container;
+    // Riverpod flushes a container from inside each of its scopes' builds, so
+    // whichever of the two built first notified the other's widgets mid-build
+    // and tripped Flutter's "setState() or markNeedsBuild() called during
+    // build" assertion. The same guard on the real workspace screen, that
+    // exactly one scope mounts each tab's container (an offstage tab's
+    // included) and one bar sits in each tab, is in
+    // per_tab_status_bar_test.dart ("exactly one bar per tab").
+    testWidgets('shares the tab scope with the tab content without marking '
+        'it dirty mid-build', (tester) async {
+      final root = _rootContainer();
+      addTearDown(root.dispose);
+      final container = _tabContainer(root);
+
+      await tester.pumpWidget(
+        _window(
+          root,
+          UncontrolledProviderScope(
+            container: container,
+            child: Column(
+              children: [
+                Expanded(
                   child: Consumer(
                     builder: (context, ref, _) => Text(
                       '${ref.watch(visibleViolationsProvider).length} rows',
                     ),
                   ),
                 ),
-              ),
-              LintcruxTabStatusBar(container: container),
-            ],
+                const LintcruxStatusBar(),
+              ],
+            ),
           ),
         ),
       );
@@ -331,34 +422,15 @@ void main() {
         findsOneWidget,
       );
     });
-
-    testWidgets('follows a switch to another tab container', (tester) async {
-      final first = _tabContainer(projectName: 'alpha');
-      final second = _tabContainer(projectName: 'beta');
-
-      await tester.pumpWidget(_app(LintcruxTabStatusBar(container: first)));
-      await tester.pump();
-      expect(find.text('alpha'), findsOneWidget);
-
-      await tester.pumpWidget(_app(LintcruxTabStatusBar(container: second)));
-      await tester.pump();
-      expect(find.text('beta'), findsOneWidget);
-      expect(find.text('alpha'), findsNothing);
-
-      // The first tab's changes no longer reach the bar.
-      first.read(_derivedCount.notifier).set(5);
-      await tester.pump();
-      await tester.pump();
-      expect(find.textContaining('5 total'), findsNothing);
-    });
   });
-  // An educational licence says so at the right end of every bar: the tab
-  // bar, the no-tab bar, and the body the imported-report window mounts. The
+
+  // An educational licence says so at the right end of every bar: a tab's
+  // bar, the idle bar, and the bar the imported-report window mounts. The
   // paid tiers and open core get nothing there.
   group('educational licence', () {
     const label = 'Non-commercial use · student@example.edu';
 
-    testWidgets('the body shows the chip, last in the trailing slot', (
+    testWidgets('the bar shows the chip, last in the trailing slot', (
       tester,
     ) async {
       await tester.pumpWidget(_harness(license: _license(LicenseTier.edu)));
@@ -375,7 +447,7 @@ void main() {
       ('Pro', _license(LicenseTier.pro)),
       ('Enterprise', _license(LicenseTier.enterprise)),
     ]) {
-      testWidgets('the body shows nothing at $name', (tester) async {
+      testWidgets('the bar shows nothing at $name', (tester) async {
         await tester.pumpWidget(_harness(license: license));
         await tester.pump();
 
@@ -384,30 +456,35 @@ void main() {
       });
     }
 
-    testWidgets('the no-tab bar shows the chip', (tester) async {
-      await tester.pumpWidget(
-        _app(const LintcruxStatusBar(), license: _license(LicenseTier.edu)),
-      );
+    testWidgets('the idle bar shows the chip, last in the trailing slot', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_idle(license: _license(LicenseTier.edu)));
       await tester.pumpAndSettle();
 
       expect(find.text('No project open'), findsOneWidget);
       expect(find.text(label), findsOneWidget);
+      final bar = tester.widget<CruxStatusBar>(find.byType(CruxStatusBar));
+      expect(bar.trailing.last, isA<LintcruxEduStatusChip>());
     });
 
-    testWidgets('the tab bar reads the licence from the root scope, not the '
-        'tab container', (tester) async {
+    testWidgets('a tab’s bar reads the licence its tab container inherits '
+        'from the root', (tester) async {
       // The tab container overrides no licence; the Pro overlay overrides it
-      // at the root, and the bar is mounted there.
-      final container = _tabContainer();
-      addTearDown(container.dispose);
+      // at the root, which every tab container is parented to.
+      final root = _rootContainer(license: _license(LicenseTier.edu));
+      addTearDown(root.dispose);
+      final container = _tabContainer(root);
 
       await tester.pumpWidget(
-        _app(
-          LintcruxTabStatusBar(container: container),
-          license: _license(LicenseTier.edu),
+        _window(
+          root,
+          UncontrolledProviderScope(
+            container: container,
+            child: const LintcruxStatusBar(),
+          ),
         ),
       );
-      await tester.pump();
       await tester.pump();
 
       expect(find.text('demo_soc'), findsOneWidget);

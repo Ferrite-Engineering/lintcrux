@@ -1,0 +1,178 @@
+/* Hand-written Liberty fixture: the fast corner of library fx.
+   Planted defects are marked with @-markers; README.md lists every
+   finding the three-corner run must report. Not a real library. */
+library (fx_ff_n40C_1v95) { /* @ff-library */
+  time_unit : "1ns" ;
+  leakage_power_unit : "1nW" ;
+  capacitive_load_unit (1, pf) ;
+  nom_process : 1.0 ;
+  nom_voltage : 1.95 ;
+  nom_temperature : -40.0 ;
+
+  cell (INV) {
+    area : 1.25 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_power ; /* @ff-INV-VGND-type (row 6) */
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A" ; /* @ff-INV-Y-function (row 3) */
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (BUF) {
+    area : 1.5 ;
+    dont_use : true ; /* @ff-BUF-dont-use (row 14) */
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (EN) { /* @ff-BUF-EN (row 2) */
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (NAND2) {
+    area : 2.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (B) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "!(A&B)" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (XOR2) {
+    area : 3.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (A) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (B) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A^B" ; /* row 12: no comparison with fx_tt's broken function */
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (DFF) {
+    area : 6.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    ff (IQ, IQN) {
+      next_state : "D" ;
+      clocked_on : "CK" ;
+    }
+    pin (D) {
+      direction : input ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (CK) {
+      direction : input ;
+      clock : true ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (Q) {
+      direction : output ;
+      function : "IQ" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+    pin (QN) {
+      direction : output ;
+      function : "IQN" ;
+      related_power_pin : VPWR ;
+      related_ground_pin : VGND ;
+    }
+  }
+
+  cell (TIEHI) {
+    area : 1.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "1" ;
+      related_power_pin : VPWR ;
+    }
+  }
+
+  cell (TIELO) {
+    area : 1.0 ;
+    pg_pin (VPWR) {
+      pg_type : primary_power ;
+    }
+    pg_pin (VGND) {
+      pg_type : primary_ground ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "0" ;
+      related_ground_pin : VGND ;
+    }
+  }
+}

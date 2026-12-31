@@ -12,7 +12,12 @@ import 'package:meta/meta.dart';
 ///          [--config <overlay.lintcrux>]
 ///          [--export <format> --out <path>] [--sarif <out.sarif>]
 ///          [--baseline <file>] [--exit-code] [--fail-on-new-violations]
-///          [--constraints <file>]...
+///          [--constraints <file>]... [--cdc-strict]
+///          [--liberty <file>]... [--liberty-group <name>=<file>]...
+///          [--dont-use-list <file>]... [--tie-cell <cell>]...
+///          [--supply-net <net>]...
+///          [--test-mode <port>[=0|1]]...
+///          [--cdc-async-input <port>]...
 ///          [--allow-missing-engines] [--quiet] [--help] [--version]
 /// ```
 ///
@@ -68,6 +73,14 @@ class CliArgs {
     this.json = false,
     this.limit,
     this.offset,
+    this.cdcStrict = false,
+    this.testModePins = const <String, int>{},
+    this.cdcAsyncInputs = const <String>[],
+    this.libertyFiles = const <String>[],
+    this.libertyGroups = const <String, List<String>>{},
+    this.dontUseCellLists = const <String>[],
+    this.tieCells = const <String>[],
+    this.supplyNets = const <String>[],
   });
 
   /// Empty/default args — equivalent to `lintcrux` with no flags.
@@ -267,11 +280,12 @@ class CliArgs {
   /// layout. A path outside the directory stays absolute, as in SARIF.
   final String? relativeTo;
 
-  /// Pin-constraint files supplied by repeating `--constraints <file>`, added
-  /// to the project's own `constraintFiles` for this run.
+  /// Constraint files supplied by repeating `--constraints <file>`, added to
+  /// the project's own `constraintFiles` for this run.
   ///
-  /// The format of each follows its extension (`.pcf`, `.lpf`, `.cst`); the
-  /// parser refuses any other extension rather than guessing.
+  /// The format of each follows its extension (`.pcf`, `.lpf`, `.cst`,
+  /// `.ccf`, `.sdc`, `.xdc`); the parser refuses any other extension rather
+  /// than guessing.
   final List<String> constraintFiles;
 
   /// Top-level parameter overrides supplied by repeating
@@ -292,6 +306,45 @@ class CliArgs {
   /// `--offset`: the first finding the `--json` document lists, or `null`
   /// for 0. Only with [json].
   final int? offset;
+
+  /// `--cdc-strict`: run the cdc engine in strict mode for this invocation,
+  /// as the project option `perEngineOptions.cdc.strict` does. Every
+  /// synchronizer stage must carry `ASYNC_REG`, and any logic before a
+  /// synchronizer is an error.
+  final bool cdcStrict;
+
+  /// Test pins held at a constant, supplied by repeating
+  /// `--test-mode <port>[=0|1]` (1 when no value is given), added over the
+  /// project's own `testModePins` for this run. The cdc engine treats each
+  /// as a constant and the checkrtl engine is handed each as `-testmode`.
+  final Map<String, int> testModePins;
+
+  /// `--cdc-async-input <port>` (repeatable): top-level inputs the cdc engine
+  /// treats as asynchronous for this invocation, added to the project option
+  /// `perEngineOptions.cdc.asyncInputs`. A name may use `*` and `?`.
+  final List<String> cdcAsyncInputs;
+
+  /// Liberty files supplied by repeating `--liberty <file>`, in order: the
+  /// corners of the `default` library group, added after the project's own
+  /// `libertyFiles` for this run.
+  final List<String> libertyFiles;
+
+  /// Liberty files supplied by repeating `--liberty-group <name>=<file>`,
+  /// group name to files in order, added to the project's `libertyGroups`
+  /// for this run.
+  final Map<String, List<String>> libertyGroups;
+
+  /// Cell list files supplied by repeating `--dont-use-list <file>`, added to
+  /// the project's `dontUseCellLists` for this run.
+  final List<String> dontUseCellLists;
+
+  /// Cells supplied by repeating `--tie-cell <cell>`, added to the project's
+  /// `tieCells` for this run.
+  final List<String> tieCells;
+
+  /// Nets supplied by repeating `--supply-net <net>`, added to the project's
+  /// `supplyNets` for this run.
+  final List<String> supplyNets;
 
   /// Returns a copy with overridden fields.
   CliArgs copyWith({
@@ -325,8 +378,24 @@ class CliArgs {
     bool? json,
     int? limit,
     int? offset,
+    bool? cdcStrict,
+    Map<String, int>? testModePins,
+    List<String>? cdcAsyncInputs,
+    List<String>? libertyFiles,
+    Map<String, List<String>>? libertyGroups,
+    List<String>? dontUseCellLists,
+    List<String>? tieCells,
+    List<String>? supplyNets,
   }) {
     return CliArgs(
+      dontUseCellLists: dontUseCellLists ?? this.dontUseCellLists,
+      tieCells: tieCells ?? this.tieCells,
+      supplyNets: supplyNets ?? this.supplyNets,
+      libertyFiles: libertyFiles ?? this.libertyFiles,
+      libertyGroups: libertyGroups ?? this.libertyGroups,
+      testModePins: testModePins ?? this.testModePins,
+      cdcStrict: cdcStrict ?? this.cdcStrict,
+      cdcAsyncInputs: cdcAsyncInputs ?? this.cdcAsyncInputs,
       json: json ?? this.json,
       limit: limit ?? this.limit,
       offset: offset ?? this.offset,
@@ -397,13 +466,44 @@ class CliArgs {
     if (other.json != json) return false;
     if (other.limit != limit) return false;
     if (other.offset != offset) return false;
+    if (other.cdcStrict != cdcStrict) return false;
+    if (other.cdcAsyncInputs.length != cdcAsyncInputs.length) return false;
+    for (var i = 0; i < cdcAsyncInputs.length; i++) {
+      if (other.cdcAsyncInputs[i] != cdcAsyncInputs[i]) return false;
+    }
     if (other.parameters.length != parameters.length) return false;
     for (final entry in parameters.entries) {
       if (other.parameters[entry.key] != entry.value) return false;
     }
+    if (other.testModePins.length != testModePins.length) return false;
+    for (final entry in testModePins.entries) {
+      if (other.testModePins[entry.key] != entry.value) return false;
+    }
     if (other.constraintFiles.length != constraintFiles.length) return false;
     for (var i = 0; i < constraintFiles.length; i++) {
       if (other.constraintFiles[i] != constraintFiles[i]) return false;
+    }
+    if (other.libertyFiles.length != libertyFiles.length) return false;
+    for (var i = 0; i < libertyFiles.length; i++) {
+      if (other.libertyFiles[i] != libertyFiles[i]) return false;
+    }
+    if (other.libertyGroups.length != libertyGroups.length) return false;
+    for (final entry in libertyGroups.entries) {
+      final theirs = other.libertyGroups[entry.key];
+      if (theirs == null || theirs.length != entry.value.length) return false;
+      for (var i = 0; i < theirs.length; i++) {
+        if (theirs[i] != entry.value[i]) return false;
+      }
+    }
+    for (final (mine, theirs) in <(List<String>, List<String>)>[
+      (dontUseCellLists, other.dontUseCellLists),
+      (tieCells, other.tieCells),
+      (supplyNets, other.supplyNets),
+    ]) {
+      if (mine.length != theirs.length) return false;
+      for (var i = 0; i < mine.length; i++) {
+        if (mine[i] != theirs[i]) return false;
+      }
     }
     if (other.engineIds.length != engineIds.length) return false;
     for (var i = 0; i < engineIds.length; i++) {
@@ -453,7 +553,25 @@ class CliArgs {
         ),
         Object.hashAll(mandatoryEngineIds),
         Object.hashAll(constraintFiles),
-        Object.hash(json, limit, offset),
+        Object.hashAll(libertyFiles),
+        Object.hashAllUnordered(
+          libertyGroups.entries.map(
+            (e) => Object.hash(e.key, Object.hashAll(e.value)),
+          ),
+        ),
+        Object.hash(
+          json,
+          limit,
+          offset,
+          cdcStrict,
+          Object.hashAllUnordered(
+            testModePins.entries.map((e) => Object.hash(e.key, e.value)),
+          ),
+          Object.hashAll(cdcAsyncInputs),
+          Object.hashAll(dontUseCellLists),
+          Object.hashAll(tieCells),
+          Object.hashAll(supplyNets),
+        ),
       ),
       Object.hashAll(engineIds),
     );
@@ -473,5 +591,9 @@ class CliArgs {
       'mandatoryEngines: $mandatoryEngineIds, '
       'quiet: $quiet, engineTimeout: $engineTimeout, sarifRoot: $sarifRoot, '
       'relativeTo: $relativeTo, constraints: $constraintFiles, '
-      'parameters: $parameters)';
+      'parameters: $parameters, cdcStrict: $cdcStrict, '
+      'testModePins: $testModePins, '
+      'cdcAsyncInputs: $cdcAsyncInputs, liberty: $libertyFiles, '
+      'libertyGroups: $libertyGroups, dontUseLists: $dontUseCellLists, '
+      'tieCells: $tieCells, supplyNets: $supplyNets)';
 }

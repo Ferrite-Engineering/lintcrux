@@ -1,8 +1,10 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'dart:async';
+
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/features/bookmarks/providers/bookmark_openers.dart';
@@ -23,9 +25,9 @@ Future<BuildContext> _pumpHost(
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: Consumer(
@@ -63,7 +65,8 @@ void main() {
         ctx,
       ).read(bookmarkPanelOpenerProvider);
       expect(opener, isNotNull);
-      opener?.call(ctx);
+      // Not awaited: the opener's future completes when the panel closes.
+      unawaited(Future<void>.value(opener?.call(ctx)));
       await _settle(tester);
       expect(find.byType(BookmarkPanel), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -85,7 +88,7 @@ void main() {
               ctx,
             ).read(toggleBookmarkOpenerProvider);
             expect(opener, isNotNull);
-            opener?.call(ctx);
+            unawaited(Future<void>.value(opener?.call(ctx)));
             await _settle(tester);
             expect(
               find.text(L10N.of(ctx).bookmarkNoSelectionSnackbar),

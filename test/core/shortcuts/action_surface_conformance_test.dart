@@ -21,8 +21,8 @@
 // never that a given surface's *rendering* matched the table.
 
 import 'package:crux_command_palette/crux_command_palette.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_toolbar/crux_toolbar.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/shortcuts/action_label.dart';

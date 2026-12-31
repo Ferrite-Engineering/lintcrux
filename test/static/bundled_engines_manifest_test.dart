@@ -14,8 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// upstream never cut a `3780` at all. Every download URL the manifest
 /// generated for Verible returned 404, and nothing noticed, because:
 ///
-///  * `.github/workflows/bundled-engines.yml` is `workflow_dispatch`
-///    only. It never ran on a push, a PR, or the nightly.
+///  * The engine fetch lived in a separate `workflow_dispatch`-only
+///    workflow (since deleted; `ci.yml` now does that job). It never
+///    ran on a push, a PR, or the nightly.
 ///  * Its Verible macOS and Windows rows fall through to the "no
 ///    published URL yet" skip notice and never fetch anything at all.
 ///  * Its Verible *linux* row fetched with `curl -L` (no `--fail`) and
@@ -48,8 +49,8 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// A live network check of every generated URL also exists below, gated
 /// behind `LINTCRUX_CHECK_ENGINE_URLS=1` so the default suite stays
-/// hermetic. CI runs it as the `preflight` job in
-/// `.github/workflows/bundled-engines.yml`. It covers **every** declared
+/// hermetic. CI runs it in the `ci.yml` Linux leg
+/// (the weekly schedule covers it too). It covers **every** declared
 /// template by default; anything left out must appear in
 /// [_liveCheckExclusions] with a reason, and that map is itself
 /// asserted against the manifest so it cannot go stale.
@@ -102,7 +103,7 @@ void main() {
         }),
         reason:
             'An engine disappeared from the manifest. The CI matrix in '
-            '.github/workflows/bundled-engines.yml and '
+            'the engine-install step in .github/workflows/ci.yml and '
             'BundledBinaryResolver both key off these ids.',
       );
     });
@@ -440,17 +441,17 @@ void main() {
     });
 
     test('CI can extract every pinned version from the manifest', () {
-      // `.github/workflows/bundled-engines.yml` reads the pin out of
-      // this file with shell text processing, keyed on the `^    version:`
-      // line inside each `- id:` block. That extraction has already
+      // The `Install lint engines (Linux)` step in
+      // `.github/workflows/ci.yml` reads the pin out of this file with
+      // shell text processing, keyed on the `^    version:` line inside each `- id:` block. That extraction has already
       // silently returned an empty string once, when a comment was added
       // between `- id: verible` and its `version:` line and the
-      // workflow's `grep -A 1` walked straight past it. An empty version
+      // step's `grep -A 1` walked straight past it. An empty version
       // interpolates into `.../download/v/...`, which 404s.
       //
-      // This mirrors the workflow's rule in Dart so a manifest edit that
+      // This mirrors that step's rule in Dart so a manifest edit that
       // breaks the extraction fails here, offline, instead of in a
-      // manually dispatched workflow nobody runs.
+      // CI run.
       for (final engine in engines) {
         expect(
           _extractVersionAsCiDoes(manifestText, engine.id),
@@ -467,7 +468,7 @@ void main() {
   });
 
   // Live check. Opt-in so the default suite needs no network; CI runs it
-  // via the `preflight` job in .github/workflows/bundled-engines.yml.
+  // in the `ci.yml` Linux leg (the weekly schedule too).
   group(
     'bundled engine URLs resolve upstream',
     skip: Platform.environment['LINTCRUX_CHECK_ENGINE_URLS'] == '1'
@@ -567,8 +568,9 @@ String? _liveCheckExclusion(String engineId, String pinField) =>
     _liveCheckExclusions[engineId] ??
     _liveCheckExclusions['$engineId/$pinField'];
 
-/// Mirrors the version extraction in
-/// `.github/workflows/bundled-engines.yml`: the first `    version:`
+/// Mirrors the version extraction in the
+/// `Install lint engines (Linux)` step of `.github/workflows/ci.yml`:
+/// the first `    version:`
 /// line inside the `  - id: <engineId>` block.
 String? _extractVersionAsCiDoes(String text, String engineId) {
   var inBlock = false;

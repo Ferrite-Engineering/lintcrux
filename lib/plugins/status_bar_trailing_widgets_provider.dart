@@ -5,7 +5,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Open-core extension point: widgets injected into the trailing (right) end
-/// of `LintcruxStatusBar`, after the busy indicator.
+/// of `LintcruxStatusBar`, after the busy indicator, and of the empty canvas's
+/// `LintcruxIdleStatusBar`.
+///
+/// Root-scoped: every tab's status bar reads it through its tab container,
+/// which is parented to the root and does not override it, so each pane's
+/// bar shows the same contributions.
 ///
 /// Open-core returns an empty list, so the status bar renders unchanged. The
 /// Pro overlay overrides this binding to inject its

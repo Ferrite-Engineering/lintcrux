@@ -4,11 +4,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
 import 'package:crux_yosys/crux_yosys.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -26,6 +27,7 @@ import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:lintcrux/services/yosys/yosys_diagnostics_provider.dart';
 import 'package:path/path.dart' as p;
+
 import '../../../support/telemetry_test_store.dart';
 
 /// Seeds [YosysDiagnosticsNotifier] with a fixed snapshot for a widget
@@ -87,9 +89,9 @@ void main() {
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: const Scaffold(body: TabDiagnosticsDrawer()),
@@ -110,7 +112,9 @@ void main() {
 
         final l10n = l10nOf(tester);
         expect(find.text(l10n.diagnosticsNoProjectLoaded), findsOneWidget);
-        final button = tester.widget<IconButton>(find.byType(IconButton));
+        final button = tester.widget<CruxIconButton>(
+          find.byType(CruxIconButton),
+        );
         expect(button.onPressed, isNull);
         expect(tester.takeException(), isNull);
       },
@@ -204,10 +208,12 @@ void main() {
         await tester.pumpWidget(harness(report: _report, yosys: yosys));
         await tester.pumpAndSettle();
 
-        final button = tester.widget<IconButton>(find.byType(IconButton));
+        final button = tester.widget<CruxIconButton>(
+          find.byType(CruxIconButton),
+        );
         expect(button.onPressed, isNotNull);
 
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.byType(CruxIconButton));
         await tester.pumpAndSettle();
 
         expect(clipboardCalls, hasLength(1));
@@ -243,7 +249,7 @@ void main() {
         await tester.pumpWidget(harness(report: _report));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.byType(CruxIconButton));
         await tester.pumpAndSettle();
 
         expect(clipboardCalls, hasLength(1));
@@ -329,9 +335,9 @@ void main() {
           child: MaterialApp(
             localizationsDelegates: const [
               L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
+              cruxMaterialLocalizationsDelegate,
               GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
             ],
             supportedLocales: L10N.supportedLocales,
             // A pane host with tab navigators, as `ViewerScaffold` builds

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/features/sources/providers/source_removal.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
@@ -22,9 +22,11 @@ import 'package:path/path.dart' as p;
 /// basename is what distinguishes two entries and a column of long absolute
 /// paths distinguishes nothing at the point the eye lands.
 ///
-/// Constraint files (`.pcf`, `.lpf`, `.cst`) are listed in their own section
-/// beneath the sources, filled from `.lintcrux`, an EDAM import and the CLI,
-/// with the same per-row remove. There is no add action here.
+/// Constraint files (`.pcf`, `.lpf`, `.cst`, `.ccf`, `.sdc`, `.xdc`) are
+/// listed in their own section beneath the sources, filled from `.lintcrux`,
+/// an EDAM import and the CLI, with the same per-row remove. Liberty files
+/// (`libertyFiles` and every `libertyGroups` entry) follow in a third
+/// section, each file once. There is no add action for either.
 class SourcesPanel extends ConsumerWidget {
   /// Creates the panel.
   const SourcesPanel({super.key});
@@ -38,7 +40,12 @@ class SourcesPanel extends ConsumerWidget {
     }
     final sources = project.sourceFiles;
     final constraints = project.constraintFiles;
-    if (sources.isEmpty && constraints.isEmpty) {
+    // Every Liberty file once, in group order: a file in two groups is one
+    // row, and removing it takes it out of both.
+    final liberty = <String>{
+      for (final files in project.libertyCornerGroups.values) ...files,
+    }.toList();
+    if (sources.isEmpty && constraints.isEmpty && liberty.isEmpty) {
       return CruxPanelEmptyState(message: l10n.sourcesPanelEmpty);
     }
     final scheme = Theme.of(context).colorScheme;
@@ -58,9 +65,10 @@ class SourcesPanel extends ConsumerWidget {
     // sources. Each non-empty section is a header row and then its files.
     final sourceRows = sources.isEmpty ? 0 : sources.length + 1;
     final constraintRows = constraints.isEmpty ? 0 : constraints.length + 1;
+    final libertyRows = liberty.isEmpty ? 0 : liberty.length + 1;
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: sourceRows + constraintRows,
+      itemCount: sourceRows + constraintRows + libertyRows,
       itemBuilder: (context, index) {
         if (index < sourceRows) {
           return index == 0
@@ -68,12 +76,22 @@ class SourcesPanel extends ConsumerWidget {
               : _SourceRow(path: sources[index - 1], projectName: project.name);
         }
         final i = index - sourceRows;
-        return i == 0
-            ? header(l10n.constraintsCount(constraints.length))
+        if (i < constraintRows) {
+          return i == 0
+              ? header(l10n.constraintsCount(constraints.length))
+              : _SourceRow(
+                  path: constraints[i - 1],
+                  projectName: project.name,
+                  kind: ProjectFileKind.constraint,
+                );
+        }
+        final j = i - constraintRows;
+        return j == 0
+            ? header(l10n.libertyFilesCount(liberty.length))
             : _SourceRow(
-                path: constraints[i - 1],
+                path: liberty[j - 1],
                 projectName: project.name,
-                kind: ProjectFileKind.constraint,
+                kind: ProjectFileKind.liberty,
               );
       },
     );
@@ -94,28 +112,16 @@ class _SourceRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10N.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
+    return CruxListRow(
       // The full path is the tooltip rather than the label: two files with the
       // same basename in different directories must be distinguishable, but
       // not at the cost of making every row unreadable.
       title: Tooltip(
         message: path,
-        child: Text(
-          p.basename(path),
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        child: Text(p.basename(path), overflow: TextOverflow.ellipsis),
       ),
-      subtitle: Text(
-        p.dirname(path),
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      trailing: IconButton(
+      subtitle: Text(p.dirname(path), overflow: TextOverflow.ellipsis),
+      trailing: CruxIconButton(
         icon: const Icon(Icons.close, size: 16),
         tooltip: l10n.sourcesRemoveTooltip,
         onPressed: () => removeSourceFromProject(

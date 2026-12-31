@@ -1,0 +1,127 @@
+{
+  "engineId": "liberty",
+  "displayName": "Liberty",
+  "helpBaseUrl": "https://docs.lintcrux.app/liberty/",
+  "note": "First-party rules. LintCrux emits these itself from its own checks of Liberty (.lib) libraries, each file on its own and the corners of each library against the first, so unlike the external engines this list is exhaustive by construction.",
+  "rules": [
+    {
+      "id": "parse-failed",
+      "defaultSeverity": "error",
+      "summary": "A Liberty file cannot be read, so its library was not checked; the run does not pass.",
+      "tags": [
+        "liberty",
+        "analysis"
+      ]
+    },
+    {
+      "id": "single-corner",
+      "defaultSeverity": "note",
+      "summary": "A Liberty group has one file, so no corners of that library were compared.",
+      "tags": [
+        "liberty",
+        "corners",
+        "info"
+      ]
+    },
+    {
+      "id": "group-mismatch",
+      "defaultSeverity": "error",
+      "summary": "Two files of one Liberty group share no cell, so they are not corners of one library.",
+      "tags": [
+        "liberty",
+        "corners"
+      ]
+    },
+    {
+      "id": "cell-missing-from-corner",
+      "defaultSeverity": "warning",
+      "summary": "A cell is in one corner of a library and missing from another.",
+      "tags": [
+        "liberty",
+        "corners"
+      ]
+    },
+    {
+      "id": "pin-mismatch-across-corners",
+      "defaultSeverity": "error",
+      "summary": "A cell's pin differs between corners: present in one only, or its direction, range, clock, function or three_state differs.",
+      "tags": [
+        "liberty",
+        "corners",
+        "pins"
+      ]
+    },
+    {
+      "id": "cell-attribute-mismatch-across-corners",
+      "defaultSeverity": "warning",
+      "summary": "A cell is dont_use in some corners of a library and not in others.",
+      "tags": [
+        "liberty",
+        "corners"
+      ]
+    },
+    {
+      "id": "pg-pin-mismatch-across-corners",
+      "defaultSeverity": "error",
+      "summary": "A cell's pg_pin is in one corner only, or its pg_type differs between corners.",
+      "tags": [
+        "liberty",
+        "corners",
+        "power"
+      ]
+    },
+    {
+      "id": "missing-related-power-pin",
+      "defaultSeverity": "warning",
+      "summary": "A signal pin of a cell that declares pg_pins has no related_power_pin.",
+      "tags": [
+        "liberty",
+        "power"
+      ]
+    },
+    {
+      "id": "missing-related-ground-pin",
+      "defaultSeverity": "warning",
+      "summary": "A signal pin of a cell that declares pg_pins has no related_ground_pin.",
+      "tags": [
+        "liberty",
+        "power"
+      ]
+    },
+    {
+      "id": "unknown-related-pin",
+      "defaultSeverity": "error",
+      "summary": "A related_power_pin or related_ground_pin names a pin the cell does not declare as a pg_pin.",
+      "tags": [
+        "liberty",
+        "power"
+      ]
+    },
+    {
+      "id": "function-unparseable",
+      "defaultSeverity": "error",
+      "summary": "A function, three_state or storage expression is not a Liberty Boolean expression.",
+      "tags": [
+        "liberty",
+        "function"
+      ]
+    },
+    {
+      "id": "function-unknown-name",
+      "defaultSeverity": "error",
+      "summary": "An expression names something that is neither a pin of the cell nor a state variable of its storage group.",
+      "tags": [
+        "liberty",
+        "function"
+      ]
+    },
+    {
+      "id": "duplicate-cell",
+      "defaultSeverity": "warning",
+      "summary": "A cell is declared twice in one Liberty file; only the first declaration is used.",
+      "tags": [
+        "liberty"
+      ]
+    }
+  ]
+}

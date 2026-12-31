@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
-import 'package:flutter/material.dart';
 
 /// A LintCrux settings-section body wrapped in the suite-shared grouped card
 /// ([CruxSettingsCard]) with uniform interior padding.

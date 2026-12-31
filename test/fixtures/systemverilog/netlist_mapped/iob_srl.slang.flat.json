@@ -1,0 +1,320 @@
+{
+  "creator": "Yosys 0.69+286 (git sha1 37f25dae9, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "modules": {
+    "iob_srl": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "iob_srl.sv:1.8"
+      },
+      "ports": {
+        "a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "y": {
+          "direction": "output",
+          "bits": [ 4 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 5 ]
+        },
+        "en": {
+          "direction": "input",
+          "bits": [ 6 ]
+        },
+        "din": {
+          "direction": "input",
+          "bits": [ 7 ]
+        },
+        "dout": {
+          "direction": "output",
+          "bits": [ 8 ]
+        },
+        "led": {
+          "direction": "output",
+          "bits": [ 9 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 10 ]
+        }
+      },
+      "cells": {
+        "$3": {
+          "hide_name": 1,
+          "type": "$xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:18.17-18.26"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 8 ],
+            "B": [ 11 ],
+            "Y": [ 4 ]
+          }
+        },
+        "$5": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:19.17-19.21"
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 11 ],
+            "Y": [ 9 ]
+          }
+        },
+        "$auto$ff.cc:337:slice$3": {
+          "hide_name": 1,
+          "type": "$dffe",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "EN_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:13.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "EN": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 7 ],
+            "EN": [ 6 ],
+            "Q": [ 11 ]
+          }
+        },
+        "$driver$o_q": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:13.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 11 ],
+            "Q": [ 8 ]
+          }
+        },
+        "$driver$s1": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:22.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 5 ],
+            "D": [ 2 ],
+            "Q": [ 12 ]
+          }
+        },
+        "$driver$s2": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:22.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 5 ],
+            "D": [ 12 ],
+            "Q": [ 13 ]
+          }
+        },
+        "$driver$s3": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "iob_srl.sv:22.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 5 ],
+            "D": [ 13 ],
+            "Q": [ 10 ]
+          }
+        }
+      },
+      "netnames": {
+        "a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "a",
+            "src": "iob_srl.sv:8.18"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "clk",
+            "src": "iob_srl.sv:2.18"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "hdlname": "clk_b",
+            "src": "iob_srl.sv:3.18"
+          }
+        },
+        "d_q": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "hdlname": "d_q",
+            "src": "iob_srl.sv:12.9"
+          }
+        },
+        "din": {
+          "hide_name": 0,
+          "bits": [ 7 ],
+          "attributes": {
+            "hdlname": "din",
+            "src": "iob_srl.sv:5.18"
+          }
+        },
+        "dout": {
+          "hide_name": 0,
+          "bits": [ 8 ],
+          "attributes": {
+            "hdlname": "dout",
+            "src": "iob_srl.sv:6.18"
+          }
+        },
+        "en": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "hdlname": "en",
+            "src": "iob_srl.sv:4.18"
+          }
+        },
+        "led": {
+          "hide_name": 0,
+          "bits": [ 9 ],
+          "attributes": {
+            "hdlname": "led",
+            "src": "iob_srl.sv:7.18"
+          }
+        },
+        "o_q": {
+          "hide_name": 0,
+          "bits": [ 8 ],
+          "attributes": {
+            "hdlname": "o_q",
+            "src": "iob_srl.sv:12.14"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "hdlname": "q",
+            "src": "iob_srl.sv:9.18"
+          }
+        },
+        "s1": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "ASYNC_REG": "TRUE",
+            "hdlname": "s1",
+            "src": "iob_srl.sv:21.34"
+          }
+        },
+        "s2": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "ASYNC_REG": "TRUE",
+            "hdlname": "s2",
+            "src": "iob_srl.sv:21.38"
+          }
+        },
+        "s3": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "ASYNC_REG": "TRUE",
+            "hdlname": "s3",
+            "src": "iob_srl.sv:21.42"
+          }
+        },
+        "y": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "hdlname": "y",
+            "src": "iob_srl.sv:10.18"
+          }
+        }
+      }
+    }
+  }
+}

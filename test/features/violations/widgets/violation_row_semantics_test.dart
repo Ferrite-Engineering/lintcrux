@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -36,9 +36,9 @@ void main() {
       locale: locale,
       localizationsDelegates: const [
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
       ],
       supportedLocales: L10N.supportedLocales,
       home: Scaffold(body: child),
@@ -106,6 +106,57 @@ void main() {
 
     handle.dispose();
   });
+
+  // A finding several engines reported reads as one row. The Engine cell
+  // shows every engine, and the one sentence names the others, in every
+  // shipped locale, so a screen reader hears what a sighted user sees.
+  Violation merged() => violation().copyWith(
+    raw: const <String, dynamic>{
+      'also_reported_by': <String>['slang', 'verilator'],
+    },
+  );
+
+  testWidgets('a merged row shows every engine in its Engine cell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(ViolationTableRow(violation: merged())));
+    await tester.pumpAndSettle();
+    expect(find.text('verible, slang, verilator'), findsOneWidget);
+  });
+
+  for (final locale in L10N.supportedLocales) {
+    testWidgets(
+      'a merged row names the other engines in ${locale.toLanguageTag()}',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          host(ViolationTableRow(violation: merged()), locale: locale),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = await L10N.delegate.load(locale);
+        final sentence = l10n.accessibilityViolationRow(
+          severityLabelForTest(l10n),
+          'line-length',
+          'rtl/top.sv',
+          42,
+          'Line too long (95 > 80)',
+        );
+        expect(
+          find.bySemanticsLabel(
+            l10n.accessibilityViolationRowAlsoReportedBy(
+              sentence,
+              'slang, verilator',
+            ),
+          ),
+          findsOneWidget,
+        );
+        // One name for the control: the plain sentence is not a second node.
+        expect(find.bySemanticsLabel(sentence), findsNothing);
+        handle.dispose();
+      },
+    );
+  }
 
   // Every shipped locale, not just one: the point of resolving severity
   // through the localizations is that it holds in all of them, and a single

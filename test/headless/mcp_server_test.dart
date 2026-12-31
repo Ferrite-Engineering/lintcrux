@@ -263,6 +263,9 @@ void main() {
       File(
         p.join(outside, 'top.sv'),
       ).writeAsStringSync('module top; endmodule\n');
+      File(
+        p.join(outside, 'cells.lib'),
+      ).writeAsStringSync('library (x) {\n  cell (INV) {\n  }\n}\n');
       File(p.join(outside, 'p.lintcrux')).writeAsStringSync(
         jsonEncode(<String, Object?>{
           'version': 1,
@@ -328,6 +331,17 @@ void main() {
         ('sourceFiles', <String>[p.join(outside, 'top.sv')]),
         ('includePaths', <String>[outside]),
         ('rootPath', outside),
+        // Liberty files are read by the liberty engine, so a project naming
+        // one outside the root is refused before any engine runs.
+        ('libertyFiles', <String>[p.join(outside, 'cells.lib')]),
+        (
+          'libertyGroups',
+          <String, Object?>{
+            'macro': <String>[p.join(outside, 'cells.lib')],
+          },
+        ),
+        // A dont_use cell list is read by the gatelevel engine.
+        ('dontUseCellLists', <String>[p.join(outside, 'cells.lib')]),
         (
           'perEngineOptions',
           <String, Object?>{

@@ -424,6 +424,10 @@
   "@inspectorRelatedLocationsHeader": {
     "description": "Section header in the inspector pane above the list of additional locations associated with the violation."
   },
+  "inspectorReportedByHeader": "报告引擎",
+  "@inspectorReportedByHeader": {
+    "description": "Section header in the inspector pane above the list of every engine that reported a finding, shown when several engines reported the same finding and LintCrux shows it once. The list is engine ids such as cdc, verilator."
+  },
   "inspectorOpenInEditor": "在编辑器中打开",
   "@inspectorOpenInEditor": {
     "description": "Button label that launches the user's editor at the violation's primary location."
@@ -477,6 +481,18 @@
         "type": "String"
       }
     }
+  },
+  "sourcePreviewFromReport": "来自报告的摘录。无法读取源文件。",
+  "@sourcePreviewFromReport": {
+    "description": "Label above the source preview listing when the lines shown are the excerpt the SARIF report carries (region.snippet or contextRegion) because the source file could not be read, as always in the browser."
+  },
+  "sourcePreviewChooseSourceRoot": "选择源文件夹…",
+  "@sourcePreviewChooseSourceRoot": {
+    "description": "Button in the source preview pane that opens a folder picker to choose where an imported report's relative source paths are found. Shown on the desktop when the file is neither where the report says nor beside the report."
+  },
+  "sourcePreviewChooseSourceRootConfirm": "使用此文件夹",
+  "@sourcePreviewChooseSourceRootConfirm": {
+    "description": "Confirm button label of the folder picker opened by sourcePreviewChooseSourceRoot."
   },
   "editorLaunchFailed": "无法启动编辑器({command})。",
   "@editorLaunchFailed": {
@@ -563,7 +579,89 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "默认关闭的规则",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "这些规则只在启用它们的项目中运行。每个开关都保存在当前项目的 .lintcrux 文件中，因此在命令行运行该项目时也会运行相同的规则。",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "打开项目后才能启用这些规则。每个开关都保存在项目的 .lintcrux 文件中。",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "报告每个从初始值而非复位开始的信号。某些 FPGA 综合会丢弃初始值（Gowin 警告 EX2478）。",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
+  "engineConfigRuleUnresetControlHelp": "报告每个没有复位、其值到达使能、复位、多路选择器选择端或存储器使能的触发器，这些控制输入在复位释放后为 X。由带复位的触发器在保持复位值期间决定的使用不会被报告。",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
+  "engineConfigRuleStrobeFromLogicHelp": "报告按名称找到的、由逻辑而非触发器驱动的每个 tick、选通或时钟使能信号。用比较器代替触发器，会让它进入它所驱动的每条路径。",
+  "@engineConfigRuleStrobeFromLogicHelp": {
+    "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
+  },
+  "engineConfigRuleEnableFromLogicHelp": "报告由逻辑驱动、且是许多寄存器使能的每个网络，无论其名称如何。使用处仅组合触发器和输入的逻辑（例如 tick 来自触发器时的 tick & run）不会被报告。",
+  "@engineConfigRuleEnableFromLogicHelp": {
+    "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
+  },
+  "engineConfigStrobeNamesLabel": "信号名称",
+  "@engineConfigStrobeNamesLabel": {
+    "description": "Label of the field under the netlist/strobe-from-logic switch that holds the signal-name patterns the rule checks."
+  },
+  "engineConfigStrobeNamesHelp": "strobe-from-logic 使用的模式，以逗号分隔。单词匹配名称中下划线之间的部分（tick 匹配 tick_1us）；* 和 ? 匹配任意文本。包含 cnt、count、counter 或 ticks 的名称会被跳过。留空则使用默认值。",
+  "@engineConfigStrobeNamesHelp": {
+    "description": "Help under the signal names field. strobe-from-logic is a rule id; tick, tick_1us, cnt, count, counter and ticks are signal names and name parts; all stay untranslated."
+  },
+  "engineConfigStrobeNamesInvalid": "请至少输入一个名称模式。",
+  "@engineConfigStrobeNamesInvalid": {
+    "description": "Error under the signal names field when its text holds no pattern (only commas); the text is not saved."
+  },
+  "engineConfigEnableFanOutLabel": "扇出阈值",
+  "@engineConfigEnableFanOutLabel": {
+    "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
+  },
+  "engineConfigEnableFanOutHelp": "当由逻辑驱动的网络至少是这么多寄存器的使能时，enable-from-logic 会报告它。留空则使用默认值 {threshold}。",
+  "@engineConfigEnableFanOutHelp": {
+    "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
+    "placeholders": {
+      "threshold": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "engineConfigEnableFanOutInvalid": "请输入大于或等于 1 的整数。",
+  "@engineConfigEnableFanOutInvalid": {
+    "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
+  },
   "engineConfigOverrideBadge": "已覆盖",
+  "engineConfigRuleIobFlopHelp": "报告每个没有直接到达、或不是直接来自 I/O 单元可容纳的触发器（IOB 触发器）的顶层数据引脚。时钟引脚和 I/O 原语上的引脚除外。",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "报告每个被综合打包进移位寄存器 LUT（SRL16E、SRLC32E）的同步器触发器。会运行 synth_xilinx，因此较慢，并且需要目标系列。",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "目标系列",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "设计综合所针对的 FPGA 系列。netlist/sync-in-srl 需要它。保存在项目的 .lintcrux 文件中。",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "未设置",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },
@@ -825,6 +923,14 @@
   "@engineConfigBinaryPathLabel": {
     "description": "Label for the custom binary-path text field shown when 'Custom' is selected."
   },
+  "engineConfigPluginPathLabel": "插件文件",
+  "@engineConfigPluginPathLabel": {
+    "description": "Label for the path field of an engine that is a Yosys plugin (checkrtl), shown when 'Custom' is selected."
+  },
+  "engineConfigPluginHelp": "Yosys 插件，须针对 Yosys check 一行中设置的 Yosys（0.71 或更高版本）构建。选择“自动检测”时它处于关闭状态：选择“自定义”并指定插件文件即可启用。",
+  "@engineConfigPluginHelp": {
+    "description": "Help under the title of an engine that is a Yosys plugin (checkrtl) in Settings > Engines. 'Yosys check', 'Auto-detect' and 'Custom' are the labels of the Yosys row and of the two segments."
+  },
   "engineConfigBinaryProbeButton": "探测",
   "@engineConfigBinaryProbeButton": {
     "description": "Label for the button that runs `<binary> --version` against the entered custom path and surfaces the detected version."
@@ -874,7 +980,7 @@
   "@webModeHeadline": {
     "description": "Hero headline on the web read-only landing screen — sets the expectation that this is a viewer, not a runner."
   },
-  "webModeBody": "上传 SARIF 报告或粘贴托管报告的 URL。浏览器查看器渲染违规表格、筛选标签、检查器和源代码预览，与桌面仪表板相同，但无法运行 Lint 引擎或修改项目设置。",
+  "webModeBody": "上传 SARIF 报告或粘贴托管报告的 URL。浏览器查看器显示违规表格、筛选标签、检查器以及报告中包含的源代码摘录，但无法读取源文件、运行 Lint 引擎或修改项目设置。",
   "@webModeBody": {
     "description": "Body text on the web read-only landing screen explaining the two ingestion paths and the read-only limitation."
   },
@@ -1551,6 +1657,18 @@
       }
     }
   },
+  "accessibilityViolationRowAlsoReportedBy": "{row}。{engines} 也报告了此项",
+  "@accessibilityViolationRowAlsoReportedBy": {
+    "description": "Screen-reader label for a violation table row whose finding several engines reported and LintCrux shows once: the row's usual sentence, then the other engines. The row placeholder is accessibilityViolationRow or accessibilityViolationRowNoLocation; the engines placeholder is a comma-separated list of engine ids such as checkrtl, verilator.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "engines": {
+        "type": "String"
+      }
+    }
+  },
   "violationNoSourceLocation": "无源码位置",
   "accessibilityToolbarRegion": "工具栏",
   "accessibilityStatusBarRegion": "状态栏",
@@ -1607,6 +1725,9 @@
   "constraintsCount": "{count, plural, =1{1 个约束文件} other{{count} 个约束文件}}",
   "constraintsRemoveConfirmTitle": "移除约束文件？",
   "constraintsRemoveConfirmBody": "{file} 将从此项目中移除。文件本身不会被删除。",
+  "libertyFilesCount": "{count, plural, =1{1 个 Liberty 文件} other{{count} 个 Liberty 文件}}",
+  "libertyRemoveConfirmTitle": "移除 Liberty 文件？",
+  "libertyRemoveConfirmBody": "{file} 将从此项目及其库组中移除。文件本身不会被删除。",
   "rulesPanelSearchHint": "搜索规则…",
   "rulesPanelAllEngines": "所有引擎",
   "rulesPanelEmpty": "没有匹配的规则。",
@@ -1782,7 +1903,7 @@
   },
   "actionCrossProbeSelection": "交叉探测所选内容…",
   "settingsElaborationTimeLimitLabel": "Yosys 时间限制",
-  "settingsElaborationTimeLimitDescription": "Yosys check、CDC 和 Constraints 引擎在 LintCrux 将其停止前可运行的时间。自动按源文件大小成比例给出时间；延长为其四倍；不限制则一直运行到完成或选择“取消运行”。其他引擎不受影响。",
+  "settingsElaborationTimeLimitDescription": "Yosys check、CDC、Constraints 和 Netlist 引擎在 LintCrux 将其停止前可运行的时间。自动按源文件大小成比例给出时间；延长为其四倍；不限制则一直运行到完成或选择“取消运行”。其他引擎不受影响。",
   "settingsElaborationTimeLimitAutomatic": "自动",
   "settingsElaborationTimeLimitExtended": "延长",
   "settingsElaborationTimeLimitNone": "不限制",

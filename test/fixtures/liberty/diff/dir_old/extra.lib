@@ -1,0 +1,16 @@
+/* Hand-written Liberty fixture: only in dir_old/, so liberty-diff reports
+   it as unpaired. Not a real library. */
+library (extra) {
+  time_unit : "1ns" ;
+
+  cell (BUF) {
+    area : 1.0 ;
+    pin (A) {
+      direction : input ;
+    }
+    pin (Y) {
+      direction : output ;
+      function : "A" ;
+    }
+  }
+}

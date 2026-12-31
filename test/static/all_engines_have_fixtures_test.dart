@@ -19,6 +19,28 @@ const Map<String, String> _exempt = <String, String>{
       'so there is no engine output.txt to feed an engine parser; the checks '
       'are covered by test/services/engines/constraints/ against '
       'verification/fixtures/engines/constraints/',
+  'checkrtl':
+      'reads the JSON report the checkrtl Yosys plugin writes to a file, not '
+      'engine text output; its parser is covered by '
+      'test/services/engines/checkrtl/ against real plugin reports in '
+      'test/fixtures/checkrtl/ (tool/record_checkrtl_fixtures.sh), and the '
+      'live test runs the real plugin in .github/workflows/checkrtl.yml',
+  'netlist':
+      'reads a Yosys netlist, not engine text output, so there is no '
+      'output.txt to capture; its rules are covered by '
+      'test/services/engines/netlist/ against the Yosys netlists recorded in '
+      'test/fixtures/systemverilog/netlist_initial_value/',
+  'liberty':
+      'reads Liberty library files, starts no program and so has no engine '
+      'text output to capture; its checks are covered by '
+      'test/services/engines/liberty/ against the hand-written libraries in '
+      'test/fixtures/liberty/',
+  'gatelevel':
+      'reads a Yosys netlist over Liberty cells, not engine text output, so '
+      'there is no output.txt to capture; its checks are covered by '
+      'test/services/engines/gatelevel/ against the hand-written netlist and '
+      'cells in test/fixtures/gate_level/ and the netlist Yosys wrote for '
+      'them',
 };
 
 /// Static guardrail: every engine in the shipped

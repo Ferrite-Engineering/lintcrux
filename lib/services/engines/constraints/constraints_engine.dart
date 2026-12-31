@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemEntity, FileSystemEntityType;
 
+import 'package:crux_netlist/crux_netlist.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:lintcrux/domain/enums/constraint_format.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
@@ -13,7 +14,9 @@ import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/bundled_binary_resolver.dart';
+import 'package:lintcrux/services/engines/constraints/clock_coverage.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_checks.dart';
+import 'package:lintcrux/services/engines/constraints/constraint_design.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_parsers.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
 import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
@@ -24,9 +27,13 @@ import 'package:path/path.dart' as p;
 /// is not one from being read at all.
 const int kMaxConstraintFileBytes = 4 * 1024 * 1024;
 
-/// Checks FPGA pin-constraint files against the top module's ports.
+/// Checks FPGA constraint files against the elaborated design: pin files
+/// (PCF, LPF, CST, CCF) and XDC `PACKAGE_PIN` against the top module's ports,
+/// and SDC and XDC object queries against its ports, nets, cells and pins,
+/// with a summary of ports that have no I/O delay and a check for
+/// combinational loops.
 ///
-/// The ports come from the Yosys elaboration the CDC engine uses
+/// The design comes from the Yosys elaboration the CDC engine uses
 /// ([elaborateDesign]); the checks are Dart over the parsed files
 /// (`checkConstraints`). Findings are ordinary [Violation]s on the constraint
 /// file's own line and column, so waivers, trends, SARIF export and
@@ -201,7 +208,13 @@ class ConstraintsEngine implements LintEngine {
         return;
     }
 
-    final ports = readTopModulePorts(rawJson, topModule);
+    Object? doc;
+    try {
+      doc = jsonDecode(rawJson);
+    } on FormatException {
+      doc = null;
+    }
+    final ports = readTopModulePortsFrom(doc, topModule);
     if (ports == null) {
       yield didNotRun(
         'elaboration-failed',
@@ -212,13 +225,104 @@ class ConstraintsEngine implements LintEngine {
       return;
     }
 
-    final findings = checkConstraints(
-      ports: ports,
+    // Nets, cells, pins and loops matter only to SDC and XDC: a pin file
+    // names ports alone.
+    final timing = parsed.any((f) => f.format.isTcl);
+    // [derivedClocks]: the names of the clocks an MMCM or PLL derives, which
+    // only the clock checks below know, so a query naming one is not
+    // reported as an unknown clock. Empty when the flattened design is not
+    // read: then such a query keeps its note.
+    Iterable<Violation> designFindings({
+      Set<String> derivedClocks = const <String>{},
+    }) => <Violation>[
+      for (final finding in checkConstraints(
+        ports: ports,
+        files: parsed,
+        topModule: topModule,
+        design: timing
+            ? ConstraintDesign.fromNetlist(doc, topModule, ports)
+            : null,
+        loops: timing
+            ? findCombinationalLoops(doc)
+            : const <CombinationalLoop>[],
+        derivedClocks: derivedClocks,
+      ))
+        _violationFor(finding, firstConstraint),
+    ];
+    if (!timing) {
+      yield* Stream<Violation>.fromIterable(designFindings());
+      return;
+    }
+
+    // Clock coverage reads the clock tree across instances, so it needs the
+    // design flattened, as the CDC engine elaborates it (`flatten`, no
+    // `opt`); the object names above are the unflattened design's, so this
+    // is a second elaboration, made only when an SDC or XDC is listed. The
+    // findings of the checks above are reported first, as before, once the
+    // clock checks have said which clocks the design derives. A Yosys that
+    // fails as a tool here still gets them reported first, as before.
+    final DesignElaboration flat;
+    try {
+      flat = await elaborateDesign(
+        request,
+        engineId: id,
+        processRunner: processRunner,
+        tempDirectory: tempDirectory,
+        bundledBinaryResolver: bundledBinaryResolver,
+        extraCommands: const <String>['flatten'],
+      );
+    } on Object {
+      yield* Stream<Violation>.fromIterable(designFindings());
+      rethrow;
+    }
+    final Module? flatTop;
+    switch (flat) {
+      case DesignElaborated(rawJson: final json):
+        flatTop = _flatTopModule(json, topModule);
+      case DesignElaborationFailed(:final stderr):
+        yield* Stream<Violation>.fromIterable(designFindings());
+        yield didNotRun(
+          'elaboration-failed',
+          'Constraint check could not elaborate the flattened design for the '
+              'clock checks: ${stderr.trim()}',
+          fallback,
+        );
+        return;
+    }
+    if (flatTop == null) {
+      yield* Stream<Violation>.fromIterable(designFindings());
+      yield didNotRun(
+        'elaboration-failed',
+        'Constraint check could not read module `$topModule` of the '
+            'flattened design for the clock checks.',
+        fallback,
+      );
+      return;
+    }
+    final firstTiming = parsed.firstWhere((f) => f.format.isTcl).path;
+    var derived = const <String>{};
+    final coverage = checkClockCoverage(
+      module: flatTop,
       files: parsed,
-      topModule: topModule,
+      onDerivedClockNames: (names) => derived = names,
     );
-    for (final finding in findings) {
-      yield _violationFor(finding, firstConstraint);
+    yield* Stream<Violation>.fromIterable(
+      designFindings(derivedClocks: derived),
+    );
+    for (final finding in coverage) {
+      yield _violationFor(finding, firstTiming);
+    }
+  }
+
+  /// Module [topModule] of the flattened `write_json` document [json], or
+  /// `null` when the document cannot be read or has no such module.
+  static Module? _flatTopModule(String json, String topModule) {
+    try {
+      return const YosysJsonParser().parse(json).modules[topModule];
+    } on YosysJsonParseException {
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 
@@ -244,7 +348,9 @@ class ConstraintsEngine implements LintEngine {
       raw: <String, dynamic>{
         if (finding.port != null) 'port': finding.port,
         if (finding.pin != null) 'pin': finding.pin,
+        if (finding.object != null) 'object': finding.object,
         if (finding.file != null) 'constraint_file': finding.file,
+        ...finding.extra,
       },
     );
   }

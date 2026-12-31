@@ -423,6 +423,15 @@
       "helpUrl": "https://verilator.org/warn/MULTIDRIVEN"
     },
     {
+      "id": "MULTIDRIVENPROC",
+      "defaultSeverity": "warning",
+      "tags": [
+        "driver",
+        "multi-driver"
+      ],
+      "helpUrl": "https://verilator.org/warn/MULTIDRIVENPROC"
+    },
+    {
       "id": "MULTITOP",
       "defaultSeverity": "warning",
       "helpUrl": "https://verilator.org/warn/MULTITOP"

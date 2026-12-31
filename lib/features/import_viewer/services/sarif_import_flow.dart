@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lintcrux/features/import_viewer/providers/imported_sarif_providers.dart';
@@ -13,6 +13,8 @@ import 'package:lintcrux/features/project/providers/project_picker_provider.dart
 import 'package:lintcrux/features/web_viewer/providers/sarif_file_loader_provider.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
+import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
+import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 import 'package:path/path.dart' as p;
 
 /// Route the desktop imported-SARIF viewer lives at.
@@ -66,6 +68,12 @@ Future<void> runSarifImportFlow(
   final display = ref.read(importedSarifStoreProvider);
   final telemetry = ref.read(telemetryServiceProvider);
   final source = ref.read(importedSarifSourceProvider.notifier);
+  // A source folder chosen for the previous report says nothing about where
+  // this one's sources are.
+  final sourceRoot = ref.read(sourcePreviewRootProvider.notifier);
+  // A preview computed for the previous report, or for this report before
+  // its sources came back, says nothing about this load.
+  final previews = ref.read(sourcePreviewReportGenerationProvider.notifier);
 
   final String? picked;
   try {
@@ -100,5 +108,7 @@ Future<void> runSarifImportFlow(
   // alone, so a path spelled with `/` (a command-line argument, a script)
   // would put the whole path in the viewer's title.
   source.record(p.basename(picked));
+  sourceRoot.choose(null);
+  previews.reportLoaded();
   router.go(importedSarifViewerRoute);
 }

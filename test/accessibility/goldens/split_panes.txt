@@ -1,0 +1,57 @@
+# Tab walk: 56 stops, cycles
+1. [Browser dock grouping — No source files in this project.] Sources button selected
+2. Rules button
+3. Hide Panel button
+4. Filter preset button collapsed None
+5. No bookmarks. Open manager button
+6. Fatal button
+7. Error button
+8. Warning button
+9. Note button
+10. Unclassified button
+11. Filter by rule or message… edit
+12. Filter by file glob (e.g. **/top.sv)… edit
+13. Severity button
+14. Engine button
+15. Rule button
+16. File button
+17. Line button
+18. Message button
+19. [Panel dock Source grouping — Select a violation to preview source.] Maximize Panel button
+20. Hide Panel button
+21. [Details dock Details grouping — Select a violation to inspect.] Hide Panel button
+22. [Browser dock grouping — No source files in this project.] Sources button selected
+23. Rules button
+24. Hide Panel button
+25. Filter preset button collapsed None
+26. No bookmarks. Open manager button
+27. Fatal button
+28. Error button
+29. Warning button
+30. Note button
+31. Unclassified button
+32. Filter by rule or message… edit
+33. Filter by file glob (e.g. **/top.sv)… edit
+34. Severity button
+35. Engine button
+36. Rule button
+37. File button
+38. Line button
+39. Message button
+40. [Panel dock Source grouping — Select a violation to preview source.] Maximize Panel button
+41. Hide Panel button
+42. [Details dock Details grouping — Select a violation to inspect.] Hide Panel button
+43. [Toolbar grouping] Open Project… (Ctrl+O) button
+44. Save Session As… (Ctrl+Shift+S) button
+45. Close Project (Ctrl+Shift+W) button
+46. Find in Violations… (Ctrl+F) button
+47. Cross-Probe Panel (Ctrl+Shift+X) button
+48. Settings… (Ctrl+,) button
+49. Open Source Files… (Ctrl+Shift+O) button
+50. Open Workspace… button
+51. Import SARIF report… button
+52. Run All Engines button
+53. [Active pane grouping] alpha button selected — <project file>
+54. [alpha button — <project file>] Close alpha button
+55. beta button selected — <project file>
+56. [beta button — <project file>] Close beta button

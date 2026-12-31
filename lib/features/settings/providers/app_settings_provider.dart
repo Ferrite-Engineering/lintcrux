@@ -30,8 +30,8 @@ import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dar
 /// token overrides reach `cruxColorThemeProvider` through the bootstrap
 /// bridge. The
 /// CXP Cross-Probe settings are not here: `cruxCxpSettingsProvider` owns and
-/// saves them. The remaining fields (panel layout) are session-scoped in
-/// open-core.
+/// saves them, and the viewer's panel layout is `panelLayoutProvider`'s, which
+/// writes it through `panelLayoutSettingsServiceProvider`.
 ///
 /// Mirrors the WaveCrux `appSettingsProvider` notifier pattern.
 final NotifierProvider<AppSettingsNotifier, AppSettings> appSettingsProvider =

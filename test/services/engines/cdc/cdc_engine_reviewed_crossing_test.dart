@@ -9,9 +9,13 @@ import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_domain_analysis.dart';
 import 'package:lintcrux/services/engines/cdc/cdc_engine.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_report.dart';
+import 'package:lintcrux/services/engines/yosys/yosys_elaboration.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 import 'package:path/path.dart' as p;
 
 /// What the engine reports for a crossing the analysis marks reviewed.
@@ -116,5 +120,95 @@ void main() {
     expect(summary.message, contains('0 unsafe, 1 reviewed.'));
     expect(summary.raw['unsafe'], 0);
     expect(summary.raw['reviewed'], 1);
+  });
+
+  group('a reviewed crossing and checkrtl on the same register', () {
+    // cdc_two_flop.v: `q` in the top module captures `a_q` from clk_a in one
+    // flop. checkrtl's recorded report on it is an error keyed
+    // `crossing/reg:cdc_two_flop.q` (the checkrtl report test reads that off
+    // the document). checkrtl does not know about the review, so the two must
+    // stay two rows: merged, the note would become an error whose message
+    // says the crossing was accepted.
+    final fixtures = p.absolute('test', 'fixtures', 'checkrtl');
+    final rtl = p.join(fixtures, 'cdc_two_flop.v');
+
+    Future<List<Violation>> runTwoFlop(CdcDomainAnalysis analysis) =>
+        CdcEngine(analysis: analysis)
+            .run(
+              LintRunRequest(
+                sourceFiles: <String>[rtl],
+                binary: const EngineBinaryConfig.system(),
+                language: HdlLanguage.verilog,
+                topModule: 'cdc_two_flop',
+                projectRoot: fixtures,
+              ),
+            )
+            .toList();
+
+    Violation checkrtlError() {
+      final report = CheckrtlReport.parse(
+        File(p.join(fixtures, 'cdc_two_flop.json')).readAsStringSync(),
+      );
+      final v = CheckrtlFindingMapper.toViolation(
+        report.findings.single,
+        paths: YosysSpanPathResolver(
+          LintRunRequest(
+            sourceFiles: <String>[rtl],
+            binary: const EngineBinaryConfig.system(),
+            language: HdlLanguage.verilog,
+            projectRoot: fixtures,
+          ),
+        ),
+        fallback: const SourceLocation(file: '', line: 1, column: 1),
+      );
+      expect(v.severity, Severity.error);
+      expect(MergeKey.of(v), 'crossing/reg:cdc_two_flop.q');
+      return v;
+    }
+
+    test('unreviewed, the crossing carries the shared key', () async {
+      if (!yosysAvailable) {
+        markTestSkipped('yosys not on PATH');
+        return;
+      }
+      // The precondition that makes the next test mean something: this
+      // register is one the two engines name alike.
+      final error = (await runTwoFlop(
+        const CdcDomainAnalysis(),
+      )).singleWhere((v) => v.ruleId == 'cdc/unsync-single-bit');
+      expect(MergeKey.of(error), 'crossing/reg:cdc_two_flop.q');
+    });
+
+    test('reviewed, the note is not merged into an error', () async {
+      if (!yosysAvailable) {
+        markTestSkipped('yosys not on PATH');
+        return;
+      }
+      final cdc = await runTwoFlop(
+        CdcDomainAnalysis(
+          reviewedCrossing:
+              ({required sourceClock, required destClock, netName}) => _reason,
+        ),
+      );
+      final note = cdc.singleWhere((v) => v.ruleId == 'cdc/reviewed-crossing');
+      expect(note.raw.containsKey(MergeKey.rawKey), isFalse);
+
+      final merged = FindingMerge.merge(<Violation>[...cdc, checkrtlError()]);
+      expect(
+        merged.where(
+          (v) =>
+              v.ruleId == 'cdc/reviewed-crossing' &&
+              v.severity != Severity.note,
+        ),
+        isEmpty,
+      );
+      final keptNote = merged.singleWhere(
+        (v) => v.ruleId == 'cdc/reviewed-crossing',
+      );
+      expect(keptNote.severity, Severity.note);
+      expect(keptNote.raw.containsKey(FindingMerge.alsoReportedByKey), isFalse);
+      final keptError = merged.singleWhere((v) => v.ruleId == 'checkrtl/cdc');
+      expect(keptError.severity, Severity.error);
+    });
   });
 }

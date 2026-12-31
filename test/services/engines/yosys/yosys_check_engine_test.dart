@@ -9,8 +9,14 @@ import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/domain/models/run.dart';
+import 'package:lintcrux/domain/models/sarif_report.dart';
+import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/engines/process_runner.dart'
+    show SystemProcessRunner;
 import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
+import 'package:lintcrux/services/sarif/sarif_writer.dart';
 import 'package:path/path.dart' as p;
 
 class _StubProcessRunner implements ProcessRunner {
@@ -765,11 +771,195 @@ void main() {
       );
     });
 
+    // A logic loop lists its cells, with their `source:` spans, on the lines
+    // after the warning; a latch names its file and line only inside the
+    // process name. Both used to land on a synthetic location.
+    //
+    // The case directory holds real Yosys stderr (`output.txt`) over the RTL
+    // beside it. Every expected value is read off that RTL, never off the
+    // parser:
+    //   line 12, column 15: `a & n2`, the `$and` cell
+    //   line 13, column 15: `b | n1`, the `$or` cell, which Yosys lists first
+    //   line 15: the `always @*` that assigns `q` only when `en` is high
+    group('logic-loop and latch locations', () {
+      const caseDir = 'test/fixtures/engines/yosys/generated/loop_and_latch';
+      final stderr = File(p.join(caseDir, 'output.txt')).readAsStringSync();
+      final rtlLines = File(
+        p.join(caseDir, 'loop_and_latch.v'),
+      ).readAsLinesSync();
+
+      late Directory tmp;
+      late String rtl;
+
+      setUp(() {
+        tmp = Directory.systemTemp.createTempSync('yosys_loop_latch_');
+        rtl = p.join(tmp.path, 'loop_and_latch.v');
+        File(p.join(caseDir, 'loop_and_latch.v')).copySync(rtl);
+      });
+
+      tearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      LintRunRequest request() => LintRunRequest(
+        sourceFiles: [rtl],
+        binary: const EngineBinaryConfig.system(),
+        language: HdlLanguage.verilog,
+        topModule: 'loop_and_latch',
+        projectRoot: tmp.path,
+      );
+
+      Future<List<Violation>> lint() => YosysCheckEngine(
+        processRunner: _StubProcessRunner(exitCode: 1, stderr: stderr),
+      ).run(request()).toList();
+
+      Violation only(List<Violation> violations, String ruleId) =>
+          violations.singleWhere((v) => v.ruleId == ruleId);
+
+      test('the hand derivation matches the RTL', () {
+        expect(rtlLines[10 - 1].trim(), 'wire n1;');
+        expect(rtlLines[11 - 1].trim(), 'wire n2;');
+        expect(rtlLines[12 - 1].substring(15 - 1), startsWith('a & n2'));
+        expect(rtlLines[13 - 1].substring(15 - 1), startsWith('b | n1'));
+        expect(rtlLines[15 - 1].trim(), 'always @* begin');
+      });
+
+      test('a logic loop sits at its first cell, the others related', () async {
+        final loop = only(await lint(), 'yosys/logic-loop');
+        expect(
+          loop.location,
+          SourceLocation(file: rtl, line: 13, column: 15),
+        );
+        expect(loop.relatedLocations, [
+          SourceLocation(file: rtl, line: 12, column: 15),
+        ]);
+      });
+
+      test('a latch sits at the process that infers it', () async {
+        final latch = only(await lint(), 'yosys/latch-inferred');
+        expect(latch.location.file, rtl);
+        expect(latch.location.line, 15);
+        expect(latch.relatedLocations, isEmpty);
+      });
+
+      test('a finding Yosys gives no location keeps the fallback', () async {
+        final violations = await lint();
+        final unlocated = violations.where(
+          (v) =>
+              v.ruleId != 'yosys/logic-loop' &&
+              v.ruleId != 'yosys/latch-inferred',
+        );
+        // `ERROR: Found 1 problems in 'check -assert'.` cites nothing.
+        expect(
+          unlocated.single.location,
+          const SourceLocation(
+            file: '<yosys>',
+            line: 1,
+            column: 1,
+          ),
+        );
+        expect(unlocated.single.relatedLocations, isEmpty);
+      });
+
+      test('the SARIF the engine feeds cites the RTL lines', () async {
+        final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+        final sarif = const SarifWriter().toMap(
+          SarifReport(
+            runs: [
+              Run(
+                id: 'loop_and_latch',
+                engineId: 'yosys',
+                engineVersion: '',
+                startedAt: epoch,
+                finishedAt: epoch,
+                violations: await lint(),
+              ),
+            ],
+          ),
+        );
+        final results =
+            ((sarif['runs'] as List).single as Map)['results'] as List;
+        Map<String, dynamic> region(Map<String, dynamic> location) =>
+            (location['physicalLocation'] as Map)['region']
+                as Map<String, dynamic>;
+        Map<String, dynamic> result(String ruleId) =>
+            results.cast<Map<String, dynamic>>().singleWhere(
+              (r) => r['ruleId'] == ruleId,
+            );
+        final loop = result('logic-loop');
+        expect(
+          region((loop['locations'] as List).single as Map<String, dynamic>),
+          {
+            'startLine': 13,
+            'startColumn': 15,
+          },
+        );
+        expect(
+          [
+            for (final l in loop['relatedLocations'] as List)
+              region(l as Map<String, dynamic>)['startLine'],
+          ],
+          [12],
+        );
+        final latch = result('latch-inferred');
+        expect(
+          region(
+            (latch['locations'] as List).single as Map<String, dynamic>,
+          )['startLine'],
+          15,
+        );
+        expect(latch.containsKey('relatedLocations'), isFalse);
+      });
+
+      // Which loop cell Yosys lists first comes from its own graph walk and
+      // cell hashing, which differ between releases (Linux CI's apt Yosys is
+      // far older than Homebrew's), and Yosys versions that pick a public
+      // wire for the loop also print that wire with its declaration span. So
+      // this test pins only what every version shares: every location is in
+      // the RTL, the first is one of the two cells, and both cells are cited.
+      // The exact order is pinned above, off the captured output.txt.
+      test(
+        'integration: real Yosys reports the same locations',
+        () async {
+          final violations = await YosysCheckEngine().run(request()).toList();
+          final loop = only(violations, 'yosys/logic-loop');
+          final cited = [loop.location, ...loop.relatedLocations];
+          expect(cited.map((l) => l.file).toSet(), {rtl});
+          expect(loop.location.line, isIn(const {12, 13}));
+          final lines = cited.map((l) => l.line).toSet();
+          expect(lines, containsAll(const {12, 13}));
+          // Lines 10 and 11 declare `n1` and `n2`, the loop's wires.
+          expect(const {10, 11, 12, 13}.containsAll(lines), isTrue);
+          // `check -assert` runs with `-q`, so a latch reaches the engine only
+          // when this Yosys prints its inference as a warning (0.70 does;
+          // 0.52, which Ubuntu 26.04 ships, logs it as plain text that
+          // `-q` hides). Asked of Yosys itself, so the test follows
+          // the binary on PATH, not a version number. With no warning there is
+          // no finding, and the test says so rather than passing silently.
+          final latches = violations.where(
+            (v) => v.ruleId == 'yosys/latch-inferred',
+          );
+          if (await _yosysWarnsOnLatch(rtl)) {
+            final latch = latches.single;
+            expect(latch.location.file, rtl);
+            expect(latch.location.line, 15);
+          } else {
+            expect(
+              latches,
+              isEmpty,
+              reason: 'this Yosys does not warn on a latch under -q',
+            );
+          }
+        },
+        skip: _yosysOnPath() ? false : 'yosys not on PATH',
+      );
+    });
+
     test(
       'integration: runs against the real yosys binary',
       () async {
         // Skip when yosys isn't installed; the integration matrix
-        // pre-populates the binary via the bundled-engines workflow.
+        // pre-populates the binary in the ci.yml engine-install step.
         if (!_yosysOnPath()) {
           // skip handled below
           return;
@@ -900,6 +1090,22 @@ void main() {
       skip: _yosysOnPath() ? false : 'yosys not on PATH',
     );
   });
+}
+
+/// Whether the Yosys on PATH prints `Latch inferred` as a warning for [rtl]
+/// under `-q`, the way the check engine runs it.
+Future<bool> _yosysWarnsOnLatch(String rtl) async {
+  final process = await const SystemProcessRunner().start('yosys', [
+    '-q',
+    '-p',
+    'read_verilog "$rtl"; proc',
+  ]);
+  final output = await Future.wait([
+    process.stdout.join('\n'),
+    process.stderr.join('\n'),
+  ]);
+  await process.exitCode;
+  return output.join('\n').contains('Warning: Latch inferred');
 }
 
 bool _yosysOnPath() {

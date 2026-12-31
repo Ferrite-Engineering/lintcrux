@@ -4,7 +4,6 @@
 import 'package:crux_settings/crux_settings.dart';
 import 'package:lintcrux/domain/enums/elaboration_time_limit.dart';
 import 'package:lintcrux/domain/models/engine_binary_override.dart';
-import 'package:lintcrux/domain/models/panel_layout_state.dart';
 import 'package:meta/meta.dart';
 
 /// Persistent application preferences for LintCrux.
@@ -33,7 +32,6 @@ class AppSettings {
   /// they don't have a cross-suite home.
   const AppSettings({
     this.core = const CoreSettings.defaults(),
-    this.panelLayout = const PanelLayoutState(),
     this.engineBinaryOverrides = const <String, EngineBinaryOverride>{},
     this.autoCheckForUpdates = true,
     this.elaborationTimeLimit = ElaborationTimeLimit.automatic,
@@ -53,12 +51,6 @@ class AppSettings {
   final CoreSettings core;
 
   // ─── LintCrux-specific fields ────────────────────────────────────────
-
-  /// Persistent visibility and size state for the viewer's four panes
-  /// (rule browser, violations, violation details, run log). Driven by
-  /// `panelLayoutNotifierProvider` at runtime and rehydrated on launch
-  /// from the persisted `crux_settings` snapshot.
-  final PanelLayoutState panelLayout;
 
   /// Per-engine binary-path overrides, keyed by
   /// [LintEngine.id] (`'verilator'`, `'verible'`, `'slang'`, `'ghdl'`,
@@ -152,7 +144,6 @@ class AppSettings {
     Map<String, String>? themeOverrides,
     bool? restoreTabsOnLaunch,
     // LintCrux-specific:
-    PanelLayoutState? panelLayout,
     Map<String, EngineBinaryOverride>? engineBinaryOverrides,
     bool? autoCheckForUpdates,
     ElaborationTimeLimit? elaborationTimeLimit,
@@ -177,7 +168,6 @@ class AppSettings {
         );
     return AppSettings(
       core: newCore,
-      panelLayout: panelLayout ?? this.panelLayout,
       engineBinaryOverrides:
           engineBinaryOverrides ?? this.engineBinaryOverrides,
       autoCheckForUpdates: autoCheckForUpdates ?? this.autoCheckForUpdates,
@@ -190,7 +180,6 @@ class AppSettings {
     if (identical(this, other)) return true;
     if (other is! AppSettings) return false;
     if (other.core != core) return false;
-    if (other.panelLayout != panelLayout) return false;
     if (other.engineBinaryOverrides.length != engineBinaryOverrides.length) {
       return false;
     }
@@ -210,7 +199,6 @@ class AppSettings {
     );
     return Object.hash(
       core,
-      panelLayout,
       overrideHash,
       autoCheckForUpdates,
       elaborationTimeLimit,
@@ -224,7 +212,6 @@ class AppSettings {
       'locale: $locale, '
       'diagnosticsEnabled: $diagnosticsEnabled, '
       'activeThemeName: $activeThemeName, '
-      'panelLayout: $panelLayout, '
       'autoCheckForUpdates: $autoCheckForUpdates, '
       'elaborationTimeLimit: ${elaborationTimeLimit.name}'
       ')';

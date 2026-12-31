@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/bookmarked_violation.dart';
 import 'package:lintcrux/features/bookmarks/widgets/bookmark_dialog.dart';
@@ -127,7 +127,7 @@ class _BookmarkPanelState extends ConsumerState<BookmarkPanel> {
         automaticallyImplyLeading: false,
         title: Text(l10n.bookmarkPanelTitle),
         actions: [
-          IconButton(
+          CruxIconButton(
             icon: const Icon(Icons.close),
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             onPressed: () => Navigator.of(context).maybePop(),
@@ -155,36 +155,33 @@ class _BookmarkPanelState extends ConsumerState<BookmarkPanel> {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ChoiceChip(
+                    CruxChip.selectable(
                       key: const ValueKey('bookmarkPanelFilterAll'),
-                      label: Text(l10n.bookmarkPanelFilterAll),
+                      label: l10n.bookmarkPanelFilterAll,
                       selected: _filter == _BookmarkFilterMode.all,
                       onSelected: (_) =>
                           setState(() => _filter = _BookmarkFilterMode.all),
                     ),
-                    ChoiceChip(
+                    CruxChip.selectable(
                       key: const ValueKey('bookmarkPanelFilterActive'),
-                      label: Text(l10n.bookmarkPanelFilterActive),
+                      label: l10n.bookmarkPanelFilterActive,
                       selected: _filter == _BookmarkFilterMode.active,
                       onSelected: (_) =>
                           setState(() => _filter = _BookmarkFilterMode.active),
                     ),
-                    ChoiceChip(
+                    CruxChip.selectable(
                       key: const ValueKey('bookmarkPanelFilterStale'),
-                      label: Text(l10n.bookmarkPanelFilterStale),
+                      label: l10n.bookmarkPanelFilterStale,
                       selected: _filter == _BookmarkFilterMode.stale,
                       onSelected: (_) =>
                           setState(() => _filter = _BookmarkFilterMode.stale),
                     ),
                     SizedBox(
                       width: 280,
-                      child: TextField(
+                      child: CruxTextField(
                         key: const ValueKey('bookmarkPanelSearch'),
-                        decoration: InputDecoration(
-                          hintText: l10n.bookmarkPanelSearchHint,
-                          prefixIcon: const Icon(Icons.search, size: 18),
-                          isDense: true,
-                        ),
+                        placeholder: l10n.bookmarkPanelSearchHint,
+                        leading: const Icon(Icons.search),
                         onChanged: (v) => setState(() => _search = v),
                       ),
                     ),
@@ -282,13 +279,11 @@ class _BookmarkRow extends ConsumerWidget {
         onSelected: () => unawaited(_onAction(context, ref, l10n, 'remove')),
       ),
     ];
-    final row = ListTile(
+    final row = CruxListRow(
       key: ValueKey('bookmarkPanelRow-${bookmark.id}'),
-      dense: true,
       leading: Icon(
         Icons.bookmark,
         color: isStale ? scheme.primary.withAlpha(120) : scheme.primary,
-        size: 22,
       ),
       title: Row(
         children: [

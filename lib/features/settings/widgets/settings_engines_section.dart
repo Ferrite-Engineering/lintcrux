@@ -4,18 +4,20 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/help_urls.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/engine_binary_override.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
+import 'package:lintcrux/features/engine_config/widgets/project_rule_toggles.dart';
 import 'package:lintcrux/features/engine_config/widgets/severity_override_list.dart';
 import 'package:lintcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:lintcrux/features/settings/widgets/elaboration_time_limit_tile.dart';
 import 'package:lintcrux/features/settings/widgets/settings_section_card.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/engine_binary_ids.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 
@@ -77,8 +79,15 @@ class SettingsEnginesSection extends ConsumerWidget {
               if (hasOwnBinary(engine.id)) _EngineRow(engine: engine),
             const SizedBox(height: 16),
             // How long the engines that elaborate with Yosys (yosys, cdc,
-            // constraints) may run; the others keep the fixed watchdog.
+            // constraints, netlist) may run; the others keep the fixed
+            // watchdog.
             const ElaborationTimeLimitTile(),
+            const SizedBox(height: 32),
+            const Divider(),
+            const SizedBox(height: 16),
+            // The rules that are off until a project turns them on, saved in
+            // the open project's file.
+            const ProjectRuleToggles(),
             const SizedBox(height: 32),
             const Divider(),
             const SizedBox(height: 16),
@@ -127,6 +136,29 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
       _probeError = null;
     });
     final l10n = L10N.of(context);
+    final engine = widget.engine;
+    if (engine is CheckrtlEngine) {
+      // A plugin runs in the Yosys of the Yosys check row: probe it there,
+      // with a real run, and show the plugin's own words when it fails.
+      final result = await engine.probeConfigured(
+        plugin: config,
+        yosysBinary: ref
+            .read(appSettingsProvider)
+            .engineBinaryOverrideFor(engine.capabilities.pluginOf ?? 'yosys')
+            .toEngineBinaryConfig(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _probing = false;
+        final version = result.yosysVersion;
+        if (result.ok && version != null) {
+          _detectedVersion = version;
+        } else {
+          _probeError = result.failure ?? l10n.engineConfigBinaryProbeFailure;
+        }
+      });
+      return;
+    }
     try {
       final version = await widget.engine.detectVersion(config);
       if (!mounted) return;
@@ -156,6 +188,11 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
       ),
     );
     final notifier = ref.read(appSettingsProvider.notifier);
+    // A plugin engine (checkrtl) names a plugin file, not a program.
+    final isPlugin = widget.engine.capabilities.pluginOf != null;
+    final pathLabel = isPlugin
+        ? l10n.engineConfigPluginPathLabel
+        : l10n.engineConfigBinaryPathLabel;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -165,6 +202,13 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
             widget.engine.displayName,
             style: Theme.of(context).textTheme.titleSmall,
           ),
+          if (isPlugin) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.engineConfigPluginHelp,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 8),
           CruxSegmentedControl<EngineBinarySource>(
             semanticLabel: widget.engine.displayName,
@@ -203,34 +247,33 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
             // field and the Probe button are two focusable parts, so the row
             // does not merge them and the field names itself.
             CruxFormRow(
-              label: l10n.engineConfigBinaryPathLabel,
+              label: pathLabel,
               mergeSemantics: false,
               child: Row(
                 children: [
                   Expanded(
-                    child: Semantics(
-                      label: l10n.engineConfigBinaryPathLabel,
-                      child: TextField(
-                        controller: _pathController,
-                        decoration: InputDecoration(
-                          hintText:
-                              '/opt/${widget.engine.id}/bin/'
-                              '${widget.engine.id}',
-                        ),
-                        onSubmitted: (value) {
-                          notifier.setEngineBinaryOverride(
-                            widget.engine.id,
-                            EngineBinaryOverride(
-                              source: EngineBinarySource.custom,
-                              path: value,
-                            ),
-                          );
-                        },
-                      ),
+                    child: CruxTextField(
+                      controller: _pathController,
+                      placeholder: isPlugin
+                          ? '/opt/${widget.engine.id}/'
+                                '${widget.engine.id}.so'
+                          : '/opt/${widget.engine.id}/bin/'
+                                '${widget.engine.id}',
+                      onSubmitted: (value) {
+                        notifier.setEngineBinaryOverride(
+                          widget.engine.id,
+                          EngineBinaryOverride(
+                            source: EngineBinarySource.custom,
+                            path: value,
+                          ),
+                        );
+                      },
+                      semanticLabel: pathLabel,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
+                  CruxButton(
+                    label: l10n.engineConfigBinaryProbeButton,
                     onPressed: _probing
                         ? null
                         : () {
@@ -245,7 +288,7 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
                             );
                             unawaited(_probe(next.toEngineBinaryConfig()));
                           },
-                    child: Text(l10n.engineConfigBinaryProbeButton),
+                    variant: CruxButtonVariant.primary,
                   ),
                 ],
               ),

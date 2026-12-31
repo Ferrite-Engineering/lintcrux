@@ -3,8 +3,9 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -106,9 +107,9 @@ Future<void> _pump(
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: const Scaffold(body: BookmarkPanel()),
@@ -156,6 +157,26 @@ void main() {
       // File headers visible.
       expect(find.text('/a.sv'), findsOneWidget);
       expect(find.text('/b.sv'), findsOneWidget);
+    });
+
+    testWidgets('the rows, filter chips and search field are the owned '
+        'Crux Desktop controls', (tester) async {
+      await _pump(
+        tester,
+        overrides: [
+          violationBookmarkStoreProvider.overrideWithValue(
+            _FakeStore([_bm(id: 'b1', file: '/a.sv', line: 12)]),
+          ),
+        ],
+      );
+      expect(find.byType(CruxListRow), findsOneWidget);
+      expect(find.byType(CruxChip), findsNWidgets(3));
+      expect(find.byType(CruxTextField), findsOneWidget);
+      expect(find.byType(CruxIconButton), findsWidgets);
+      final all = tester.widget<CruxChip>(
+        find.byKey(const ValueKey('bookmarkPanelFilterAll')),
+      );
+      expect(all.selected, isTrue);
     });
 
     testWidgets(

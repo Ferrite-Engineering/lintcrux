@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_theme/crux_theme.dart' show kCruxTechnicalValueStyle;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/bookmarked_violation.dart';
 import 'package:lintcrux/domain/models/violation.dart';
@@ -136,15 +136,12 @@ class _BookmarkDialogState extends ConsumerState<BookmarkDialog> {
             style: theme.textTheme.labelMedium,
           ),
           const SizedBox(height: 4),
-          TextField(
+          CruxTextField(
             key: const ValueKey('bookmarkDialogNoteField'),
             controller: _noteController,
             maxLines: 4,
             minLines: 3,
-            decoration: InputDecoration(
-              hintText: l10n.bookmarkDialogNoteHint,
-              isDense: true,
-            ),
+            placeholder: l10n.bookmarkDialogNoteHint,
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),

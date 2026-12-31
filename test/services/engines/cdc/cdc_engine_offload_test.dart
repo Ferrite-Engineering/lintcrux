@@ -126,10 +126,18 @@ class _SlowAnalysis extends CdcDomainAnalysis {
   final int millis;
 
   @override
-  CdcAnalysisResult analyze(NetlistModel netlist, {String? topModuleName}) {
+  CdcAnalysisResult analyze(
+    NetlistModel netlist, {
+    String? topModuleName,
+    Map<String, int> heldPins = const <String, int>{},
+  }) {
     final clock = Stopwatch()..start();
     while (clock.elapsedMilliseconds < millis) {}
-    final real = super.analyze(netlist, topModuleName: topModuleName);
+    final real = super.analyze(
+      netlist,
+      topModuleName: topModuleName,
+      heldPins: heldPins,
+    );
     return CdcAnalysisResult(
       domains: real.domains,
       crossings: real.crossings,

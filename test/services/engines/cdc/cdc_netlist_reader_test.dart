@@ -135,6 +135,11 @@ Map<String, Object?> _document() => <String, Object?>{
         'emoji_\u{1F600}': <String, Object?>{
           'bits': <Object>[8],
         },
+        'd': <String, Object?>{
+          'bits': <Object>[4, '5', '0', 'x'],
+          'offset': 1,
+          'upto': 1,
+        },
       },
     },
     'after': <String, Object?>{
@@ -163,13 +168,27 @@ void _expectKeptAsParsed(Module kept, Module parsed) {
       isEmpty,
       reason: 'only src is kept on a cell',
     );
-    expect(a.parameters, isEmpty);
+    // ARST_VALUE alone, as the parser gives it: the async-reset rule reads
+    // it to tell a reset from a set.
+    expect(
+      a.parameters.keys.where((k) => k != 'ARST_VALUE'),
+      isEmpty,
+      reason: 'only ARST_VALUE is kept of the parameters',
+    );
+    expect(
+      a.parameters['ARST_VALUE'],
+      b.parameters['ARST_VALUE'],
+      reason: name,
+    );
     expect(a.portDirections, isEmpty);
   }
   expect(kept.nets.keys, parsed.nets.keys);
   for (final name in parsed.nets.keys) {
     expect(kept.nets[name]!.bits, parsed.nets[name]!.bits, reason: name);
     expect(kept.nets[name]!.hideName, parsed.nets[name]!.hideName);
+    // The declared range: which index a constraint's `din[3]` names.
+    expect(kept.nets[name]!.offset, parsed.nets[name]!.offset, reason: name);
+    expect(kept.nets[name]!.upto, parsed.nets[name]!.upto, reason: name);
     expect(kept.nets[name]!.attributes, isEmpty);
   }
 }

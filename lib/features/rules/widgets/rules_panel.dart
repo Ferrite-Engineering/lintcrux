@@ -4,8 +4,8 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart' show cruxTechnicalValueTextStyle;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -239,15 +239,11 @@ class _Filters extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          CruxTextField(
             controller: controller,
             onChanged: (_) => onQuery(),
-            decoration: InputDecoration(
-              isDense: true,
-              prefixIcon: const Icon(Icons.search, size: 18),
-              hintText: l10n.rulesPanelSearchHint,
-              border: const OutlineInputBorder(),
-            ),
+            leading: const Icon(Icons.search, size: 18),
+            placeholder: l10n.rulesPanelSearchHint,
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -255,15 +251,15 @@ class _Filters extends StatelessWidget {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                ChoiceChip(
-                  label: Text(l10n.rulesPanelAllEngines),
+                CruxChip.selectable(
+                  label: l10n.rulesPanelAllEngines,
                   selected: selected == null,
                   onSelected: (_) => onEngine(null),
                 ),
                 for (final id in engines) ...[
                   const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text(id),
+                  CruxChip.selectable(
+                    label: id,
                     selected: selected == id,
                     onSelected: (_) => onEngine(id),
                   ),
@@ -298,8 +294,7 @@ class _RuleRow extends ConsumerWidget {
     final l10n = L10N.of(context);
     final scheme = Theme.of(context).colorScheme;
     final help = rule.helpUri;
-    return ListTile(
-      dense: true,
+    return CruxListRow(
       focusNode: focusNode,
       title: Text(
         rule.id,
@@ -328,7 +323,7 @@ class _RuleRow extends ConsumerWidget {
           .setRuleSubstring(rule.id),
       trailing: help == null
           ? null
-          : IconButton(
+          : CruxIconButton(
               focusNode: linkFocusNode,
               icon: const Icon(Icons.open_in_new, size: 16),
               tooltip: l10n.rulesPanelLearnMore,
@@ -355,7 +350,6 @@ class _SeverityDot extends StatelessWidget {
     return Container(
       width: 8,
       height: 8,
-      margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }

@@ -3,9 +3,9 @@
 #
 # Pull-request reviewers consult this file when bumping engine versions
 # so a change in behavior (new rule, removed rule, format-only output
-# change) is visible in code review. The CI helper at
-# `.github/workflows/bundled-engines.yml` consumes this manifest to
-# download + cache each binary per OS / arch.
+# change) is visible in code review. The
+# `Install lint engines (Linux)` step in `.github/workflows/ci.yml`
+# consumes this manifest to download each binary.
 #
 # Release builds resolve binaries through
 # `BundledBinaryResolver.resolve(engineId)` — see
@@ -58,8 +58,8 @@ schemaVersion: 2
 #
 # Every URL template in this file is checked against upstream for real.
 # `test/static/bundled_engines_manifest_test.dart` HEAD-sweeps every
-# generated URL when `LINTCRUX_CHECK_ENGINE_URLS=1` (the `preflight` job
-# in `.github/workflows/bundled-engines.yml` sets it). A template that
+# generated URL when `LINTCRUX_CHECK_ENGINE_URLS=1` (the `ci.yml` Linux
+# leg sets it). A template that
 # cannot be made to resolve does not belong here — delete it and say
 # why, rather than leaving a plausible-looking 404 behind.
 #
@@ -79,7 +79,7 @@ engines:
   #
   # Verilator is distributed as source and via distro packages
   # (`apt-get install verilator`, `brew install verilator`), which is
-  # exactly what `.github/workflows/bundled-engines.yml` does. Any
+  # exactly what the `ci.yml` engine-install step does. Any
   # `https://github.com/verilator/verilator/releases/download/...` URL
   # is a fiction; the previous three templates here all 404'd because
   # the assets they named have never existed.

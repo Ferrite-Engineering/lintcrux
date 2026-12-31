@@ -3,8 +3,9 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/app_info/about_providers.dart';
 import 'package:lintcrux/core/help_urls.dart';
@@ -128,38 +129,39 @@ class EmptyCanvasContent extends ConsumerWidget {
         reportFailure: false,
       ),
       primaryActions: [
-        FilledButton.icon(
+        CruxButton(
+          label: l10n.emptyCanvasOpenProjectButton,
           onPressed: onOpenProject,
-          icon: const Icon(Icons.folder_open_outlined),
-          label: Text(l10n.emptyCanvasOpenProjectButton),
+          variant: CruxButtonVariant.primary,
+          icon: Icons.folder_open_outlined,
         ),
-        OutlinedButton.icon(
+        CruxButton(
+          label: l10n.emptyCanvasOpenWorkspaceButton,
           onPressed: onOpenWorkspace,
-          icon: const Icon(Icons.folder_special_outlined),
-          label: Text(l10n.emptyCanvasOpenWorkspaceButton),
+          icon: Icons.folder_special_outlined,
         ),
-        OutlinedButton.icon(
+        CruxButton(
+          label: l10n.emptyCanvasOpenSessionButton,
           onPressed: onOpenSession,
-          icon: const Icon(Icons.bookmark_outline),
-          label: Text(l10n.emptyCanvasOpenSessionButton),
+          icon: Icons.bookmark_outline,
         ),
         // Scaffolds a real, populatable `.lintcrux` project at the chosen
         // save location and opens it as a tab (see
         // `ViewerScaffold._handleNewProject`) — a genuine "New", not an
         // empty unpopulatable tab.
-        OutlinedButton.icon(
+        CruxButton(
+          label: l10n.emptyCanvasNewProjectButton,
           onPressed: onNewProject,
-          icon: const Icon(Icons.add),
-          label: Text(l10n.emptyCanvasNewProjectButton),
+          icon: Icons.add,
         ),
         // Import a CI-generated SARIF report into a read-only
         // viewer without re-running engines. Rendered only when the host
         // supplies the callback (desktop).
         if (onImportSarif != null)
-          OutlinedButton.icon(
+          CruxButton(
+            label: l10n.actionImportSarif,
             onPressed: onImportSarif,
-            icon: const Icon(Icons.file_download_outlined),
-            label: Text(l10n.actionImportSarif),
+            icon: Icons.file_download_outlined,
           ),
       ],
       // What the other three products do for someone who is here, reading a

@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lintcrux/features/import_viewer/providers/imported_sarif_providers.dart';
@@ -67,16 +67,18 @@ class _ImportedSarifViewerBody extends ConsumerWidget {
         ],
       ),
       actions: [
-        TextButton.icon(
+        CruxButton(
+          label: l10n.importSarifViewerImportAnotherButton,
           onPressed: () => unawaited(runSarifImportFlow(context, ref)),
-          icon: const Icon(Icons.file_download_outlined),
-          label: Text(l10n.importSarifViewerImportAnotherButton),
+          variant: CruxButtonVariant.tertiary,
+          icon: Icons.file_download_outlined,
         ),
         const SizedBox(width: 8),
-        TextButton.icon(
+        CruxButton(
+          label: l10n.importSarifViewerBackButton,
           onPressed: () => GoRouter.of(context).go('/'),
-          icon: const Icon(Icons.arrow_back),
-          label: Text(l10n.importSarifViewerBackButton),
+          variant: CruxButtonVariant.tertiary,
+          icon: Icons.arrow_back,
         ),
         const SizedBox(width: 8),
       ],
@@ -95,14 +97,13 @@ class _ImportedSarifViewerBody extends ConsumerWidget {
             child: appBar,
           ),
         ),
-        // This route is its own window: the workspace's LintcruxStatusBar is not
-        // above it, and the violation table no longer carries a footer summary
-        // of its own. It mounts the status-bar *body* directly — the same
-        // segments the workspace bar renders for the active tab — so the
-        // imported report gets the same tally, in the same chrome, at the same
-        // place as every other product's window bottom. The screen's provider
-        // overrides put the imported store in the ambient scope, which is
-        // exactly what the body reads.
+        // This route is its own window, outside the workspace's tabs, and the
+        // violation table carries no footer summary of its own. It mounts the
+        // same status bar a workspace tab mounts, so the imported report gets
+        // the same tally, in the same chrome, at the same place as every other
+        // product's window bottom. The screen's provider overrides put the
+        // imported store in the ambient scope, which is exactly what the bar
+        // reads.
         body: Column(
           children: [
             Expanded(
@@ -113,7 +114,7 @@ class _ImportedSarifViewerBody extends ConsumerWidget {
                 runLogBuilder: (context, _) => const SourcePreviewPane(),
               ),
             ),
-            const CruxFocusRegion(child: LintcruxStatusBarBody()),
+            const CruxFocusRegion(child: LintcruxStatusBar()),
           ],
         ),
       ),

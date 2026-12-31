@@ -121,6 +121,49 @@ class ProjectConfigOverlay {
         ).map((f) => _abs(base, f)).toList(growable: false),
       );
     }
+    if (overlay.containsKey('libertyFiles')) {
+      out = out.copyWith(
+        libertyFiles: _stringList(
+          overlay['libertyFiles'],
+          'libertyFiles',
+        ).map((f) => _abs(base, f)).toList(growable: false),
+      );
+    }
+    if (overlay.containsKey('libertyGroups')) {
+      final v = overlay['libertyGroups'];
+      if (v is! Map<String, dynamic>) {
+        throw const ProjectConfigOverlayException(
+          '"libertyGroups" must be an object of file arrays',
+        );
+      }
+      out = out.copyWith(
+        libertyGroups: <String, List<String>>{
+          for (final entry in v.entries)
+            entry.key: _stringList(
+              entry.value,
+              'libertyGroups.${entry.key}',
+            ).map((f) => _abs(base, f)).toList(growable: false),
+        },
+      );
+    }
+    if (overlay.containsKey('dontUseCellLists')) {
+      out = out.copyWith(
+        dontUseCellLists: _stringList(
+          overlay['dontUseCellLists'],
+          'dontUseCellLists',
+        ).map((f) => _abs(base, f)).toList(growable: false),
+      );
+    }
+    if (overlay.containsKey('tieCells')) {
+      out = out.copyWith(
+        tieCells: _stringList(overlay['tieCells'], 'tieCells'),
+      );
+    }
+    if (overlay.containsKey('supplyNets')) {
+      out = out.copyWith(
+        supplyNets: _stringList(overlay['supplyNets'], 'supplyNets'),
+      );
+    }
     if (overlay.containsKey('includePaths')) {
       out = out.copyWith(
         includePaths: _stringList(
@@ -186,6 +229,11 @@ class ProjectConfigOverlay {
   static const Set<String> _overlayableKeys = <String>{
     'sourceFiles',
     'constraintFiles',
+    'libertyFiles',
+    'libertyGroups',
+    'dontUseCellLists',
+    'tieCells',
+    'supplyNets',
     'includePaths',
     'defines',
     'topModule',

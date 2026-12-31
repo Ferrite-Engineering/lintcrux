@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lintcrux/plugins/checkrtl_run_extension_provider.dart';
 import 'package:lintcrux/services/engines/default_engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/yosys/yosys_diagnostics_provider.dart';
@@ -24,11 +25,18 @@ import 'package:lintcrux/services/yosys/yosys_diagnostics_provider.dart';
 /// the one GUI-only wire: forwarding every parsed `YosysDiagnostic` to
 /// the sidecar `yosysDiagnosticsProvider` so the Tab Diagnostics drawer
 /// can render them alongside the unified violations.
+///
+/// The checkrtl engine gets `checkrtlRunExtensionProvider`'s value, `null`
+/// in open core. Read once, not watched: the value is fixed for the
+/// session (an edition binds it in its root overrides), and a registry that
+/// rebuilt would re-probe every engine binary and strand the diagnostics
+/// closure above on a disposed `ref`.
 final Provider<EngineRegistry> engineRegistryProvider =
     Provider<EngineRegistry>(
       (ref) => defaultEngineRegistry(
         onYosysDiagnostics: (diagnostics) {
           ref.read(yosysDiagnosticsProvider.notifier).replace(diagnostics);
         },
+        checkrtlRunExtension: ref.read(checkrtlRunExtensionProvider),
       ),
     );

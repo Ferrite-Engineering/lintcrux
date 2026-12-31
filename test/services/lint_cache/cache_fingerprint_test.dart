@@ -247,8 +247,10 @@ void main() {
         language: HdlLanguage.systemVerilog,
         projectRoot: proj.path,
       );
+      // Verilator's key also carries its parser revision (tested below), so
+      // the rule set is checked for an engine with neither.
       expect(
-        CacheFingerprint.configOf(req, engineId: 'verilator'),
+        CacheFingerprint.configOf(req, engineId: 'slang'),
         CacheFingerprint.configOf(req),
       );
     });
@@ -265,11 +267,110 @@ void main() {
 
     test('an engine with no config file keeps the key it had', () {
       File('${root.path}/.svlint.toml').writeAsStringSync('[option]\n');
-      final verilator = CacheFingerprint.configOf(
-        request(),
-        engineId: 'verilator',
+      final slang = CacheFingerprint.configOf(request(), engineId: 'slang');
+      expect(slang, CacheFingerprint.configOf(request()));
+    });
+
+    // The Yosys check reads the run's Liberty files before the sources.
+    group('the yosys key and Liberty files', () {
+      LintRunRequest withLiberty(Map<String, List<String>> groups) =>
+          request().copyWith(libertyGroups: groups);
+
+      test('a run with no Liberty file keeps the key it had', () {
+        // Before Liberty files existed the Yosys key was the engine-neutral
+        // one: no config files, no parser revision.
+        expect(
+          CacheFingerprint.configOf(request(), engineId: 'yosys'),
+          CacheFingerprint.configOf(request()),
+        );
+        expect(
+          CacheFingerprint.configOf(
+            withLiberty(const <String, List<String>>{}),
+            engineId: 'yosys',
+          ),
+          CacheFingerprint.configOf(request()),
+        );
+      });
+
+      test('adding a Liberty file changes the key, and editing it does', () {
+        final lib = File('${root.path}/cells.lib')..writeAsStringSync('a');
+        final groups = <String, List<String>>{
+          'default': <String>[lib.path],
+        };
+        final without = CacheFingerprint.configOf(request(), engineId: 'yosys');
+        final first = CacheFingerprint.configOf(
+          withLiberty(groups),
+          engineId: 'yosys',
+        );
+        expect(first, isNot(without));
+        lib.writeAsStringSync('b');
+        expect(
+          CacheFingerprint.configOf(withLiberty(groups), engineId: 'yosys'),
+          isNot(first),
+        );
+      });
+
+      test('group names stay out of the key; files enter once', () {
+        final lib = File('${root.path}/cells.lib')..writeAsStringSync('a');
+        final sram = File('${root.path}/sram.lib')..writeAsStringSync('s');
+        final one = CacheFingerprint.configOf(
+          withLiberty(<String, List<String>>{
+            'default': <String>[lib.path, sram.path],
+          }),
+          engineId: 'yosys',
+        );
+        final two = CacheFingerprint.configOf(
+          withLiberty(<String, List<String>>{
+            'std': <String>[lib.path],
+            'macro': <String>[sram.path, lib.path],
+          }),
+          engineId: 'yosys',
+        );
+        expect(two, one);
+      });
+
+      test('other engines do not see the Liberty files', () {
+        final lib = File('${root.path}/cells.lib')..writeAsStringSync('a');
+        final req = withLiberty(<String, List<String>>{
+          'default': <String>[lib.path],
+        });
+        expect(
+          CacheFingerprint.configOf(req, engineId: 'slang'),
+          CacheFingerprint.configOf(request(), engineId: 'slang'),
+        );
+        expect(CacheFingerprint.configFilesOf('cdc', req), isEmpty);
+      });
+    });
+  });
+
+  group('parser revision', () {
+    LintRunRequest request() => const LintRunRequest(
+      sourceFiles: ['/work/top.sv'],
+      binary: EngineBinaryConfig.system(),
+      language: HdlLanguage.systemVerilog,
+      projectRoot: '/work',
+    );
+
+    // Before the revision existed, Verilator's key was the engine-neutral
+    // key: it has no config file and no default rule set (the tests above
+    // held it equal to `configOf(request)`). That is the key every entry
+    // stored by an earlier LintCrux carries.
+    test('a Verilator key differs from the key entries stored before '
+        'the parser revision carry', () {
+      expect(CacheFingerprint.parserRevisionOf('verilator'), isNotNull);
+      expect(
+        CacheFingerprint.configOf(request(), engineId: 'verilator'),
+        isNot(CacheFingerprint.configOf(request())),
       );
-      expect(verilator, CacheFingerprint.configOf(request()));
+    });
+
+    test('an engine with no parser revision keeps its key', () {
+      expect(CacheFingerprint.parserRevisionOf('slang'), isNull);
+      expect(CacheFingerprint.parserRevisionOf('netlist'), isNull);
+      expect(
+        CacheFingerprint.configOf(request(), engineId: 'slang'),
+        CacheFingerprint.configOf(request()),
+      );
     });
   });
 }

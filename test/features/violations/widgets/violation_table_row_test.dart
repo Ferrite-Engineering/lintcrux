@@ -3,10 +3,11 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -97,9 +98,9 @@ Widget _harness({
       theme: ThemeData(platform: platform),
       localizationsDelegates: const [
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
       ],
       supportedLocales: L10N.supportedLocales,
       home: Scaffold(
@@ -123,6 +124,30 @@ void main() {
     // arena open for the whole `kDoubleTapTimeout`. Only pumping a single
     // frame after the tap (no artificial 300 ms advance) is exactly the
     // condition the old wiring failed under.
+    testWidgets('the row checkbox is the owned Crux Desktop checkbox', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_harness(platform: TargetPlatform.macOS));
+      await tester.pumpAndSettle();
+      expect(find.byType(CruxCheckbox), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ViolationTableRow)),
+      );
+      expect(
+        tester.widget<CruxCheckbox>(find.byType(CruxCheckbox)).value,
+        isFalse,
+      );
+      await tester.tap(find.byType(CruxCheckbox));
+      await tester.pump();
+      expect(
+        tester.widget<CruxCheckbox>(find.byType(CruxCheckbox)).value,
+        isTrue,
+      );
+      expect(container.read(selectedViolationProvider), isNull);
+      await _drainTapTimers(tester);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a single left-click selects the row immediately', (
       tester,
     ) async {

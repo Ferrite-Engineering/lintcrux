@@ -45,7 +45,7 @@ void main() {
     }
   });
 
-  test('the foreground hand-off is wired and every runner answers it', () {
+  test('the foreground hand-off is wired and every platform answers it', () {
     final overrides = _read(
       'lib/features/remote/providers/lintcrux_cxp_overrides.dart',
     );
@@ -58,9 +58,8 @@ void main() {
       expect(overrides, contains(needle), reason: needle);
     }
     // The Dart side hands over through `crux_window_chrome/foreground`; a
-    // runner that does not answer it degrades to "no hand-off" in silence.
+    // platform that does not answer it degrades to "no hand-off" in silence.
     for (final runner in const <String>[
-      'macos/Runner/WindowForegroundPlugin.swift',
       'windows/runner/flutter_window.cpp',
       'linux/runner/my_application.cc',
     ]) {
@@ -73,15 +72,28 @@ void main() {
       expect(source, contains('yieldForeground'), reason: runner);
       expect(source, contains('takeForeground'), reason: runner);
     }
+    // macOS: crux_window_chrome's own plugin answers it, and Flutter's
+    // generated registrant registers it. A runner copy would be a second
+    // handler on the same channel.
+    expect(
+      _read('macos/Flutter/GeneratedPluginRegistrant.swift'),
+      contains('CruxWindowChromePlugin.register('),
+      reason: 'the generated registrant does not register crux_window_chrome',
+    );
     expect(
       _read('macos/Runner/MainFlutterWindow.swift'),
-      contains('WindowForegroundPlugin(messenger:'),
-      reason: 'the macOS plugin is written but never registered',
+      contains('RegisterGeneratedPlugins(registry:'),
+      reason: 'the runner never registers the generated plugins',
+    );
+    expect(
+      File('macos/Runner/WindowForegroundPlugin.swift').existsSync(),
+      isFalse,
+      reason: 'the runner carries its own foreground plugin again',
     );
     expect(
       _read('macos/Runner.xcodeproj/project.pbxproj'),
-      contains('WindowForegroundPlugin.swift in Sources'),
-      reason: 'the macOS plugin is not compiled into the Runner target',
+      isNot(contains('WindowForegroundPlugin')),
+      reason: 'the Runner target still compiles a foreground plugin of its own',
     );
   });
 

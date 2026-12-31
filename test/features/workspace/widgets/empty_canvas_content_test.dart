@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_app_info/crux_app_info.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/app_info/about_providers.dart';
@@ -14,6 +14,7 @@ import 'package:lintcrux/features/workspace/widgets/empty_canvas_content.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../support/crux_finders.dart';
 import '../../../support/in_memory_recent_store.dart';
 
 /// Fixed build metadata for the version-line test, so the assertion does not
@@ -55,9 +56,9 @@ void main() {
           locale: locale,
           localizationsDelegates: const [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
           home: Scaffold(
@@ -91,10 +92,10 @@ void main() {
     );
     // The welcome title is the bare product name, as in every product.
     expect(find.text('LintCrux'), findsOneWidget);
-    expect(find.text('Open Project…'), findsOneWidget);
-    expect(find.text('Open Workspace…'), findsOneWidget);
-    expect(find.text('Open Session…'), findsOneWidget);
-    expect(find.text('New Project…'), findsOneWidget);
+    expect(findCruxButton('Open Project…'), findsOneWidget);
+    expect(findCruxButton('Open Workspace…'), findsOneWidget);
+    expect(findCruxButton('Open Session…'), findsOneWidget);
+    expect(findCruxButton('New Project…'), findsOneWidget);
   });
 
   testWidgets('the first frame after an open starts says the project is '
@@ -109,9 +110,9 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: const [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
           home: Scaffold(
@@ -137,7 +138,7 @@ void main() {
     expect(find.text('Opening chip_earlgrey.lintcrux…'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     // The start screen stays underneath it.
-    expect(find.text('Open Project…'), findsOneWidget);
+    expect(findCruxButton('Open Project…'), findsOneWidget);
 
     container
         .read(openingProjectsProvider.notifier)
@@ -183,7 +184,7 @@ void main() {
         locale: const Locale('en'),
         callbacks: [() {}, () {}, () {}, () {}],
       );
-      expect(find.text('Import SARIF report…'), findsNothing);
+      expect(findCruxButton('Import SARIF report…'), findsNothing);
 
       // With a callback supplied, the button renders and fires.
       var imports = 0;
@@ -194,9 +195,9 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: const [
               L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
+              cruxMaterialLocalizationsDelegate,
               GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
             ],
             supportedLocales: L10N.supportedLocales,
             home: Scaffold(
@@ -212,12 +213,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Import SARIF report…'), findsOneWidget);
+      expect(findCruxButton('Import SARIF report…'), findsOneWidget);
       // The glowing-logo header pushes the action row below the fold in the
       // test viewport; bring the button on screen before tapping.
-      await tester.ensureVisible(find.text('Import SARIF report…'));
+      await tester.ensureVisible(findCruxButton('Import SARIF report…'));
       await tester.pump();
-      await tester.tap(find.text('Import SARIF report…'));
+      await tester.tap(findCruxButton('Import SARIF report…'));
       await tester.pump();
       expect(imports, 1);
     },
@@ -232,7 +233,7 @@ void main() {
       locale: const Locale('en'),
       callbacks: [() => openTaps++, () {}, () {}, () {}],
     );
-    await tester.tap(find.text('Open Project…'));
+    await tester.tap(findCruxButton('Open Project…'));
     await tester.pump();
     expect(openTaps, 1);
   });
@@ -411,22 +412,22 @@ void main() {
         reason: 'title missing for $locale',
       );
       expect(
-        find.text(l10n.emptyCanvasOpenProjectButton),
+        findCruxButton(l10n.emptyCanvasOpenProjectButton),
         findsOneWidget,
         reason: 'open-project button missing for $locale',
       );
       expect(
-        find.text(l10n.emptyCanvasOpenWorkspaceButton),
+        findCruxButton(l10n.emptyCanvasOpenWorkspaceButton),
         findsOneWidget,
         reason: 'open-workspace button missing for $locale',
       );
       expect(
-        find.text(l10n.emptyCanvasOpenSessionButton),
+        findCruxButton(l10n.emptyCanvasOpenSessionButton),
         findsOneWidget,
         reason: 'open-session button missing for $locale',
       );
       expect(
-        find.text(l10n.emptyCanvasNewProjectButton),
+        findCruxButton(l10n.emptyCanvasNewProjectButton),
         findsOneWidget,
         reason: 'new-project button missing for $locale',
       );

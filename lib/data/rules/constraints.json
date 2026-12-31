@@ -2,7 +2,7 @@
   "engineId": "constraints",
   "displayName": "Constraints",
   "helpBaseUrl": "https://docs.lintcrux.app/pin-constraints/",
-  "note": "First-party rules. LintCrux emits these itself from its own check of FPGA pin-constraint files (.pcf, .lpf, .cst) against the top module's ports, so unlike the external engines this list is exhaustive by construction.",
+  "note": "First-party rules. LintCrux emits these itself from its own check of FPGA constraint files (pin files .pcf, .lpf, .cst, .ccf; timing files .sdc, .xdc) against the elaborated design, so unlike the external engines this list is exhaustive by construction.",
   "rules": [
     {
       "id": "unknown-port",
@@ -60,6 +60,115 @@
       ]
     },
     {
+      "id": "object-not-found",
+      "defaultSeverity": "warning",
+      "summary": "An SDC or XDC object query, or a bare object name, matches no port, net, cell or pin of the elaborated design, so the constraint applies to nothing.",
+      "tags": [
+        "constraints",
+        "timing"
+      ]
+    },
+    {
+      "id": "unknown-clock",
+      "defaultSeverity": "note",
+      "summary": "An SDC or XDC names a clock that no create_clock or create_generated_clock in the constraint files declares and no MMCM or PLL of the design derives.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "missing-io-delay",
+      "defaultSeverity": "note",
+      "summary": "One summary of the top-level ports that have no set_input_delay or set_output_delay, reported when the project has an SDC or XDC file.",
+      "tags": [
+        "constraints",
+        "timing"
+      ]
+    },
+    {
+      "id": "combinational-loop",
+      "defaultSeverity": "warning",
+      "summary": "A combinational loop, named by the nets on it, reported when the project has an SDC or XDC file.",
+      "tags": [
+        "constraints",
+        "timing",
+        "combinational-loop"
+      ]
+    },
+    {
+      "id": "no-clock",
+      "defaultSeverity": "warning",
+      "summary": "A register whose clock pin no create_clock or create_generated_clock in the SDC or XDC files reaches, named by where its clock comes from: a port, a register output, a black box.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "undriven-clock",
+      "defaultSeverity": "error",
+      "summary": "A register whose clock net nothing drives, so it never clocks. Reported when the project has an SDC or XDC file.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-mux-in-fabric",
+      "defaultSeverity": "warning",
+      "summary": "A multiplexer built in logic selects between two clocks on their way to a clock pin; it can glitch when its select changes, where a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) switches cleanly.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-mux-unclocked-input",
+      "defaultSeverity": "warning",
+      "summary": "An input of a clock-buffer multiplexer (BUFGMUX, BUFGCTRL) that no create_clock or create_generated_clock reaches.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-mux-unconstrained",
+      "defaultSeverity": "warning",
+      "summary": "A clock-buffer multiplexer between two clocks with neither one create_generated_clock per input in a physically exclusive group, nor a set_clock_groups or set_false_path between the input clocks.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "multiple-clocks",
+      "defaultSeverity": "warning",
+      "summary": "A register's clock pin is reached by two clocks with no set_clock_groups or set_false_path in both directions between them.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks"
+      ]
+    },
+    {
+      "id": "clock-coverage-incomplete",
+      "defaultSeverity": "note",
+      "summary": "A clock constraint LintCrux cannot resolve (a -filter or -of_objects query, a clock name that matches no clock it knows) or a clock tree past its walk limit left some clock checks unmade; the note says which.",
+      "tags": [
+        "constraints",
+        "timing",
+        "clocks",
+        "info"
+      ]
+    },
+    {
       "id": "no-top-module",
       "defaultSeverity": "error",
       "summary": "Constraint files are listed but no top module is set, so there are no ports to check them against.",
@@ -89,7 +198,7 @@
     {
       "id": "constraint-file-unreadable",
       "defaultSeverity": "error",
-      "summary": "A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf or .cst.",
+      "summary": "A listed constraint file is missing, is not a regular file, is over 4 MiB, or has an extension other than .pcf, .lpf, .cst, .ccf, .sdc or .xdc.",
       "tags": [
         "constraints",
         "tooling"

@@ -3,8 +3,9 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ import 'package:lintcrux/features/workspace/providers/workspace_provider.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
+
 import '../../../support/telemetry_test_store.dart';
 
 /// Widget coverage for [SearchDialog] — the Find-in-Violations modal
@@ -55,9 +57,9 @@ void main() {
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: Scaffold(body: child),
@@ -76,6 +78,12 @@ void main() {
     // with zero matches.
     expect(find.text(l10n.searchNoResults), findsNothing);
     expect(find.text('verilator/UNUSEDSIGNAL'), findsNothing);
+    // The three search modes are owned selectable chips, one selected.
+    expect(find.byType(CruxChip), findsNWidgets(3));
+    final selected = tester
+        .widgetList<CruxChip>(find.byType(CruxChip))
+        .where((c) => c.selected);
+    expect(selected, hasLength(1));
   });
 
   testWidgets('typing a substring surfaces the matching violation', (
@@ -167,7 +175,7 @@ void main() {
         container.read(selectedViolationProvider)?.ruleId,
         'verilator/WIDTHTRUNC',
       );
-      expect(container.exists(workspaceProvider), isFalse);
+      expect(container.read(workspaceProvider.exists), isFalse);
     },
   );
 

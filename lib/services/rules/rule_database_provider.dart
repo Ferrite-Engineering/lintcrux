@@ -23,6 +23,10 @@ const List<String> kShippedRuleDatabaseEngineIds = <String>[
   'svlint',
   'cdc',
   'constraints',
+  'checkrtl',
+  'netlist',
+  'liberty',
+  'gatelevel',
 ];
 
 /// Riverpod provider exposing the app-wide [RuleDatabase].

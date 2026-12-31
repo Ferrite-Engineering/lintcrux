@@ -17,6 +17,10 @@ void main() {
       'svlint',
       'cdc',
       'constraints',
+      'checkrtl',
+      'netlist',
+      'liberty',
+      'gatelevel',
     ]);
   });
 

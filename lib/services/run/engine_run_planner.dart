@@ -32,8 +32,25 @@ import 'package:meta/meta.dart';
 ///
 /// Routing rules (unchanged from the pre-extraction behavior):
 ///   - Candidate engines are [engineIdsOverride] when non-empty, else
-///     the project's `enabledEngineIds`, else every registered engine,
-///     plus every id in [mandatoryEngineIds] that selection left out.
+///     the project's `enabledEngineIds`, else every registered engine
+///     except a plugin engine with no plugin configured
+///     (`EngineCapabilities.pluginOf`), plus every id in
+///     [mandatoryEngineIds] that selection left out.
+///   - An engine whose rules are all off by default
+///     ([EngineCapabilities.runsOnlyWithEnabledRules]) joins the project
+///     selection when the project sets `perEngineOptions.<id>.rules` to
+///     anything but an empty list, and is dropped from the "every
+///     registered engine" default when it does not.
+///   - An engine that checks Liberty files
+///     ([EngineCapabilities.readsLibertyFiles]) joins the selection when the
+///     project names Liberty files and is dropped from it when it names
+///     none; it receives no sources, only the project's Liberty groups.
+///   - An engine that checks the sources against Liberty files
+///     ([EngineCapabilities.needsLibertyFiles]) is selected by the same
+///     rule and routed sources like any other engine.
+///   - Every engine routed sources also receives the project's Liberty
+///     groups and gate-level inputs (cell lists, tie cells, supply nets);
+///     only the engines that read them look.
 ///   - Each engine receives only the project source files whose
 ///     effective language is in its
 ///     [EngineCapabilities.supportedLanguages].
@@ -80,11 +97,12 @@ class EngineRunPlanner {
     List<String> mandatoryEngineIds = const <String>[],
     String? topModuleOverride,
   }) {
-    final selected = engineIdsOverride.isNotEmpty
-        ? engineIdsOverride
-        : (project.enabledEngineIds.isEmpty
-              ? registry.engineIds
-              : project.enabledEngineIds);
+    final selected = selectedEngineIds(
+      project: project,
+      registry: registry,
+      engineIdsOverride: engineIdsOverride,
+      binaryConfigFor: binaryConfigFor,
+    );
     final addedByMandate = <String>[
       for (final id in mandatoryEngineIds)
         if (!selected.contains(id)) id,
@@ -93,6 +111,11 @@ class EngineRunPlanner {
 
     final unknown = <String>[];
     final candidates = <LintEngine>[];
+    final libertyEngines = <LintEngine>[];
+    // An engine that checks sources against Liberty files, selected by
+    // `--engine`, by `enabledEngineIds` or by a mandate when the run names
+    // no Liberty file, has nothing to check them against.
+    final sourceEnginesWithoutLiberty = <String>[];
     for (final id in requested) {
       final engine = registry.get(id);
       if (engine == null) {
@@ -102,8 +125,18 @@ class EngineRunPlanner {
         unknown.add(id);
         continue;
       }
-      candidates.add(engine);
+      // An engine that reads Liberty files instead of sources has no
+      // language routing: it is never "an engine without sources".
+      if (engine.capabilities.readsLibertyFiles) {
+        libertyEngines.add(engine);
+      } else if (engine.capabilities.needsLibertyFiles &&
+          !project.hasLibertyFiles) {
+        sourceEnginesWithoutLiberty.add(engine.id);
+      } else {
+        candidates.add(engine);
+      }
     }
+    final libertyGroups = project.libertyCornerGroups;
 
     const router = EngineLanguageRouter();
     final routing = router.computeRouting(
@@ -139,9 +172,51 @@ class EngineRunPlanner {
             options: project.perEngineOptions[engine.id] ?? const {},
             projectRoot: project.rootPath,
             constraintFiles: project.constraintFiles,
+            testModePins: project.testModePins,
+            // The Yosys check reads them as black boxes before the sources
+            // (its cache key covers them), and the gatelevel engine checks
+            // the cells against them. Every other engine ignores them.
+            libertyGroups: libertyGroups,
+            dontUseCellLists: project.dontUseCellLists,
+            tieCells: project.tieCells,
+            supplyNets: project.supplyNets,
+            // A plugin engine (checkrtl in Yosys) gets the host's binary
+            // setting beside its own, which names the plugin file.
+            hostBinary: switch (engine.capabilities.pluginOf) {
+              final String host => binaryConfigFor(host),
+              null => null,
+            },
           ),
           sourcesUsed: selection.sourcesUsed.length,
           sourcesTotal: selection.sourcesTotal,
+        ),
+      );
+    }
+
+    // An engine that reads Liberty files, selected by `--engine`, by
+    // `enabledEngineIds` or by a mandate when the run names no Liberty file,
+    // has nothing to check. Planned, it would show as having run clean.
+    final withoutLibertyFiles = <String>[
+      if (!project.hasLibertyFiles)
+        for (final engine in libertyEngines) engine.id,
+      ...sourceEnginesWithoutLiberty,
+    ];
+    for (final engine in libertyEngines) {
+      if (!project.hasLibertyFiles) continue;
+      pairs.add(
+        EngineRunPair(
+          engine: engine,
+          request: LintRunRequest(
+            sourceFiles: const <String>[],
+            binary: binaryConfigFor(binaryEngineIdFor(engine.id)),
+            language: project.language,
+            topModule: effectiveTop,
+            options: project.perEngineOptions[engine.id] ?? const {},
+            projectRoot: project.rootPath,
+            libertyGroups: libertyGroups,
+          ),
+          sourcesUsed: 0,
+          sourcesTotal: project.sourceFiles.length,
         ),
       );
     }
@@ -151,7 +226,98 @@ class EngineRunPlanner {
       routing: routing,
       unknownEngineIds: List<String>.unmodifiable(unknown),
       addedByMandate: List<String>.unmodifiable(addedByMandate),
+      enginesWithoutLibertyFiles: List<String>.unmodifiable(
+        withoutLibertyFiles,
+      ),
     );
+  }
+
+  /// Whether [engineId] is a plugin engine (`EngineCapabilities.pluginOf`)
+  /// whose binary setting names no plugin file.
+  ///
+  /// Nothing ships such a plugin, so an engine nobody configured is off: it
+  /// is left out of the default selection rather than reported unavailable
+  /// on every run of every project. A project, `--engine` or a policy that
+  /// names it still gets it, and then a missing plugin is reported.
+  static bool _isUnconfiguredPlugin(
+    String engineId,
+    EngineRegistry registry,
+    EngineBinaryConfig Function(String engineId) binaryConfigFor,
+  ) {
+    final engine = registry.get(engineId);
+    if (engine == null || engine.capabilities.pluginOf == null) return false;
+    final config = binaryConfigFor(engineId);
+    final path = config.path;
+    return config.source != EngineBinarySource.custom ||
+        path == null ||
+        path.isEmpty;
+  }
+
+  /// The engine ids a run of [project] selects, before any policy mandate
+  /// is added: [engineIdsOverride] when non-empty, else the project's
+  /// `enabledEngineIds`, else every registered engine, with the opt-in
+  /// rule ([EngineCapabilities.runsOnlyWithEnabledRules]) applied.
+  ///
+  /// [plan] uses it, and so does anything that describes what a run
+  /// selects (the issue reporter's "Engines enabled"), so the description
+  /// and the run cannot disagree. [binaryConfigFor], when given, leaves out a
+  /// plugin engine nobody configured (`EngineCapabilities.pluginOf`), as
+  /// [plan] does; the reporter has no binary settings and omits it. Ids the
+  /// registry does not know are kept; [plan] reports them as [EngineRunPlan.unknownEngineIds].
+  static List<String> selectedEngineIds({
+    required LintProject project,
+    required EngineRegistry registry,
+    List<String> engineIdsOverride = const <String>[],
+    EngineBinaryConfig Function(String engineId)? binaryConfigFor,
+  }) {
+    if (engineIdsOverride.isNotEmpty) return engineIdsOverride;
+    // An engine whose rules are all off by default runs when the project
+    // turned one on, and only then, whatever else the project selects.
+    // Named in `enabledEngineIds` it is an explicit request and stays. An
+    // engine that reads Liberty files follows the same rule with the files
+    // as the request.
+    final base = project.enabledEngineIds.isEmpty
+        ? <String>[
+            for (final id in registry.engineIds)
+              if ((binaryConfigFor == null ||
+                      !_isUnconfiguredPlugin(id, registry, binaryConfigFor)) &&
+                  (!_isOptIn(registry, id) || _hasEnabledRules(project, id)) &&
+                  (!_readsLiberty(registry, id) || project.hasLibertyFiles))
+                id,
+          ]
+        : project.enabledEngineIds;
+    return <String>[
+      ...base,
+      for (final id in registry.engineIds)
+        if (((_isOptIn(registry, id) && _hasEnabledRules(project, id)) ||
+                (_readsLiberty(registry, id) && project.hasLibertyFiles)) &&
+            !base.contains(id))
+          id,
+    ];
+  }
+
+  /// Whether [id] is an engine that runs only when Liberty files are named:
+  /// one that checks them instead of sources, or one that checks the
+  /// sources against them.
+  static bool _readsLiberty(EngineRegistry registry, String id) {
+    final capabilities = registry.get(id)?.capabilities;
+    return capabilities != null &&
+        (capabilities.readsLibertyFiles || capabilities.needsLibertyFiles);
+  }
+
+  /// Whether [id] is an engine whose rules are all off by default.
+  static bool _isOptIn(EngineRegistry registry, String id) =>
+      registry.get(id)?.capabilities.runsOnlyWithEnabledRules ?? false;
+
+  /// Whether [project] says anything under `perEngineOptions.<id>.rules`
+  /// other than an empty list. Whether the value names rules is the
+  /// engine's to say: a misspelled name, or a value that is not a list at
+  /// all (`"rules": "initial-value"`), runs the engine so it reports
+  /// `unknown-rule`, rather than turning the engine off with no message.
+  static bool _hasEnabledRules(LintProject project, String id) {
+    final rules =
+        project.perEngineOptions[id]?[EngineCapabilities.enabledRulesOption];
+    return rules != null && !(rules is List && rules.isEmpty);
   }
 }
 
@@ -164,6 +330,7 @@ class EngineRunPlan {
     required this.routing,
     required this.unknownEngineIds,
     this.addedByMandate = const <String>[],
+    this.enginesWithoutLibertyFiles = const <String>[],
   });
 
   /// Engines that have at least one compatible source file, paired with
@@ -186,6 +353,12 @@ class EngineRunPlan {
   /// applied or every mandated engine was already selected. Lets a caller
   /// tell the user why an engine they did not ask for ran.
   final List<String> addedByMandate;
+
+  /// Ids of engines that read Liberty files which were selected (by
+  /// `--engine`, `enabledEngineIds` or a mandate) although the run names no
+  /// Liberty file. They are left out of [pairs], since an engine with
+  /// nothing to check would show as having run clean; a caller says why.
+  final List<String> enginesWithoutLibertyFiles;
 
   /// Ids of engines that were candidates but received zero compatible
   /// source files — e.g. GHDL in a SystemVerilog-only project.

@@ -31,18 +31,33 @@ abstract final class YosysEngineBudget {
   /// Throughput the budget is computed from.
   static const int bytesPerSecond = 256 * 1024;
 
+  /// Throughput the budget of a run that also synthesizes the design
+  /// (`SynthesizingEngine`) is computed from.
+  ///
+  /// Synthesis costs far more than elaboration. Measured on cv32e40p (27
+  /// files, about 676 KB on disk, yosys-slang, the OSS CAD Suite's Yosys
+  /// 0.69): elaborating, flattening and `synth_xilinx -flatten` together
+  /// took 13.2 s, about 52 KB/s, against 0.66 s to elaborate. 8 KB/s gives
+  /// the same six-and-a-half-fold margin [bytesPerSecond] gives elaboration
+  /// (85 s for cv32e40p, so the engine timeout still decides there).
+  static const int synthesisBytesPerSecond = 8 * 1024;
+
   /// The budget for [sourceBytes] of source under [limit], or `null` for
   /// [ElaborationTimeLimit.none]: no timer.
   ///
   /// [minimum] raises [floor]: the engine timeout the other engines get.
+  /// [synthesizes] scales at [synthesisBytesPerSecond] instead of
+  /// [bytesPerSecond].
   static Duration? forSourceBytes(
     int sourceBytes, {
     ElaborationTimeLimit limit = ElaborationTimeLimit.automatic,
     Duration minimum = Duration.zero,
+    bool synthesizes = false,
   }) {
     if (limit == ElaborationTimeLimit.none) return null;
     final least = minimum > floor ? minimum : floor;
-    final scaledMs = sourceBytes / bytesPerSecond * 1000;
+    final rate = synthesizes ? synthesisBytesPerSecond : bytesPerSecond;
+    final scaledMs = sourceBytes / rate * 1000;
     var base = Duration(milliseconds: scaledMs.round());
     if (base < least) base = least;
     if (base > ceiling) base = ceiling;

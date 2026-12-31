@@ -1,0 +1,6 @@
+Top level design units:
+    t
+
+[
+]
+Build succeeded: 0 errors, 0 warnings

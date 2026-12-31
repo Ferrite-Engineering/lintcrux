@@ -1,10 +1,10 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxDialog;
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -18,6 +18,7 @@ import 'package:lintcrux/features/workspace/providers/tab_overrides_factory.dart
 import 'package:lintcrux/features/workspace/providers/workspace_provider.dart';
 import 'package:lintcrux/features/workspace/widgets/workspace_root.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+
 import '../../../support/telemetry_test_store.dart';
 
 Widget _wrap(Widget child, {Locale locale = const Locale('en')}) {
@@ -27,9 +28,9 @@ Widget _wrap(Widget child, {Locale locale = const Locale('en')}) {
       locale: locale,
       localizationsDelegates: const [
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
       ],
       supportedLocales: L10N.supportedLocales,
       home: Scaffold(body: child),
@@ -65,9 +66,9 @@ void main() {
           child: const MaterialApp(
             localizationsDelegates: [
               L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
+              cruxMaterialLocalizationsDelegate,
               GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
             ],
             supportedLocales: L10N.supportedLocales,
             home: Scaffold(body: FilterPresetDropdown()),
@@ -112,9 +113,9 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: [
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: L10N.supportedLocales,
               home: Scaffold(body: FilterPresetDropdown()),
@@ -172,9 +173,9 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: [
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: L10N.supportedLocales,
               home: Scaffold(body: FilterPresetDropdown()),
@@ -221,9 +222,9 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: [
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: L10N.supportedLocales,
               home: Scaffold(body: FilterPresetDropdown()),
@@ -238,7 +239,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Save filter preset'), findsOneWidget);
-        await tester.enterText(find.byType(TextField), 'My preset');
+        await tester.enterText(find.byType(CruxTextField), 'My preset');
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
@@ -266,9 +267,9 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: [
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: L10N.supportedLocales,
               home: Scaffold(body: FilterPresetDropdown()),
@@ -312,9 +313,9 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: [
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: L10N.supportedLocales,
               home: Scaffold(body: FilterPresetDropdown()),
@@ -335,7 +336,7 @@ void main() {
         // Delete "Alpha" via its row's trailing delete icon.
         final alphaRow = find.ancestor(
           of: find.text('Alpha'),
-          matching: find.byType(ListTile),
+          matching: find.byType(CruxListRow),
         );
         await tester.tap(
           find.descendant(
@@ -464,9 +465,9 @@ void main() {
           child: MaterialApp(
             localizationsDelegates: const [
               L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
+              cruxMaterialLocalizationsDelegate,
               GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
             ],
             supportedLocales: L10N.supportedLocales,
             home: WorkspaceRootScope(

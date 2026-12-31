@@ -424,6 +424,10 @@
   "@inspectorRelatedLocationsHeader": {
     "description": "Section header in the inspector pane above the list of additional locations associated with the violation."
   },
+  "inspectorReportedByHeader": "보고한 엔진",
+  "@inspectorReportedByHeader": {
+    "description": "Section header in the inspector pane above the list of every engine that reported a finding, shown when several engines reported the same finding and LintCrux shows it once. The list is engine ids such as cdc, verilator."
+  },
   "inspectorOpenInEditor": "에디터에서 열기",
   "@inspectorOpenInEditor": {
     "description": "Button label that launches the user's editor at the violation's primary location."
@@ -477,6 +481,18 @@
         "type": "String"
       }
     }
+  },
+  "sourcePreviewFromReport": "보고서에 포함된 발췌입니다. 소스 파일을 읽을 수 없습니다.",
+  "@sourcePreviewFromReport": {
+    "description": "Label above the source preview listing when the lines shown are the excerpt the SARIF report carries (region.snippet or contextRegion) because the source file could not be read, as always in the browser."
+  },
+  "sourcePreviewChooseSourceRoot": "소스 폴더 선택…",
+  "@sourcePreviewChooseSourceRoot": {
+    "description": "Button in the source preview pane that opens a folder picker to choose where an imported report's relative source paths are found. Shown on the desktop when the file is neither where the report says nor beside the report."
+  },
+  "sourcePreviewChooseSourceRootConfirm": "이 폴더 사용",
+  "@sourcePreviewChooseSourceRootConfirm": {
+    "description": "Confirm button label of the folder picker opened by sourcePreviewChooseSourceRoot."
   },
   "editorLaunchFailed": "에디터를 시작할 수 없습니다 ({command}).",
   "@editorLaunchFailed": {
@@ -563,7 +579,89 @@
   "@engineConfigSeverityOverridesHeader": {
     "description": "Section header in the engine config screen above the rule-list with severity dropdowns."
   },
+  "engineConfigProjectRulesHeader": "기본적으로 꺼진 규칙",
+  "@engineConfigProjectRulesHeader": {
+    "description": "Settings > Engines header above the switches for the rules that are off until a project turns them on (today the netlist engine's rules)."
+  },
+  "engineConfigProjectRulesHelp": "이 규칙은 켠 프로젝트에서만 실행됩니다. 각 스위치는 열린 프로젝트의 .lintcrux 파일에 저장되므로, 명령줄에서 프로젝트를 실행해도 같은 규칙이 실행됩니다.",
+  "@engineConfigProjectRulesHelp": {
+    "description": "Help under the off-by-default rules header when a project is open. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigProjectRulesNoProject": "이 규칙을 켜려면 프로젝트를 여세요. 각 스위치는 프로젝트의 .lintcrux 파일에 저장됩니다.",
+  "@engineConfigProjectRulesNoProject": {
+    "description": "Help under the off-by-default rules header when no project is open; the switches are disabled. .lintcrux is the project file name and stays untranslated."
+  },
+  "engineConfigRuleInitialValueHelp": "리셋이 아닌 초기값에서 시작하는 각 신호를 보고합니다. 일부 FPGA 합성은 초기값을 버립니다(Gowin 경고 EX2478).",
+  "@engineConfigRuleInitialValueHelp": {
+    "description": "Help under the switch for the netlist/initial-value rule (the rule id is the switch label and is not translated). Gowin is a vendor name and EX2478 its warning code; both stay untranslated."
+  },
+  "engineConfigRuleUnresetControlHelp": "리셋이 없는 플립플롭 중 그 값이 인에이블, 리셋, 멀티플렉서 선택 또는 메모리 인에이블에 도달해 리셋 해제 후 X가 되는 것을 각각 보고합니다. 리셋이 있는 플립플롭이 리셋 값을 유지하는 동안 결정하는 사용은 보고하지 않습니다.",
+  "@engineConfigRuleUnresetControlHelp": {
+    "description": "Help under the switch for the netlist/unreset-control rule (the rule id is the switch label and is not translated). X is the unknown logic value of a 4-state simulator and stays as the letter X."
+  },
+  "engineConfigRuleStrobeFromLogicHelp": "이름으로 찾은 tick, 스트로브, 클록 인에이블 중 플립플롭이 아닌 로직이 구동하는 것을 각각 보고합니다. 그 자리의 비교기는 구동하는 모든 경로에 들어갑니다.",
+  "@engineConfigRuleStrobeFromLogicHelp": {
+    "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
+  },
+  "engineConfigRuleEnableFromLogicHelp": "로직이 구동하고 여러 레지스터의 인에이블인 네트를 이름과 관계없이 각각 보고합니다. 플립플롭과 입력만 조합한 사용 지점의 로직(예: tick이 플립플롭에서 올 때의 tick & run)은 보고하지 않습니다.",
+  "@engineConfigRuleEnableFromLogicHelp": {
+    "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
+  },
+  "engineConfigStrobeNamesLabel": "신호 이름",
+  "@engineConfigStrobeNamesLabel": {
+    "description": "Label of the field under the netlist/strobe-from-logic switch that holds the signal-name patterns the rule checks."
+  },
+  "engineConfigStrobeNamesHelp": "strobe-from-logic의 패턴으로, 쉼표로 구분합니다. 단어는 이름에서 밑줄 사이의 부분과 일치합니다(tick은 tick_1us와 일치). *와 ?는 임의의 텍스트와 일치합니다. cnt, count, counter, ticks가 들어간 이름은 건너뜁니다. 비워 두면 기본값을 사용합니다.",
+  "@engineConfigStrobeNamesHelp": {
+    "description": "Help under the signal names field. strobe-from-logic is a rule id; tick, tick_1us, cnt, count, counter and ticks are signal names and name parts; all stay untranslated."
+  },
+  "engineConfigStrobeNamesInvalid": "이름 패턴을 하나 이상 입력하세요.",
+  "@engineConfigStrobeNamesInvalid": {
+    "description": "Error under the signal names field when its text holds no pattern (only commas); the text is not saved."
+  },
+  "engineConfigEnableFanOutLabel": "팬아웃 임계값",
+  "@engineConfigEnableFanOutLabel": {
+    "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
+  },
+  "engineConfigEnableFanOutHelp": "로직이 구동하는 네트가 이 수 이상의 레지스터의 인에이블이면 enable-from-logic이 보고합니다. 비워 두면 기본값 {threshold}을(를) 사용합니다.",
+  "@engineConfigEnableFanOutHelp": {
+    "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
+    "placeholders": {
+      "threshold": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "engineConfigEnableFanOutInvalid": "1 이상의 정수를 입력하세요.",
+  "@engineConfigEnableFanOutInvalid": {
+    "description": "Error under the fan-out threshold field when its text is not a whole number of 1 or more; the text is not saved."
+  },
   "engineConfigOverrideBadge": "재정의됨",
+  "engineConfigRuleIobFlopHelp": "I/O 타일이 담을 수 있는 플롭(IOB 플롭)에 바로 닿지 않거나 그 플롭에서 바로 나오지 않는 최상위 데이터 핀을 각각 보고합니다. 클록 핀과 I/O 프리미티브의 핀은 제외됩니다.",
+  "@engineConfigRuleIobFlopHelp": {
+    "description": "Help under the switch for the netlist/iob-flop rule (the rule id is the switch label and is not translated). IOB is the vendor's name for the I/O tile's flop and stays untranslated."
+  },
+  "engineConfigRuleSyncInSrlHelp": "합성이 시프트 레지스터 LUT(SRL16E, SRLC32E)에 넣어 버린 동기화 플롭을 각각 보고합니다. synth_xilinx를 실행하므로 느리며 타깃 패밀리가 필요합니다.",
+  "@engineConfigRuleSyncInSrlHelp": {
+    "description": "Help under the switch for the netlist/sync-in-srl rule (the rule id is the switch label and is not translated). SRL16E and SRLC32E are vendor cell names and synth_xilinx a Yosys command; all stay untranslated."
+  },
+  "engineConfigTargetFamilyLabel": "타깃 패밀리",
+  "@engineConfigTargetFamilyLabel": {
+    "description": "Settings > Engines label of the pop-up that picks the FPGA family the project's design is synthesized for (perEngineOptions.netlist.targetFamily)."
+  },
+  "engineConfigTargetFamilyHelp": "디자인을 합성할 FPGA 패밀리입니다. netlist/sync-in-srl에 필요합니다. 프로젝트의 .lintcrux 파일에 저장됩니다.",
+  "@engineConfigTargetFamilyHelp": {
+    "description": "Help under the target family pop-up. netlist/sync-in-srl is a rule id and .lintcrux the project file name; both stay untranslated."
+  },
+  "engineConfigTargetFamilyNone": "설정 안 함",
+  "@engineConfigTargetFamilyNone": {
+    "description": "Target family pop-up entry for a project that names no family."
+  },
+  "engineConfigTargetFamilyXilinx": "Xilinx",
+  "@engineConfigTargetFamilyXilinx": {
+    "description": "Target family pop-up entry for AMD Xilinx FPGAs. A vendor name; stays untranslated."
+  },
   "@engineConfigOverrideBadge": {
     "description": "Short badge shown next to a rule whose severity has been overridden by the user."
   },
@@ -825,6 +923,14 @@
   "@engineConfigBinaryPathLabel": {
     "description": "Label for the custom binary-path text field shown when 'Custom' is selected."
   },
+  "engineConfigPluginPathLabel": "플러그인 파일",
+  "@engineConfigPluginPathLabel": {
+    "description": "Label for the path field of an engine that is a Yosys plugin (checkrtl), shown when 'Custom' is selected."
+  },
+  "engineConfigPluginHelp": "Yosys 플러그인입니다. Yosys check 행에 설정한 Yosys(0.71 이상)용으로 빌드해야 합니다. '자동 감지'에서는 꺼져 있습니다. '사용자 정의'를 선택하고 플러그인 파일을 지정하면 켜집니다.",
+  "@engineConfigPluginHelp": {
+    "description": "Help under the title of an engine that is a Yosys plugin (checkrtl) in Settings > Engines. 'Yosys check', 'Auto-detect' and 'Custom' are the labels of the Yosys row and of the two segments."
+  },
   "engineConfigBinaryProbeButton": "확인",
   "@engineConfigBinaryProbeButton": {
     "description": "Label for the button that runs `<binary> --version` against the entered custom path and surfaces the detected version."
@@ -874,7 +980,7 @@
   "@webModeHeadline": {
     "description": "Hero headline on the web read-only landing screen — sets the expectation that this is a viewer, not a runner."
   },
-  "webModeBody": "SARIF 보고서를 업로드하거나 호스팅된 보고서의 URL을 붙여넣으세요. 브라우저 뷰어는 데스크톱 대시보드와 동일하게 위반 테이블, 필터 칩, 검사기, 소스 미리보기를 렌더링하지만 린트 엔진을 실행하거나 프로젝트 설정을 수정할 수는 없습니다.",
+  "webModeBody": "SARIF 보고서를 업로드하거나 호스팅된 보고서의 URL을 붙여넣으세요. 브라우저 뷰어는 위반 테이블, 필터 칩, 검사기와 보고서에 포함된 소스 발췌를 표시하지만 소스 파일을 읽거나 린트 엔진을 실행하거나 프로젝트 설정을 수정할 수는 없습니다.",
   "@webModeBody": {
     "description": "Body text on the web read-only landing screen explaining the two ingestion paths and the read-only limitation."
   },
@@ -1551,6 +1657,18 @@
       }
     }
   },
+  "accessibilityViolationRowAlsoReportedBy": "{row}. {engines}에서도 보고됨",
+  "@accessibilityViolationRowAlsoReportedBy": {
+    "description": "Screen-reader label for a violation table row whose finding several engines reported and LintCrux shows once: the row's usual sentence, then the other engines. The row placeholder is accessibilityViolationRow or accessibilityViolationRowNoLocation; the engines placeholder is a comma-separated list of engine ids such as checkrtl, verilator.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "engines": {
+        "type": "String"
+      }
+    }
+  },
   "violationNoSourceLocation": "소스 위치 없음",
   "accessibilityToolbarRegion": "도구 모음",
   "accessibilityStatusBarRegion": "상태 표시줄",
@@ -1607,6 +1725,9 @@
   "constraintsCount": "{count, plural, =1{제약 파일 1개} other{제약 파일 {count}개}}",
   "constraintsRemoveConfirmTitle": "제약 파일을 제거할까요?",
   "constraintsRemoveConfirmBody": "{file}이(가) 이 프로젝트에서 제거됩니다. 파일 자체는 삭제되지 않습니다.",
+  "libertyFilesCount": "{count, plural, =1{Liberty 파일 1개} other{Liberty 파일 {count}개}}",
+  "libertyRemoveConfirmTitle": "Liberty 파일을 제거할까요?",
+  "libertyRemoveConfirmBody": "{file}이(가) 이 프로젝트와 라이브러리 그룹에서 제거됩니다. 파일 자체는 삭제되지 않습니다.",
   "rulesPanelSearchHint": "규칙 검색…",
   "rulesPanelAllEngines": "모든 엔진",
   "rulesPanelEmpty": "일치하는 규칙이 없습니다.",
@@ -1782,7 +1903,7 @@
   },
   "actionCrossProbeSelection": "선택 항목 교차 프로브…",
   "settingsElaborationTimeLimitLabel": "Yosys 시간 제한",
-  "settingsElaborationTimeLimitDescription": "Yosys check, CDC, Constraints 엔진을 LintCrux가 중지하기까지 실행할 수 있는 시간입니다. 자동은 소스 크기에 비례한 시간, 연장은 그 4배, 제한 없음은 완료되거나 '실행 중단'을 선택할 때까지 실행합니다. 다른 엔진에는 영향을 주지 않습니다.",
+  "settingsElaborationTimeLimitDescription": "Yosys check, CDC, Constraints, Netlist 엔진을 LintCrux가 중지하기까지 실행할 수 있는 시간입니다. 자동은 소스 크기에 비례한 시간, 연장은 그 4배, 제한 없음은 완료되거나 '실행 중단'을 선택할 때까지 실행합니다. 다른 엔진에는 영향을 주지 않습니다.",
   "settingsElaborationTimeLimitAutomatic": "자동",
   "settingsElaborationTimeLimitExtended": "연장",
   "settingsElaborationTimeLimitNone": "제한 없음",

@@ -44,7 +44,61 @@ abstract class CdcClockResolver {
   /// relationship model, so it must assume the worst. A resolver with
   /// constraints can answer `false` for clocks the user declared synchronous,
   /// which is the single largest false-positive reduction available.
+  ///
+  /// The domain of a bit of an asynchronous top-level input
+  /// ([CdcAsyncInputDomain], keyed by the analysis rather than by this
+  /// resolver) is asynchronous to every other domain whatever the resolver
+  /// knows about clocks: [isAsynchronousInput] answers that, and every
+  /// implementation asks it first.
   bool isAsynchronous(CdcDomainQuery query);
+
+  /// `true` when either key of [query] is the domain of an asynchronous
+  /// top-level input and the two keys differ; `false` when they are equal;
+  /// `null` when neither is such a domain and the clocks decide.
+  static bool? isAsynchronousInput(CdcDomainQuery query) {
+    final a = query.sourceKey;
+    final b = query.destKey;
+    if (a is! CdcAsyncInputDomain && b is! CdcAsyncInputDomain) return null;
+    return a != b;
+  }
+}
+
+/// The domain of one bit of an asynchronous top-level input: a clock domain
+/// of its own, asynchronous to every other domain, another bit of the same
+/// port included.
+///
+/// A top-level input drives no register, so without a domain nothing it
+/// reaches is a crossing. Each bit is its own source in its own domain
+/// because the bits of a port have no common source edge the netlist can
+/// show: a GPIO bank synchronized bit by bit is the correct idiom for
+/// independent pins, and a synchronous bus registered twice is structurally
+/// a per-bit synchronizer. One domain per port would report both as a
+/// per-bit synchronized bus.
+@immutable
+class CdcAsyncInputDomain {
+  /// Creates the domain of bit [bit] of [port], or of the whole of a one-bit
+  /// [port] when [bit] is `null`.
+  const CdcAsyncInputDomain(this.port, [this.bit]);
+
+  /// The top-level input port.
+  final String port;
+
+  /// The bit of [port], counted from its least significant bit, or `null`
+  /// for a one-bit port.
+  final int? bit;
+
+  /// `async:rx`, or `async:din[3]` for one bit of a wider port.
+  String get name => bit == null ? 'async:$port' : 'async:$port[$bit]';
+
+  @override
+  bool operator ==(Object other) =>
+      other is CdcAsyncInputDomain && other.port == port && other.bit == bit;
+
+  @override
+  int get hashCode => Object.hash(port, bit);
+
+  @override
+  String toString() => name;
 }
 
 /// The question [CdcClockResolver.isAsynchronous] answers.
@@ -97,5 +151,7 @@ class LiteralCdcClockResolver extends CdcClockResolver {
       key is int ? netNames[key] ?? 'net\$$key' : key.toString();
 
   @override
-  bool isAsynchronous(CdcDomainQuery query) => query.sourceKey != query.destKey;
+  bool isAsynchronous(CdcDomainQuery query) =>
+      CdcClockResolver.isAsynchronousInput(query) ??
+      query.sourceKey != query.destKey;
 }

@@ -346,12 +346,15 @@ McpDesignFingerprint? lintSourcesFingerprint(LintProject project) {
 
 /// The parts of a lint answer the open-core binary leaves out, each a
 /// `licence.withheld` warning: the project's managed waivers, and, when the
-/// CDC engine ran and the `cdc.yaml` the Pro analysis reads exists
-/// ([cdcConstraintsPathForProject]), the Pro CDC analysis. This binary
-/// holds no Pro code and reads no licence, so the fix names LintCrux Pro.
+/// `cdc.yaml` the Pro analysis reads exists ([cdcConstraintsPathForProject]),
+/// the Pro CDC analysis if the CDC engine ran, and passing that file to
+/// checkrtl as its waivers if the checkrtl engine ran (checkrtl then reported
+/// the crossings the file reviews as it found them). This binary holds no Pro
+/// code and reads no licence, so the fix names LintCrux Pro.
 List<McpDiagnostic> openCoreWithheld(
   LintProject project, {
   required bool cdcRan,
+  bool checkrtlRan = false,
 }) {
   const gate = McpTierGate(environmentVariable: kLintcruxLicenseEnv);
   McpDiagnostic withheld(String what) {
@@ -377,5 +380,6 @@ List<McpDiagnostic> openCoreWithheld(
       ),
     if (cdcRan && cdcYaml)
       withheld('Tracing CDC clock trees and applying cdc.yaml'),
+    if (checkrtlRan && cdcYaml) withheld('Passing cdc.yaml to checkrtl'),
   ];
 }

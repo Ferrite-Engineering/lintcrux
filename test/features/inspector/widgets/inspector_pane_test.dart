@@ -3,8 +3,8 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +27,7 @@ import 'package:lintcrux/services/rules/rule_database_provider.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
 
+import '../../../support/crux_finders.dart';
 import '../../../support/host_independent_editor_resolver.dart';
 
 /// Widget coverage for [InspectorPane] — the violation-detail pane:
@@ -81,9 +82,9 @@ void main() {
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: Scaffold(body: child),
@@ -161,7 +162,7 @@ void main() {
         expect(find.text('unused signal foo'), findsOneWidget);
         expect(find.text(l10n.inspectorLocationHeader), findsOneWidget);
         expect(find.text('/p/a.sv:10:3'), findsOneWidget);
-        expect(find.text(l10n.inspectorOpenInEditor), findsOneWidget);
+        expect(findCruxButton(l10n.inspectorOpenInEditor), findsOneWidget);
       },
     );
 
@@ -178,7 +179,7 @@ void main() {
       await tester.pump();
       await selectViolation(tester);
 
-      await tester.tap(find.text(l10nOf(tester).inspectorOpenInEditor));
+      await tester.tap(findCruxButton(l10nOf(tester).inspectorOpenInEditor));
       await tester.pump();
       await tester.pump();
 
@@ -202,7 +203,7 @@ void main() {
       await tester.pump();
       await selectViolation(tester);
 
-      await tester.tap(find.text(l10nOf(tester).inspectorOpenInEditor));
+      await tester.tap(findCruxButton(l10nOf(tester).inspectorOpenInEditor));
       await tester.pump();
       await tester.pump();
 
@@ -271,6 +272,40 @@ void main() {
       expect(
         launcher.launched.single.arguments.join(' '),
         contains('/p/top.sv'),
+      );
+    });
+
+    testWidgets('a finding several engines reported names every engine', (
+      tester,
+    ) async {
+      final merged = violation.copyWith(
+        relatedLocations: const [relatedA],
+        raw: const <String, dynamic>{
+          'also_reported_by': <String>['slang', 'verible'],
+        },
+      );
+      await tester.pumpWidget(
+        wrap(const InspectorPane(), storeViolations: [merged]),
+      );
+      await tester.pump();
+      await selectViolation(tester, merged);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.inspectorReportedByHeader), findsOneWidget);
+      expect(find.text('verilator, slang, verible'), findsOneWidget);
+      // The other engine's own location is a related location.
+      expect(find.text('/p/pkg.sv:4:1'), findsOneWidget);
+    });
+
+    testWidgets('a finding one engine reported has no engines section', (
+      tester,
+    ) async {
+      await tester.pumpWidget(wrap(const InspectorPane()));
+      await tester.pump();
+      await selectViolation(tester);
+      expect(
+        find.text(l10nOf(tester).inspectorReportedByHeader),
+        findsNothing,
       );
     });
 
@@ -355,7 +390,7 @@ void main() {
         expect(find.text(l10n.inspectorRuleHeader), findsOneWidget);
         expect(find.text(l10n.inspectorMessageHeader), findsOneWidget);
         expect(find.text(l10n.inspectorLocationHeader), findsOneWidget);
-        expect(find.text(l10n.inspectorOpenInEditor), findsOneWidget);
+        expect(findCruxButton(l10n.inspectorOpenInEditor), findsOneWidget);
         expect(find.text(l10n.inspectorMetadataHeader), findsOneWidget);
         expect(tester.takeException(), isNull);
       });

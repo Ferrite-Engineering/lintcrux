@@ -3,12 +3,13 @@
 
 import 'dart:io' show Platform;
 
+import 'package:crux_about_dialog/crux_about_dialog.dart'
+    show kCruxFerriteSquareLogoAsset;
 import 'package:crux_app_info/crux_app_info.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/core/app_info/build_info.dart';
-import 'package:lintcrux/core/app_info/running_version.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -43,11 +44,16 @@ String resolveCopyrightYear(String raw, {DateTime? now}) {
   return (now ?? DateTime.now()).year.toString();
 }
 
+/// Ferrite Engineering branding shown in the About dialog banner.
+///
+/// The square logo is the one `crux_about_dialog` ships, addressed by its
+/// package-qualified key so it resolves in every build of the app, overlay
+/// builds included.
 final aboutBrandingProvider = Provider<ApplicationBranding>((ref) {
   return ApplicationBranding(
     companyName: 'Ferrite Engineering',
     logoAssetPath: 'assets/branding/ferrite_engineering_logo.png',
-    squareLogoAssetPath: 'assets/branding/ferrite_engineering_logo_square.png',
+    squareLogoAssetPath: kCruxFerriteSquareLogoAsset,
     copyrightYear: resolveCopyrightYear(kBuildYear),
     websiteUrl: 'https://ferriteengineering.com',
   );

@@ -22,11 +22,14 @@ String _show(ConstraintEntry e) =>
 
 void main() {
   group('format by extension', () {
-    test('three extensions, any case, nothing else', () {
+    test('six extensions, any case, nothing else', () {
       expect(ConstraintFormat.fromPath('a/b/pins.pcf'), ConstraintFormat.pcf);
       expect(ConstraintFormat.fromPath('PINS.LPF'), ConstraintFormat.lpf);
       expect(ConstraintFormat.fromPath('board.cst'), ConstraintFormat.cst);
-      expect(ConstraintFormat.fromPath('board.sdc'), isNull);
+      expect(ConstraintFormat.fromPath('board.ccf'), ConstraintFormat.ccf);
+      expect(ConstraintFormat.fromPath('board.sdc'), ConstraintFormat.sdc);
+      expect(ConstraintFormat.fromPath('board.xdc'), ConstraintFormat.xdc);
+      expect(ConstraintFormat.fromPath('board.ucf'), isNull);
       expect(ConstraintFormat.fromPath('pcf'), isNull);
     });
 
@@ -35,7 +38,8 @@ void main() {
       expect(ConstraintFormat.fromEdamFileType('LPF'), ConstraintFormat.lpf);
       expect(ConstraintFormat.fromEdamFileType('CST'), ConstraintFormat.cst);
       expect(ConstraintFormat.fromEdamFileType('pcf'), isNull);
-      expect(ConstraintFormat.fromEdamFileType('SDC'), isNull);
+      expect(ConstraintFormat.fromEdamFileType('sdc'), isNull);
+      expect(ConstraintFormat.fromEdamFileType('tclSource'), isNull);
     });
   });
 
@@ -200,6 +204,87 @@ void main() {
     test('trailing text after the semicolon and a CRLF ending are fine', () {
       final r = _cst('IO_LOC "a" 1; // note\r\nIO_LOC "b" 2;\r\n');
       expect(r.entries.map((e) => e.written), ['a', 'b']);
+    });
+  });
+
+  // Read off himbaechel/uarch/gatemate/ccf.cc `GateMateCCFReader::run` and
+  // `parse_params` at nextpnr 6b438a1c9ab83cfb872fea21d9545d7d0bb8573f.
+  group('CCF', () {
+    ConstraintParseResult ccf(String text) =>
+        parseConstraintText(ConstraintFormat.ccf, text);
+
+    test('Net, Pin_in, Pin_out and Pin_inout place a port on its Loc', () {
+      final r = ccf(
+        'Net   "clk"  Loc = "IO_SB_A8" | SCHMITT_TRIGGER=true;\n'
+        'Pin_in "rst" Loc="IO_EB_B0";\n'
+        'pin_out "led[0]" Loc = "io_eb_b1" | DRIVE=3;\n'
+        'PIN_INOUT "sda" Loc = "IO_NA_A2";\n',
+      );
+      expect(r.unparsed, isEmpty);
+      // Loc is upper-cased, as nextpnr compares it.
+      expect(r.entries.map(_show), [
+        'clk>IO_SB_A8@1:8',
+        'rst>IO_EB_B0@2:9',
+        'led[0]>IO_EB_B1@3:10',
+        'sda>IO_NA_A2@4:12',
+      ]);
+    });
+
+    test('a statement runs to its semicolon across lines, joined with '
+        'nothing between them', () {
+      final r = ccf('Net "a"\n Loc = "IO_SB_A1";\nNet "b" Loc=\n"IO_SB_A2";\n');
+      // "a" ends its line, so the next line's words follow it with a space;
+      // "Loc=" and the quoted pin are glued, as nextpnr reads them.
+      expect(r.entries.map((e) => '${e.written}>${e.pin}'), [
+        'a>IO_SB_A1',
+        'b>IO_SB_A2',
+      ]);
+    });
+
+    test('// and # start comments; default_GPIO names no port', () {
+      final r = ccf(
+        '# board pins\n'
+        'default_GPIO | DRIVE=3; // defaults\n'
+        'Net "x" Loc = "IO_SB_A1"; # pin x\n',
+      );
+      expect(r.unparsed, isEmpty);
+      expect(r.entries.map((e) => e.written), ['x']);
+    });
+
+    test('a floorplanning section places regions, not ports', () {
+      final r = ccf(
+        'start floorplanning\n'
+        '1: size: 4: u_core; pb:x1y1x9y9\n'
+        'end floorplanning\n'
+        'Net "x" Loc = "IO_SB_A1";\n',
+      );
+      expect(r.unparsed, isEmpty);
+      expect(r.entries.map((e) => e.written), ['x']);
+    });
+
+    test('malformed statements nextpnr rejects are reported', () {
+      final r = ccf(
+        'Net "a";\n' // too few words
+        'Wire "b" Loc = "IO_SB_A1";\n' // unknown type
+        'Net "c" Loc = "IO_SB_A2" | COLOR=red;\n' // unknown parameter
+        'Net "d" | LOC;\n' // Loc needs a value
+        'Net "e Loc = "IO_SB_A3";\n' // unbalanced quote on the name
+        'Net "f" Loc = "IO_SB_A4"\n', // no terminating semicolon
+      );
+      expect(r.entries, isEmpty);
+      expect(r.unparsed.map((u) => u.line), [1, 2, 3, 4, 5, 6]);
+    });
+
+    test('a parameter without a value defaults to 1 where nextpnr allows', () {
+      final r = ccf('Net "a" Loc = "IO_SB_A1" | PULLUP;\n');
+      expect(r.unparsed, isEmpty);
+      expect(r.entries.single.pin, 'IO_SB_A1');
+    });
+
+    test('a Net with no Loc names the port without placing it', () {
+      final r = ccf('Net "a" PULLUP=true | DRIVE=6;\n');
+      expect(r.unparsed, isEmpty);
+      expect(r.entries.single.pin, isNull);
     });
   });
 

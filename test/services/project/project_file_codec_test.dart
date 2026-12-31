@@ -324,6 +324,68 @@ void main() {
       expect(codec.encode(project), isNot(contains('constraintFiles')));
     });
 
+    group('Liberty files', () {
+      test('round-trip libertyFiles and libertyGroups, order kept', () {
+        const project = LintProject(
+          name: 'lib',
+          rootPath: '/r',
+          libertyFiles: ['/r/tt.lib', '/r/ss.lib.gz'],
+          libertyGroups: {
+            'sram': ['/r/sram_tt.lib', '/r/sram_ss.lib'],
+            'io': ['/r/io.liberty'],
+          },
+        );
+        final decoded = codec.decode(codec.encode(project));
+        expect(decoded.libertyFiles, project.libertyFiles);
+        expect(decoded.libertyGroups.keys, <String>['sram', 'io']);
+        expect(decoded.libertyGroups['sram'], project.libertyGroups['sram']);
+        expect(decoded, project);
+      });
+
+      test('a project without Liberty files encodes without the keys', () {
+        const project = LintProject(name: 'p', rootPath: '/r');
+        final json = codec.encode(project);
+        expect(json, isNot(contains('libertyFiles')));
+        expect(json, isNot(contains('libertyGroups')));
+      });
+
+      test('the order of a group decides equality: it names the reference', () {
+        const a = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          libertyGroups: {
+            'g': ['/r/a.lib', '/r/b.lib'],
+          },
+        );
+        const b = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          libertyGroups: {
+            'g': ['/r/b.lib', '/r/a.lib'],
+          },
+        );
+        expect(a, isNot(b));
+      });
+
+      test('decode rejects a malformed libertyGroups', () {
+        for (final value in <String>[
+          '"tt.lib"',
+          '{"g": "tt.lib"}',
+          '{"g": [3]}',
+          '{"": ["tt.lib"]}',
+        ]) {
+          expect(
+            () => codec.decode(
+              '{"version": 1, "name": "x", "rootPath": "/y", '
+              '"libertyGroups": $value}',
+            ),
+            throwsA(isA<ProjectFileException>()),
+            reason: value,
+          );
+        }
+      });
+    });
+
     test(
       'decode of an older file without constraintFiles defaults to empty',
       () {
@@ -387,6 +449,75 @@ void main() {
             reason: bad,
           );
         }
+      });
+    });
+
+    group('testModePins', () {
+      test('round-trip unchanged', () {
+        const project = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          testModePins: {'test_mode': 0, 'scan_en': 1},
+        );
+        final decoded = codec.decode(codec.encode(project));
+        expect(decoded.testModePins, project.testModePins);
+        expect(decoded, project);
+      });
+
+      test('a project without held pins encodes without the key', () {
+        const project = LintProject(name: 'p', rootPath: '/r');
+        expect(codec.encode(project), isNot(contains('testModePins')));
+        expect(codec.decode(codec.encode(project)).testModePins, isEmpty);
+      });
+
+      test('a pin that is not a port name or not 0 or 1 fails the load', () {
+        for (final bad in <String>[
+          '{"test_mode": 2}',
+          '{"test_mode": "0"}',
+          '{"test_mode": true}',
+          '{"t[0]": 1}',
+          '{"1t": 1}',
+          '[1]',
+        ]) {
+          expect(
+            () => codec.decode(
+              '{"version": 1, "name": "x", "rootPath": "/y", '
+              '"testModePins": $bad}',
+            ),
+            throwsA(isA<ProjectFileException>()),
+            reason: bad,
+          );
+        }
+      });
+    });
+
+    group('gate-level inputs', () {
+      test('round-trip unchanged', () {
+        const project = LintProject(
+          name: 'p',
+          rootPath: '/r',
+          dontUseCellLists: <String>['pdk/drc_exclude.cells'],
+          tieCells: <String>['MYTIE*'],
+          supplyNets: <String>['VCCIO', 'VDD?'],
+        );
+        final decoded = codec.decode(codec.encode(project));
+        expect(decoded.dontUseCellLists, project.dontUseCellLists);
+        expect(decoded.tieCells, project.tieCells);
+        expect(decoded.supplyNets, project.supplyNets);
+        expect(decoded, project);
+        expect(decoded.hashCode, project.hashCode);
+        expect(decoded, isNot(project.copyWith(supplyNets: <String>[])));
+      });
+
+      test('a project without them encodes without the keys', () {
+        const project = LintProject(name: 'p', rootPath: '/r');
+        final text = codec.encode(project);
+        expect(text, isNot(contains('dontUseCellLists')));
+        expect(text, isNot(contains('tieCells')));
+        expect(text, isNot(contains('supplyNets')));
+        final decoded = codec.decode(text);
+        expect(decoded.dontUseCellLists, isEmpty);
+        expect(decoded.supplyNets, isEmpty);
       });
     });
 

@@ -108,10 +108,10 @@ Bundled by an earlier version still loads and shows as Auto-detect; it resolves 
 otherwise through `PATH`. Debug and release builds behave identically.
 
 The pinned versions in [`tool/bundled_engines.yaml`](tool/bundled_engines.yaml) and
-the [`.github/workflows/bundled-engines.yml`](.github/workflows/bundled-engines.yml)
-workflow are preparatory infrastructure for a future bundled-binary release: the
-workflow fetches each pinned engine per OS and uploads artifacts, but nothing consumes
-them and no release job packages them into the app. Per-platform bundling is *planned*
+the engine-install step of [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+are preparatory infrastructure for a future bundled-binary release: CI installs each
+pinned engine on Linux and verifies its SHA-256, but no release job packages them
+into the app. Per-platform bundling is *planned*
 — docs, website and this README stay on "planned" until it actually ships.
 
 ## Running the engine-dependent tests
@@ -129,7 +129,7 @@ binary are `skip:`-aware:
   does not populate these today, so the N-1 cross-checks skip there.
 
 To enable bundled-binary tests on a contributor machine: download the relevant binaries
-(or run the bundled-engines CI workflow and extract its artifacts) and set
+(the pinned URLs and digests are in `tool/bundled_engines.yaml` and the `ci.yml` engine-install step) and set
 `LINTCRUX_BUNDLED_BIN_DIR` to the layout described in
 [`tool/bundled_engines.yaml`](tool/bundled_engines.yaml).
 

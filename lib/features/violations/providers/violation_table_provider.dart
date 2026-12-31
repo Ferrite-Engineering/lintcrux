@@ -313,12 +313,24 @@ List<Violation> _applyViewModePostFilter(
     case ViolationViewMode.allViolations:
       return filtered;
     case ViolationViewMode.onlyNew:
+      // The same match as `BaselineFilter.classify`, including the
+      // fingerprint an earlier release gave a finding that has since moved.
+      bool frozen(Violation v) {
+        if (baselineFingerprints.contains(
+          baselineFingerprintFor(v, projectRoot: projectRoot),
+        )) {
+          return true;
+        }
+        final earlier = earlierBaselineFingerprintFor(
+          v,
+          projectRoot: projectRoot,
+        );
+        return earlier != null && baselineFingerprints.contains(earlier);
+      }
+
       return <Violation>[
         for (final v in filtered)
-          if (!baselineFingerprints.contains(
-            baselineFingerprintFor(v, projectRoot: projectRoot),
-          ))
-            v,
+          if (!frozen(v)) v,
       ];
     case ViolationViewMode.onlyResolved:
       // Live `Violation` instances cannot be "resolved" baseline

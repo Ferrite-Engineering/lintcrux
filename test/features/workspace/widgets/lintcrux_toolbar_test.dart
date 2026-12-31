@@ -1,9 +1,10 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxIconButton;
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_toolbar/crux_toolbar.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/shortcuts/action_label.dart';
@@ -50,9 +51,9 @@ Future<List<LintcruxAction>> _pump(
         locale: locale ?? const Locale('en'),
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: Scaffold(
@@ -185,12 +186,13 @@ void main() {
         // nothing: the toolbar offered to run engines with no project open.
         await _pump(tester, ctx: const LintcruxActionContext());
 
-        IconButton buttonFor(LintcruxAction a) => tester.widget<IconButton>(
-          find.descendant(
-            of: find.byKey(ValueKey<LintcruxAction>(a)),
-            matching: find.byType(IconButton),
-          ),
-        );
+        CruxIconButton buttonFor(LintcruxAction a) =>
+            tester.widget<CruxIconButton>(
+              find.descendant(
+                of: find.byKey(ValueKey<LintcruxAction>(a)),
+                matching: find.byType(CruxIconButton),
+              ),
+            );
         expect(buttonFor(LintcruxAction.openProject).onPressed, isNotNull);
         expect(buttonFor(LintcruxAction.saveSession).onPressed, isNull);
         expect(buttonFor(LintcruxAction.focusSearch).onPressed, isNull);
@@ -202,11 +204,11 @@ void main() {
     });
 
     group('Open Source Files', () {
-      IconButton buttonFor(WidgetTester tester, LintcruxAction a) =>
-          tester.widget<IconButton>(
+      CruxIconButton buttonFor(WidgetTester tester, LintcruxAction a) =>
+          tester.widget<CruxIconButton>(
             find.descendant(
               of: find.byKey(ValueKey<LintcruxAction>(a)),
-              matching: find.byType(IconButton),
+              matching: find.byType(CruxIconButton),
             ),
           );
 

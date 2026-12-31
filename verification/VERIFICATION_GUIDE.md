@@ -187,7 +187,7 @@ Adds the Yosys check engine (via `crux_yosys`) and the preparatory VHDL scaffold
 
 ### 5.1 What it does (plain language)
 
-`YosysCheckEngine` runs a tightly-scoped script (`read_verilog; hierarchy -check -top; proc; check -assert`), feeds Yosys's stderr through `crux_yosys`'s `YosysDiagnosticParser`, and maps each diagnostic into a `Violation` (with a `<module:modname>` synthetic path when file:line is absent). It is registered default-disabled (opt-in per `.lintcrux` `enabledEngineIds`). The GHDL bundled-binary manifest + `GhdlAvailabilityService` land here (no engine yet); `.lintcrux` gains the per-file `ProjectSourceFileLanguage` (`auto`/`verilog`/`systemVerilog`/`vhdl`) schema with extension-based auto-detection.
+`YosysCheckEngine` runs a tightly-scoped script (`read_verilog; hierarchy -check -top; proc; check -assert`), feeds Yosys's stderr through `crux_yosys`'s `YosysDiagnosticParser`, and maps each diagnostic into a `Violation`. A logic loop is located at its first cell's `source:` span, with the loop's other cells and wires as related locations (SARIF `relatedLocations`); a latch is located at the file and line of the process that infers it. A diagnostic Yosys gives no location keeps a synthetic path: `<module:modname>` when the message names a module, else `<yosys>`, at line 1. It is registered default-disabled (opt-in per `.lintcrux` `enabledEngineIds`). The GHDL bundled-binary manifest + `GhdlAvailabilityService` land here (no engine yet); `.lintcrux` gains the per-file `ProjectSourceFileLanguage` (`auto`/`verilog`/`systemVerilog`/`vhdl`) schema with extension-based auto-detection.
 
 ### 5.2 Setup
 
@@ -195,7 +195,7 @@ Enable `yosys` in a project's `enabledEngineIds`; run against the committed `eng
 
 ### 5.3 Step-by-step expected behavior
 
-1. Run a project with `yosys` enabled — Yosys `Warning:`/`Error:` lines appear as violations under the right module; a warning with no file:line groups under `<module:modname>`.
+1. Run a project with `yosys` enabled — Yosys `Warning:`/`Error:` lines appear as violations under the right module; a warning with no file:line groups under `<module:modname>`. Lint `verification/fixtures/engines/yosys/generated/loop_and_latch/loop_and_latch.v` with `--top loop_and_latch --engine yosys --sarif out.sarif` and a real Yosys: the `yosys/logic-loop` finding sits at line 13, column 15 (`b | n1`) with one related location at line 12, column 15 (`a & n2`); `yosys/latch-inferred` sits at line 15 (the `always @*`); only the `Found 1 problems` summary stays at `<yosys>`. The Tab Diagnostics drawer's Yosys Diagnostics section cites the same file at `:13:15` and `:15` for those two.
 2. Confirm `yosys` is off by default in a fresh `.lintcrux` (must be explicitly enabled).
 3. Add a `.vhd` source and set its language to `vhdl` (or leave `auto` and rely on the extension) — the schema round-trips through `ProjectFileCodec`; the GHDL engine (§6) is what lints it.
 4. Set `Settings > Engines > Yosys check` to **Custom** with a path that does not exist and run — both `yosys` and `cdc` show **Binary not available** (never Completed with 0 violations), and **Probe** reports a probe failure. Point it at a real `yosys` and **Probe** shows that binary's version. The CDC engine has no row of its own: it runs the binary the Yosys check row configures.
@@ -208,6 +208,9 @@ Enable `yosys` in a project's `enabledEngineIds`; run against the committed `eng
 11. Synchronizer shapes (issue #59). Run `cdc` on `test/fixtures/verilog/cdc/cdc_holes.sv` (`topModule: cdc_holes`), with either Yosys: exactly two findings, both `cdc/unsync-single-bit`, at lines 33 (`r4`, behind an enable and a synchronous reset) and 38 (`r5`, behind an enable); the two-flop chain with a synchronous reset (line 18) and the vector shifts with and without one (lines 24 and 28) are silent, and nothing is reported as a bus. The analysis sees through a `$mux` in front of a register when one of its data inputs is a constant or the register's own output and its output reaches only that register, keeping the select as a source; a stage is a bit of a register as well as a whole one. Then `test/fixtures/verilog/cdc/cdc_sync_negatives.sv` (`topModule: cdc_sync_negatives`): four `cdc/unsync-single-bit` findings, at lines 18, 25, 29 and 34 (a stage in use elsewhere, a shifted bit in use elsewhere, a crossing on a reset, a crossing on an enable). The table and the provenance are in `test/fixtures/verilog/cdc/PROVENANCE.md`.
 12. Finding positions in libraries (issue #53). A register whose Yosys `src` names a Python library (`site-packages`, `dist-packages`, the standard library's `python3.x` directory, a Windows Python's `Lib`) or a Yosys techmap library before a design file is reported at the design file; with only library spans it is reported at the run's fallback position, never at the library line.
 13. Gray-coded pointers and the per-bit bus (from 2.0), on the open-core build with no licence. Run `cdc` on `test/fixtures/verilog/cdc/gray_pointer_sync.v` (`topModule: gray_pointer_sync`): the 4-bit `wptr_gray` crossing goes through a two-flop chain per bit and nothing is reported (a gray-coded pointer, safe). Run it on `per_bit_sync_bus.v` (`topModule: per_bit_sync_bus`): the same structure on the binary 8-bit `data_a` is one `cdc/per-bit-sync-bus` error, and nothing else. Run it on `grayscale_unsync.v` (`topModule: grayscale_unsync`): the bus is named `grayscale_pix`, `gray` is not a whole word in it, and it is one `cdc/unsync-multi-bit` error.
+14. Mixed-domain logic, logic before a synchronizer, strict mode (issue #62, from 2.1). Run `cdc` on `test/fixtures/verilog/cdc/cdc_pins.sv` (`topModule: cdc_pins`), with either Yosys: `cdc/unsync-single-bit` at lines 23, 27, 32 and 57 (a crossing into D, the enable, the synchronous reset, and a marked single flop in use); one `cdc/mixed-domain-logic` error at line 37 (`r4`: logic mixing `clk_a` and `clk_c`, both sources named, one finding for the two crossings) and one at line 41 (`r5`: `clk_a` mixed with the flop's own `clk_b`); one `cdc/logic-before-sync` warning at line 45 (`r6`: an inverter before a two-flop chain, `capture_logic: inverter`); lines 49 and 53 (two-flop synchronizers, with and without `ASYNC_REG`) are silent. The summary adds "Findings by rule: 4 cdc/unsync-single-bit, 2 cdc/mixed-domain-logic, 1 cdc/logic-before-sync." Run it again with `--cdc-strict` (or `"perEngineOptions": {"cdc": {"strict": true}}`): line 45 becomes an error, line 53 adds one `cdc/missing-async-reg` warning naming `s8a` and `s8b`, line 49 stays silent, and the summary ends "Strict mode was on." A design with no 2.1 finding keeps the 2.0 summary sentence, so a baseline frozen before 2.1 still matches it. Line 41 was `cdc/unsync-single-bit` in 2.0: a crossing through logic that also reads another domain, the flop's own included, is now `cdc/mixed-domain-logic`, so a 2.0 baseline or rule waiver on such a flop reports it as new until refreshed.
+15. Reconvergence (issue #62, from 2.1). Run `cdc` on `test/fixtures/verilog/cdc/cdc_reconv_bus.sv` (`topModule: cdc_reconv_bus`): exactly two findings, `cdc/per-bit-sync-bus` at line 24 (a binary counter synchronized bit by bit) and one `cdc/reconvergence` warning at line 35 naming `x_a` and `y_a`, `clk_a` and `clk_b`, with both synchronizers' first stages (line 34) as related locations and `merge_key` `reconvergence/reg:cdc_reconv_bus.q[2]`. The Gray counter (line 29) and the second synchronizer of `x_a` (line 39) are silent. The expected answers for both files are in `test/fixtures/verilog/cdc/PROVENANCE.md`.
+16. Asynchronous top-level inputs (issue #66, from 2.1). Run `cdc` on `test/fixtures/verilog/cdc/cdc_async_input.sv` (`topModule: cdc_async_uart`), with either Yosys: one `cdc/mixed-domain-logic` error at line 20 (`u1a`: the loopback multiplexer mixes `async:rx` with `clk`) and one `cdc/logic-before-sync` warning at line 24 (`u2a`: an inverter before the synchronizer of `rx2`); line 28 (`rx3` straight into a two-flop synchronizer) is silent. The summary reads 1 clock domain (`clk`), 3 crossings, 2 unsafe, and "Top-level inputs: 3 asynchronous (`rx`, `rx2` and `rx3`, inferred from a synchronizer), 1 treated as synchronous to the flops that sample it." With `--cdc-strict`, line 24 is an error and line 28 adds `cdc/missing-async-reg`. Add an XDC to the project with `create_clock -period 10 -name clk [get_ports clk]` and `set_input_delay -clock clk 1 [get_ports rx3]`: 2 crossings, and the summary says 2 treated as synchronous "(1 by set_input_delay)". Then `test/fixtures/verilog/cdc/cdc_sync_inputs.sv` (`topModule: cdc_sync_inputs`): clean, the 2.0 summary word for word and the `only 1 clock domain(s) found` note. With an XDC holding `set_input_delay -clock clk 1 [all_inputs]` it is still clean and the summary is still the 2.0 sentence word for word (`raw.inputs` says `constraint` for each input). Run it with `--cdc-async-input en` (or `"perEngineOptions": {"cdc": {"asyncInputs": ["en"]}}`): `cdc/unsync-single-bit` at lines 12 and 15, `src_domain` `async:en`. With `--cdc-async-input nope`: clean, and a `cdc/analysis-note` saying `nope` matches no top-level input. In Pro, `async_inputs: [en]` in a `cdc.yaml` beside the sources does the same as the option; below Pro it is withheld.
 
 ### 5.4 Tier-gate scenarios
 
@@ -228,6 +231,12 @@ Open Core — no gating.
 | Synchronizer shapes live, with the Yosys on PATH and (tag `oss-cad-live`) with yosys-slang | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_sync_shapes_live_test.dart` |
 | Gray-coded pointers and the per-bit bus, with no licence: the gray FIFO pointer is a safe crossing, the binary bus is `cdc/per-bit-sync-bus`, a `grayscale` name is not recognised | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_gray_and_per_bit_test.dart`, `test/fixtures/verilog/cdc/gray_pointer_sync.v`, `test/fixtures/verilog/cdc/per_bit_sync_bus.v`, `test/fixtures/verilog/cdc/grayscale_unsync.v` |
 | Library `src` spans are never a finding's position (issue #53) | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_source_span_test.dart` |
+| From 2.1 (issue #62): mixed-domain logic, logic before a synchronizer (inverter and gates), `ASYNC_REG` stages (every stage of a multi-flop chain), declared intent, reconvergence, from both frontends' netlists, and the note when a reconvergence walk hits its bound (hand-built netlists); the engine's rules, severities, strict mode, merge keys and summary counts | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_pins_analysis_test.dart`, `test/services/engines/cdc/cdc_pins_engine_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
+| From 2.1: the same fixtures live, with the Yosys on PATH and (tag `oss-cad-live`) with yosys-slang | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_pins_live_test.dart` |
+| From 2.1 (issue #67): a crossing captured inside an instance keys on the module that declares the register (`crossing/reg:sync2.s1`), from the `$scopeinfo` cells the reader keeps; every instance of a module the same key; a `$paramod` copy by its exact Yosys name; a module name no translation was tested for, no key; mutation proof | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_instance_merge_key_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
+| From 2.1 (issue #67): the same designs with the CDC and checkrtl engines and the real plugin, one row per CDC crossing naming checkrtl (tag `oss-cad-live`) | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/checkrtl/checkrtl_live_test.dart` |
+| From 2.1: `--cdc-strict` parses and sets `perEngineOptions.cdc.strict` for the run | `[Coverage: UNIT]` | `test/core/cli/cli_args_parser_test.dart`, `test/services/headless/headless_runner_test.dart` |
+| From 2.1 (issue #66): top-level inputs declared (`asyncInputs`, `--cdc-async-input`), declared synchronous by `set_input_delay -clock` (indexes by the declared range), inferred only when every sampler is a synchronizer's first stage (an input delay line beside a synchronous use, or an input on an enable, stays synchronous), or synchronous; one source and domain per bit; the resolvers; the summary sentence and `raw.inputs`; from both frontends' netlists and hand-built ones | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_async_input_engine_test.dart`, `test/services/engines/cdc/cdc_async_input_analysis_test.dart`, `test/core/cli/cli_args_parser_test.dart`, `test/services/headless/headless_runner_test.dart`, `test/services/engines/cdc/cdc_netlist_reader_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
 | Yosys canned-output → golden SARIF | `[Coverage: GOLDEN]` | `engine_golden_test.dart` + `test/fixtures/engines/yosys/generated/**` |
 | GHDL availability probe (bundled → PATH → null) | `[Coverage: UNIT]` | `test/services/engines/ghdl/ghdl_availability_service_test.dart` |
 | Mixed-language schema round-trip (`ProjectSourceFileLanguage`, auto-detect) | `[Coverage: UNIT]` | `test/services/project/project_file_codec_test.dart` |
@@ -304,7 +313,7 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 - Below the subtitle: "Recent projects" heading; if no projects have been opened, the placeholder "No recent projects" renders. Open a project (picker or command line), close its tab, quit and relaunch: the project is listed first, and clicking it reopens it. An entry whose file has been deleted is removed from the list when clicked, with an error toast naming the file. An entry whose project file has been moved or deleted is shown greyed, with the line "Project file not found" and a "not available" icon, before it is clicked. Every row has a trailing X button ("Remove from Recent Projects") that drops that entry only. `File > Clear Recent Projects` (also in the command palette, no shortcut) empties the list and shows "Recent projects cleared."; the list stays empty after a relaunch, and a project opened afterwards is listed again. The list is the suite's shared Recent list (`CruxRecentList`, in `lib/features/workspace/providers/recent_lists.dart`) under the same preference key as before, so a list saved by an earlier release is still read. `[Coverage: UNIT]` (`test/features/workspace/services/open_project_in_workspace_test.dart`, `test/features/workspace/widgets/workspace_root_test.dart`; the list's own behaviour is the shared suite's, `crux-shared/packages/crux_workspace/test/recent/`) + `[Coverage: WIDGET]` (`test/features/workspace/widgets/empty_canvas_content_test.dart`, `test/features/workspace/widgets/viewer_scaffold_test.dart`) + `[Coverage: MANUAL]` (the menu entry and the relaunch).
 - No "Recent workspaces" section is shown: LintCrux keeps no recent-workspaces list, so the welcome screen offers none.
 - Four primary buttons: **Open Project…** (filled), **Open Workspace…** (outlined), **Open Session…** (outlined), **New Project…** (outlined).
-- Toolbar / status bar / menu bar / settings are reachable without opening a project.
+- Toolbar / status bar / menu bar / settings are reachable without opening a project. The status bar under the empty canvas says "No project open".
 - Locale sweep: switch to zh_CN / ja / ko via system locale or build-flag — every label renders in the chosen locale.
 
 **Edge cases:**
@@ -346,7 +355,12 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 
 **Expected:**
 - **View → Split Pane Right** (or `Cmd/Ctrl+\`) creates a second pane; the active tab moves into the new pane.
+- The tab bar ends with a **Split Pane Right** button (the vertical-split glyph; hover shows "Split Pane Right" and the shortcut) while one pane holds two or more tabs. Clicking it does what the menu item does. It is absent with one tab and once the window is split; there is exactly one, even after switching through every tab.
+- The divider between the panes drags: each pane keeps at least 240 points, the pointer shows the resize cursor, and a double-click on the divider restores the even split. Quit and relaunch: the panes come back at the dragged width. Close a pane and split again: the new split starts even.
+- Tab through the window with both panes showing a project: each pane's "Filter by rule or message…" field is reached once. The divider is not a Tab stop.
 - Each pane has its own tab bar filtered to its own tabs.
+- Each pane has its own status bar along its bottom edge, as in WaveCrux, NetCrux and SimCrux: the pane's tab's project file as a bare file name (for example `b.lintcrux`, no label before it) and that tab's own tally (`N total · E errors · W warnings · n notes · M waived`). Run the engines in one pane only: only that pane's bar shows the spinner and changes its counts. There is no window-wide bar below the panes.
+- Press F6 repeatedly: focus visits the toolbar, the docks of both panes, then the left pane's status bar, then the right pane's, when a bar holds a control (the EDU chip under an educational licence, a Pro extension). Shift+F6 goes the other way.
 - Cross-pane tab drag — drag tab from pane 1's tab bar onto pane 2's tab bar — moves the tab.
 - The non-active pane shows a subtle border accent indicating it's not active; clicking inside it focuses it.
 - **View → Close Pane** closes the active pane and merges its tabs into the surviving pane.
@@ -356,7 +370,7 @@ The violation-table row's right-click / long-press context menu (the seam the Pr
 - Closing the last tab in a non-active pane auto-collapses to single-pane.
 - Phone-width / phone-landscape device classes do not render split-pane (LintCrux is desktop-only, so this is a structural floor).
 
-**Automation status:** split-pane affordances rely on `crux_workspace`'s own widget tests. The mutation contract (split creates a second pane, `moveTabToPane` reassigns tabs, an emptied pane collapses back to single-pane) is covered end-to-end on a live macOS build by `integration_test/workspace/split_pane_test.dart`. Interactive drag-and-drop UX is manual.
+**Automation status:** split-pane affordances rely on `crux_workspace`'s own widget tests. One status bar per tab (two panes split, two bars with their own file and counts; a kept-alive tab's bar offstage; no tab container mounted twice; the idle bar on the empty canvas; the F6 order) is covered by `test/features/workspace/widgets/per_tab_status_bar_test.dart`. The mutation contract (split creates a second pane, `moveTabToPane` reassigns tabs, an emptied pane collapses back to single-pane) is covered end-to-end on a live macOS build by `integration_test/workspace/split_pane_test.dart`. Interactive drag-and-drop UX is manual.
 
 ### 6.5.4 Workspace auto-save and restore
 
@@ -1099,7 +1113,7 @@ Switch the active locale through Settings → Application → Language to each o
 
 #### 9.5 OS high-contrast accessibility themes
 
-Distinct from the `high-contrast-dark` **preset** above (a user-chosen `crux_theme` preset): the root `MaterialApp` now also wires `highContrastTheme` / `highContrastDarkTheme` (`LintcruxTheme.highContrastLight()` / `highContrastDark()`, the brand seed at Material 3 `contrastLevel: 1.0`), so LintCrux honors the **OS** "increase contrast" accessibility setting — parity with WaveCrux's `app.dart`.
+Distinct from the `high-contrast-dark` **preset** above (a user-chosen `crux_theme` preset): the root `MaterialApp` now also wires `highContrastTheme` / `highContrastDarkTheme` (`LintcruxTheme.highContrastLight()` / `highContrastDark()`, the brand seed through `crux_theme`'s `cruxHighContrastColorScheme`: Material 3's maximum-contrast scheme with opaque white or black borders, the scheme every product uses), so LintCrux honors the **OS** "increase contrast" accessibility setting — parity with WaveCrux's `app.dart`.
 
 1. macOS: System Settings → Accessibility → Display → **Increase contrast** ON (Windows/Linux: the equivalent high-contrast toggle). **Expected:** LintCrux chrome shifts to the higher-contrast palette without the user changing any in-app preset.
 2. Toggle the OS setting OFF. **Expected:** chrome returns to the standard palette. The in-app preset selection is independent and unchanged throughout.
@@ -1118,6 +1132,7 @@ Distinct from the `high-contrast-dark` **preset** above (a user-chosen `crux_the
 |---|---|---|
 | `applyChromeTokens` / `themeModeFromBrightness` | `crux_theme/test/chrome_theme_data_test.dart` | **AUTOMATED** |
 | High-contrast themes built + wired into `MaterialApp` | `test/core/theme/lintcrux_theme_test.dart` + `test/widget_test.dart` | **AUTOMATED** (OS toggle response itself is **MANUAL** — OS-level) |
+| High-contrast contrast ratios (text 7:1, borders 3:1, WCAG 2.1) | `test/core/theme/high_contrast_scheme_test.dart` | **AUTOMATED** |
 | `LintcruxCruxColorThemeNotifier.activate` persists | Pending | **HYBRID** |
 | Brightness toggle from preset selection | **MANUAL** — visual |
 | Chrome token override visible in chrome | **MANUAL** — visual |
@@ -1420,7 +1435,10 @@ replaced the old Material `showAboutDialog` stub.
   Architecture / Flutter / Dart, resolved from `package_info_plus` via
   `aboutBuildInfoProvider`.
 - **Branding banner** — Ferrite Engineering square logo + company tagline +
-  copyright, pinned to the bottom.
+  copyright, pinned to the bottom. The logo is the copy `crux_about_dialog`
+  ships, loaded by its package-qualified key, so it shows in every build; an
+  empty box there is a defect (`test/core/app_info/about_logo_asset_test.dart`
+  loads the key from the bundle).
 - **Action buttons** — in order: Visit Website, Documentation, Submit Issue…,
   Check for Updates, Privacy Policy, Terms of Service, **Acknowledgments**
   (opens Flutter's license page over the dialog: every dependency's license,
@@ -1681,7 +1699,7 @@ path. The manifest shape (only `version` is required):
 **Manual check — failure**
 
 1. Point the manifest URL at an unreachable host, or serve a 500.
-2. Run the manual check. A single non-fatal *"Couldn't check for updates."*
+2. Run the manual check. A single non-fatal *"Could not check for updates."*
    snackbar appears. No banner. Nothing else in the app is affected — open a
    project and run engines to confirm.
 
@@ -2199,9 +2217,21 @@ convenience, the code is the contract.
       migrated, and it gates exactly as before;
     - **a baseline set by LintCrux 1.2 on a design with CDC findings**
       (their 1.2 messages had em dashes; 2.0 reworded them) → still
-      `0 new`, exit `0`. Automated in
+      `0 new`, exit `0`, except where 2.1 finds a crossing from a
+      top-level input (issue #66): the fixture's `sync2` run, a
+      synchronizer analysed as the top, has one new `cdc/summary` and its
+      old summary and `only 1 clock domain(s)` note resolved. Automated in
       `test/services/baseline/baseline_1_2_compatibility_test.dart`
-      against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`.
+      against `test/fixtures/baseline/lintcrux-1.2-cdc-baseline.json`;
+    - **a baseline set by LintCrux 2.0 on a design with a Yosys logic loop
+      or latch** (2.0 filed them under `<yosys>` or `<module:name>`; 2.1
+      puts them at their RTL line) → still `0 new`, exit `0`, and the
+      Only new view hides them. Automated in
+      `test/headless/yosys_locations_doors_test.dart` with a 2.0-shaped
+      baseline over the `loop_and_latch` case, and in
+      `test/services/baseline/baseline_filter_test.dart`. Bookmarks and
+      managed waivers recorded against those synthetic paths are not
+      carried over.
 14a. **`lintcrux baseline set` and `baseline clear`.** No licence file
     anywhere. `lintcrux baseline set project.lintcrux` prints the run, then
     `lintcrux: froze N violation(s) into <project>/.lintcrux-baseline.json`,
@@ -2217,6 +2247,17 @@ convenience, the code is the contract.
     other engines still lint it. A list that names every source makes the
     svlint run fail (exit `3`) rather than report a clean run. Automated in
     `test/services/engines/svlint/svlint_engine_test.dart`.
+14c. **svlint parse limitation.** A project with svlint, Verilator and
+    slang, and one source holding `if (!(W inside {2, 4}))` in a generate
+    block (svlint 0.9.5 cannot parse it). Expected: the svlint finding on
+    that file is a note, rule `svlint/parse-limitation`, message
+    `svlint could not parse this file, so svlint did not lint it; slang and
+    verilator parsed it without a syntax error`, and `engine_runs` shows
+    svlint `completed`. Add a real syntax error to the file: every engine
+    rejects it and svlint's finding is `svlint/parse_error`, an error.
+    Run with svlint alone: `svlint/parse_error`. Automated, on recorded
+    output of those binaries, in
+    `test/services/headless/svlint_parse_limitation_headless_test.dart`.
 15. **Corrupt baseline.** Truncate `.lintcrux-baseline.json`. Expected:
     exit `3`, not a silent pass. A gate that cannot read its baseline
     must not wave the build through.
@@ -2511,6 +2552,53 @@ open-core build restores nothing after deleting
 | The on-disk paths are the ones documented in §20.1 | **No** | Manual — verified by inspection on macOS 2026-07-21 |
 | Symlink / case folding on a real Windows or case-sensitive-macOS volume | **No** | Manual, per platform |
 
+### 20.8 A second launch on Windows and Linux hands its files to the running app
+
+**What it does.** Windows and Linux start a new LintCrux process for every
+file a file manager opens. A launch whose arguments are all files hands them
+to the LintCrux already running and quits before a window appears; the
+running LintCrux opens them as a macOS double-click does (§6.5, the
+incoming-file path) and comes to the front. A launch with any option, or with
+nothing to open, opens its own window as before. macOS needs none of this:
+the system hands the file to the running app.
+
+**Steps (Windows, then Linux; release build, Open Core and Pro).**
+
+1. Start LintCrux. Then, from a terminal, run `lintcrux <dir>/top.lintcrux`
+   with an existing project. → No second window; the project opens in a new
+   tab of the running window, which comes forward. The terminal command
+   exits with status 0 at once.
+2. Double-click a `.sv` file in the file manager (LintCrux chosen as its
+   handler) with a project open. → The source is added to the active project
+   in the running window, exactly as File > Open Source Files does.
+3. Run `lintcrux team.lintcrux-workspace review.lintcrux-session` with a
+   relative path from the files' directory. → Both open in the running
+   window, workspace first.
+4. Run `lintcrux --no-restore top.lintcrux`. → A second window opens, as
+   before: a launch with an option is never handed over.
+5. Run `lintcrux` with no arguments. → A second window, as before.
+6. Run `lintcrux <dir>/missing.lintcrux`. → A second window opens and reports
+   the missing project, as a first launch does.
+7. Quit the running LintCrux from its menu, then run step 1 again. → A fresh
+   window opens with the project: the claim was released on exit.
+8. With the Open Core and the Pro build both installed, run the Pro, then
+   `lintcrux top.lintcrux` with the Open Core binary. → The Open Core opens
+   its own window: the two builds keep separate claims, as they keep separate
+   settings.
+
+**Automation Assessment.**
+
+| Check | Automatable? | How |
+|---|---|---|
+| Which launches hand over (files only; any option, `--`, an empty argument, or no argument hands nothing over); relative paths made absolute | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
+| A delivered launch ends from `bootstrap` with status 0 before `runApp`; the running instance receives the files | **Yes** | same file, over a real claim in a private directory |
+| A missing file, a `.f` filelist and a stranger are refused by the file policy; the launch runs on its own | **Yes** | same file |
+| A link or an activation request opens nothing (mutation-proved) | **Yes** | same file and `test/features/workspace/single_instance_open_test.dart` |
+| Handed-over files open by kind, in order, through the incoming-file path; each finishes opening before the next starts, so a workspace never replaces a tab a later file added; a failed open is reported and the next file still opens (mutation-proved); a file LintCrux does not open shows the existing refusal; files handed over during startup wait | **Yes** | `test/features/workspace/single_instance_open_test.dart` |
+| Only the running instance's claim routes deliveries into the app's incoming files; a delivered or standalone launch, or no claim, adds no override | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
+| An exit request releases the claim | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
+| The window comes forward; real double-clicks; two installed builds | **No** | Manual, steps 1 to 8 above, on Windows and on Linux |
+
 ---
 
 ## 21. Verible rule profiles — the lowRISC / OpenTitan style guide
@@ -2734,8 +2822,9 @@ ship free; this is a distribution surface, not a monetization one.
 What a screen reader announces as keyboard focus moves, and how far the
 keyboard alone gets a user. The workspace screen, the imported-report viewer
 and the web viewer are each divided into keyboard regions — toolbar or app
-bar, the four IDE panes, the status bar, and on the workspace screen the
-start canvas — and **F6** / **Shift+F6** jump between them; with focus in a
+bar, the four IDE panes, the status bar (on the workspace screen one per
+tab, at the bottom of its pane), and on the workspace screen the start
+canvas — and **F6** / **Shift+F6** jump between them; with focus in a
 side or bottom pane, **Ctrl+Shift+Arrow** (**Cmd+Shift+Arrow** on macOS)
 resizes it. At launch focus lands on the start canvas's **Open Project…**
 button, so a screen reader has something to say. Focus that falls out of
@@ -2770,7 +2859,7 @@ report; one with many violations across several engines exercises the most.
 2. Press Tab through the start screen: every stop is announced with a name,
    and Tab returns to Open Project… after the toolbar.
 3. Press F6 repeatedly: focus moves between the toolbar and the start canvas
-   (and the status bar when it holds a control).
+   (and the idle status bar under it when it holds a control).
 4. Import the SARIF report (toolbar or start canvas). In the viewer, press
    Tab from **Import another…**: the rule browser costs one stop for the
    list (plus its documentation link), not one per rule.
@@ -2827,7 +2916,7 @@ Open Core — no gating, identical under both `kBetaPeriod` values.
 
 ---
 
-## 24. Pin-constraint rules (`constraints` engine)
+## 24. Constraint rules (`constraints` engine)
 
 ### 24.1 What it does (plain language)
 
@@ -2845,6 +2934,56 @@ readers accept. Six rules: `constraints/unknown-port`,
 `constraint-file-unreadable`), each carrying the analysis-failed marker so
 the headless binary exits `3`. A project with no constraint files runs the
 engine as a no-op: no findings, no Yosys.
+
+From 2.1 it also reads GateMate `.ccf` pin files (as nextpnr-himbaechel's
+`GateMateCCFReader` does) and the Tcl timing formats `.sdc` and `.xdc`
+through a Tcl subset reader: `create_clock`, `create_generated_clock`,
+`set_clock_groups`, `set_false_path`, `set_max_delay`, `set_min_delay`,
+`set_multicycle_path`, `set_input_delay`, `set_output_delay`,
+`set_case_analysis` and `set_property`, with the queries `get_ports`,
+`get_pins`, `get_nets`, `get_cells`, `get_clocks` (`-hierarchical`,
+wildcards, `-regexp`, `-nocase`, `-filter`, `-of_objects`), `all_inputs`,
+`all_outputs`, `all_clocks`, `all_registers` and `remove_from_collection`.
+Any other statement is one `constraints/unparsed-line`. An XDC
+`PACKAGE_PIN` joins the pin checks. Four more rules:
+`constraints/object-not-found` (a net, cell, pin or port query, or a bare
+name, that matches nothing), `constraints/unknown-clock` (a clock no
+`create_clock` or `create_generated_clock` declares, a note; a clock an
+MMCM or PLL derives is known by the names the clock checks give it, below,
+when they read the flattened design, and gets the note only when they
+could not),
+`constraints/missing-io-delay` (one note listing the ports with no I/O
+delay) and `constraints/combinational-loop` (a loop named by its nets). The
+last two need an SDC or XDC file in the run.
+
+With an SDC or XDC file in the run, the clock coverage checks (2.1) read the
+design flattened, as CDC elaborates it, and report at the RTL line of the
+register, multiplexer or primitive: `constraints/no-clock` (a register no
+declared or generated clock reaches, one finding per set of sources, naming
+the port, register output or black box its clock comes from),
+`constraints/undriven-clock` (a register whose clock net nothing drives, an
+error), `constraints/clock-mux-in-fabric` (a multiplexer in logic between
+two clocks; its select is named as the select, never as a clock),
+`constraints/clock-mux-unclocked-input` (an input of a BUFGMUX or BUFGCTRL no
+clock reaches), `constraints/clock-mux-unconstrained` (a BUFGMUX or BUFGCTRL
+between two clocks with neither one generated clock per input, related, nor
+a clock group or false paths both ways between the input clocks) and
+`constraints/multiple-clocks` (a clock pin two unrelated clocks reach, when
+no multiplexer finding covers it). `constraints/clock-coverage-incomplete` is
+a note. For a clock source or generated clock target given by a `-filter` or
+`-of_objects` LintCrux cannot resolve, only the fabric multiplexer and the
+undriven clock were checked. For a clock group or clock-to-clock false path
+it cannot resolve to clocks (the same queries, a name that matches no clock
+it knows, or a name two derived clocks share), every check ran except the
+ones that need relations: `multiple-clocks`, `clock-mux-unconstrained` and
+the fabric multiplexer's advice about the constraints. A design whose clock
+tree passes the walk limit (`kMaxClockWalkSteps`) gets the note alone.
+Vendor primitives are black boxes; the clock checks know the clock
+pins of the Xilinx clock buffers, multiplexers, MMCMs and PLLs that
+`kXilinxClockPrimitives` lists, and a clock stops at any other black box.
+When the checkrtl engine runs too, it gets each `.sdc` file of the project as
+`-sdc` (never an `.xdc`), and a clock both engines find undeclared is one
+finding (`merge_key` `unconstrained/clock:<net>`).
 
 ### 24.2 Setup
 
@@ -2870,16 +3009,55 @@ nextpnr does with the file: error, warning or silence).
    Gowin cases report it too even though nextpnr accepts those files
    silently (see each `PROVENANCE.md`).
 4. `--constraints` with no top module exits `3` and names
-   `constraints/no-top-module`; with an extension that is none of the three
-   it exits `64`; with a path that does not exist it exits `64`.
+   `constraints/no-top-module`; with an extension that is none of the six
+   (`.pcf`, `.lpf`, `.cst`, `.ccf`, `.sdc`, `.xdc`) it exits `64`; with a
+   path that does not exist it exits `64`.
 5. A `.lintcrux` with `constraintFiles` lists them under **Constraint
    files** in the Sources panel, below the sources; the remove button asks
    for confirmation, rewrites the project file (paths stay relative) and
    re-runs.
-6. An EDAM file with `file_type: PCF`, `LPF` or `CST` imports those files
-   into `constraintFiles`, not into the sources.
+6. An EDAM file with `file_type: PCF`, `LPF`, `CST`, `CCF`, `SDC` or `xdc`
+   imports those files into `constraintFiles`, not into the sources.
 7. Nothing in the Sources panel adds a constraint file: that is a design
    decision, not an omission.
+8. An XDC with `set_false_path -to [get_cells sync_reg*]`, where the
+   registers sit inside an instance, reports `constraints/object-not-found`:
+   without `-hierarchical` the query looks at the top only, as Vivado's does.
+   The same with `-hierarchical` reports nothing.
+9. An SDC that gives `set_input_delay` to some inputs reports one
+   `constraints/missing-io-delay` note on line 1 naming the others; a clock's
+   source port and a port a `set_false_path` names are not listed.
+10. A design with `assign a = en & b; assign b = ~a;` and any SDC or XDC
+    reports `constraints/combinational-loop` on the line of the first cell,
+    naming `a` and `b`.
+11. An XDC line `set_clock_uncertainty 0.2 [get_clocks sys]` reports
+    `constraints/unparsed-line` naming the command; nothing of it is
+    checked.
+12. `lintcrux xilinx_bb.v i60_clocks.sv --top i60_clocks --constraints
+    i60_clocks.sdc` on `test/fixtures/constraints_clocks/` reports
+    `constraints/undriven-clock` on line 14 (`nclk`), `constraints/no-clock`
+    on line 17 (port `clk_c`), `constraints/clock-mux-unclocked-input` on
+    line 21 (input I1 of `u_bufgmux`, `mii_clk`),
+    `constraints/clock-mux-in-fabric` on line 27 (between `clk_a` and
+    `clk_b` on `sel`), `constraints/unknown-port` on line 4 of the SDC, the
+    `constraints/missing-io-delay` note, and nothing on lines 31 and 32.
+13. `lintcrux xilinx_bb.v mii_clocks.sv --top mii_clocks --constraints
+    mii_clocks.xdc` reports one `constraints/clock-mux-unclocked-input` per
+    MII TX clock pin (two on line 17, two on line 18), none for the BUFGMUX
+    behind them, `constraints/clock-mux-unconstrained` on line 25 and the
+    `constraints/missing-io-delay` note;
+    adding `set_clock_groups -physically_exclusive -group clk_125 -group
+    clk_25` to the XDC removes the last one.
+14. The same i60 run with `--engine constraints --engine checkrtl` and a
+    checkrtl plugin shows `clk_c`, `mii_clk` and `nclk` once each, kept from
+    `constraints` with checkrtl under **Reported by**; checkrtl's
+    `checkrtl/summary` lists the `sdc` rule.
+15. `lintcrux xilinx_mmcm_bb.v mmcm_clocks.sv --top mmcm_clocks
+    --constraints mmcm.xdc`, the XDC declaring `clk_in` and `clk_b` and
+    adding `set_clock_groups -logically_exclusive -group [get_clocks
+    clk_out1_clk_wiz_0] -group [get_clocks clk_out2_clk_wiz_0]`, reports
+    no `constraints/unknown-clock`: both are clocks the MMCM derives.
+    Spelling one `clk_out1_clk_wiz_O` reports one, on that line.
 
 ### 24.4 Edge cases
 
@@ -2898,6 +3076,52 @@ nextpnr does with the file: error, warning or silence).
 - No engine canary: LintCrux's CI installs `verilator` and `yosys` only, so
   nothing there runs nextpnr. What nextpnr does is recorded per case and
   re-captured with `tool/capture_constraint_fixtures.py --suite <dir>`.
+- SDC and XDC names are Vivado's: `/` between levels, a register's cell
+  `<net>_reg` (`<net>_reg[3]` for a bit), any common flip-flop pin on it.
+  A register copied to another net (`reg r; assign out = r;`) has a cell
+  under each name, `r_reg` and `out_reg`. A memory (`reg [7:0] mem [0:15]`)
+  is the cell `mem_reg`; its pieces (`mem_reg_0`, `mem_reg_0_15_0_5`) and
+  any pin of one are accepted. A bus pin of an instance takes the port's own
+  indexes (`input [8:1] d` gives `u_sub/d[1]` to `u_sub/d[8]`). Names a
+  synthesis tool adds (`clk_IBUF`, `_BUFG`, `_inst`, `_rep`, `_i_1`, `__0`)
+  are accepted, not reported.
+- `-nocase` matches ignoring case: `set_property PACKAGE_PIN E3
+  [get_ports -nocase CLK]` places `clk`.
+- A collection held in a variable (`set c [get_ports clk]`) is read where
+  it is used (`create_clock -period 10 $c` declares the clock `clk`).
+- A clock with no `-name` takes its first source's name. When that source
+  is a port wildcard (`[get_ports sys*]`), every port it matches is taken as
+  a possible clock name; when it is a pin or net wildcard, no clock is
+  reported as `constraints/unknown-clock` for that run.
+- Not judged, so never reported: a query with `-quiet` or `-of_objects`, a
+  `-filter` on a property other than `NAME` (and `DIRECTION` for ports), a
+  design with more than four million object names, and a `set_input_delay`
+  or `set_output_delay` on anything but ports (that direction's summary is
+  left out).
+- A timing-only XDC (no `PACKAGE_PIN`) and any SDC are not pin files: they
+  never report `constraints/unconstrained-port`.
+- A loop through a module boundary is not found: the loop check is per
+  module. The Yosys check engine's `yosys/logic-loop` names the module only.
+- Clock checks: a clock goes through combinational logic, as a timing tool
+  propagates it through a LUT, and stops at a register: a divided clock is
+  `constraints/no-clock` naming the register until a
+  `create_generated_clock` on `<net>_reg/Q` (or the net) declares it. A
+  clock declared on a point replaces what reaches that point, so one
+  generated clock per BUFGMUX input on its `O` pin, in a
+  `set_clock_groups -physically_exclusive`, is all the multiplexer needs.
+  False paths relate two clocks only in both directions. An MMCM or PLL
+  output carries a clock derived from its input, named as Vivado names it,
+  after the net on the output pin (`clk_out1_clk_wiz_0`), which a clock
+  group or false path may also write as `<cell>/<pin>`
+  (`u_wiz/u_mmcm/CLKOUT0`); `get_clocks -include_generated_clocks clk_in`
+  adds the clocks derived and generated from `clk_in`. A BUFR, BUFGCE_DIV or
+  any other black box stops a clock.
+- A clock gated in logic is followed back through the input that carries a
+  clock only, so a multiplexer on the enable side
+  (`clk & (mode ? en_a : en_b)`) is not a clock multiplexer. When no input
+  of the gate carries a declared clock, every input is followed.
+- A multiplexer behind one with an unclocked input is not reported again,
+  and neither is a register behind it.
 
 ### 24.5 Tier-gate scenarios
 
@@ -2917,6 +3141,17 @@ Open Core, no gating: these are correctness checks. Identical under both
 | EDAM `PCF` / `LPF` / `CST` file types | `[Coverage: UNIT]` | `test/services/import/edam_reader_test.dart` |
 | `--constraints`: unknown extension, missing file, no top module exits `3` | `[Coverage: UNIT]` | `test/core/cli/cli_args_parser_test.dart`, `test/services/headless/headless_runner_test.dart` |
 | Sources panel lists and removes constraint files | `[Coverage: WIDGET]` | `test/features/sources/sources_panel_test.dart` |
+| The Tcl subset reader: each command, each quoting form, unread statements, the MII/BUFGMUX case | `[Coverage: UNIT]` | `test/services/engines/constraints/tcl_constraint_reader_test.dart` |
+| The CCF reader | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_parsers_test.dart` |
+| Design object names, name matching, filters, the loop finder | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_design_test.dart` |
+| Object matching, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/constraint_object_matching_mutation_test.dart` |
+| An XDC over a real netlist: missing net, I/O delay summary, loop | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_tcl_live_test.dart` |
+| Clock coverage over recorded netlists: every case of the clock fixtures, groups, generated clocks, MMCM-derived clocks by Vivado name, by pin and with `-include_generated_clocks`, false paths, gated clocks, the unresolved note for sources and for relations, the walk limit | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_test.dart` |
+| Clock propagation, clock relation, the source kind (undriven or port), the clock multiplexer test, the clock path through a gate and the suppression behind an unclocked multiplexer, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_mutation_test.dart` |
+| The flattened second elaboration, at the RTL lines; `unknown-clock` knows the clocks an MMCM derives, by Vivado name and by pin, a misspelling is still reported, and with no flattened netlist read the note stays | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_engine_test.dart`, `test/services/engines/constraints/constraint_checks_test.dart` |
+| The clock fixtures over a real Yosys | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_clocks_live_test.dart` |
+| checkrtl gets the project SDC as `-sdc`; the unconstrained-clock merge key, mutation proof | `[Coverage: UNIT]` | `test/services/engines/checkrtl/checkrtl_engine_test.dart`, `test/services/engines/checkrtl/checkrtl_mapping_mutation_test.dart` |
+| checkrtl receives the SDC and an unconstrained clock shows once, real plugin | `[Coverage: UNIT]` (gated, `oss-cad-live`) | `test/services/engines/checkrtl/checkrtl_live_test.dart` |
 | Engine id in the telemetry vocabulary | `[Coverage: UNIT]` | `test/static/telemetry_catalog_conformance_test.dart` |
 | nextpnr's behaviour per case (error, warning or silence) | `[Coverage: MANUAL]` | each case's `PROVENANCE.md`; `tool/capture_constraint_fixtures.py` |
 
@@ -3053,6 +3288,86 @@ None. Open core and never gated.
 ### 26.6 Automation Assessment
 
 Fully automated except the editor hand-off.
+
+---
+
+## 27. Liberty library checks (`liberty` engine) and `liberty-diff` (from LintCrux 2.1)
+
+### 27.1 What it does (plain language)
+
+LintCrux checks Liberty (`.lib`) libraries: each file on its own (signal pins of a powered cell without a related power or ground pin, a related pin that names no power pin, a `function` that does not parse or names something the cell does not have, a cell declared twice), and the corners of one library against the first corner (pins, power pins and `dont_use` that differ, cells missing from a corner). The corners of a library are declared, never guessed from names: `--liberty` files (and a project's `libertyFiles`) are one library, and `--liberty-group NAME=FILE` (a project's `libertyGroups`) keeps several apart. `lintcrux liberty-diff <old> <new>` lists what changed between two releases of a library. Every finding cites a line of the `.lib` it is about.
+
+### 27.2 Setup
+
+The hand-written libraries in `test/fixtures/liberty/` (no vendor library); its `README.md` lists every finding each run must give.
+
+### 27.3 Step-by-step expected behavior
+
+- `lintcrux --liberty fx_tt.lib --liberty fx_ss.lib --liberty fx_ff.lib` (no design) reports exactly the 16 findings of the README, each at its `@`-marker line, and exits 0; `--exit-code` exits 1. `[Coverage: UNIT]` (`liberty_checks_test.dart`, `liberty_engine_test.dart`, `lintcrux_cli_liberty_test.dart`)
+- The same run with `fx_tt.lib` gzipped gives the same 16 at the `.gz` path. `[Coverage: UNIT]` (`liberty_checks_test.dart`)
+- `!(A&B)` in one corner and `!A+!B` in another is no finding; `TIEHI` and `TIELO` need only the rail their constant uses. `[Coverage: UNIT]` (`liberty_checks_mutation_test.dart` proves each decision is tested)
+- `--liberty banks/banks_tt.lib --liberty banks/banks_ss.lib` gives one `pin-mismatch-across-corners`, at the function of `Y[1]` declared inside `bus (Y)`, and nothing for the cells whose state is in an `ff_bank`, two `ff` groups or a `statetable`; `liberty-diff` of the same two lists that one function change. A bus member that only repeats its bus's direction, `clock` or function bit is no finding. `[Coverage: UNIT]` (`liberty_checks_test.dart`, `liberty_diff_test.dart`)
+- `--liberty storage/storage_tt.lib` gives one `function-unknown-name` for a misspelled state variable in a cell with two `ff` groups and one for a cell with an `ff_bank` and an `ff`, plus the `single-corner` note; the valid state variables of the bank and of the `ff` in one cell are no finding. `[Coverage: UNIT]` (`liberty_checks_test.dart`)
+- `--liberty-group std=std_tt.lib --liberty-group std=std_ss.lib --liberty-group macro=sram.lib` gives one `single-corner` note for `macro`; the same three as plain `--liberty` give one `group-mismatch`; a project with `libertyGroups` gives what the flags give. `[Coverage: UNIT]` (`lintcrux_cli_liberty_test.dart`)
+- In the desktop app, open a project that lists Liberty files: the Sources panel shows them in a "Liberty files" section, each once, with the remove button; Run All reports the `liberty/` findings in the table, the inspector shows the reference corner's line under related locations, and clicking a finding opens the `.lib` at its line. `[Coverage: UNIT]` (`sources_panel_test.dart`); `[Coverage: MANUAL]` the table, inspector and source preview.
+- `lintcrux liberty-diff test/fixtures/liberty/diff/old.lib test/fixtures/liberty/diff/new.lib` prints `test/fixtures/liberty/diff/expected.txt` under a header and exits 0; with `--json` the document's command is `liberty-diff`; with `--fail-on-change` it exits 1; two directories pair files by name and report the unpaired one. `[Coverage: UNIT]` (`liberty_diff_test.dart`, `liberty_diff_command_test.dart`)
+
+### 27.4 Edge cases
+
+- A file that cannot be read is `liberty/parse-failed`, its group is not compared, and the run exits 3, never clean. `liberty-diff` on it exits 65. `[Coverage: UNIT]`
+- `lintcrux --engine liberty` (or a project or mandate naming `liberty`) on a run that names no Liberty file leaves the engine out and says `engine "liberty" was selected but the run names no Liberty file`; with no other engine the run fails, never clean. `[Coverage: UNIT]` (`engine_run_planner_liberty_test.dart`, `lintcrux_cli_liberty_test.dart`)
+- `liberty-diff` of two directories whose Liberty files sit only in subdirectories (a PDK release) exits 65 (`input_error`, `liberty_diff.no_liberty_files`), with or without `--fail-on-change`; naming the subdirectories compares them. `[Coverage: UNIT]` (`liberty_diff_test.dart`, `liberty_diff_command_test.dart`)
+- A Liberty file that does not exist is a usage error (64) on the command line, and a failed load (3) when a project lists it. `[Coverage: UNIT]` (`lintcrux_cli_liberty_test.dart`)
+- Over MCP, a project naming a Liberty file outside the root is refused and nothing runs. `[Coverage: UNIT]` (`mcp_server_test.dart`)
+- Leakage is compared in watts: `1.5` at `1nW` and `1500` at `1pW` are equal; area is compared as written. `[Coverage: UNIT]` (`liberty_diff_test.dart`)
+- A large library (two corners of 6,000 cells, one gzipped) is checked within the bound in `liberty_checks_performance_test.dart`, which prints its time. `[Coverage: UNIT]`
+
+### 27.5 Tier-gate scenarios
+
+None. Open core and never gated.
+
+### 27.6 Automation Assessment
+
+Fully automated except the desktop table, inspector and source preview walk in 27.3.
+
+---
+
+## 28. Gate-level netlist checks (`gatelevel` engine, from LintCrux 2.1)
+
+### 28.1 What it does (plain language)
+
+Given a gate-level netlist and the Liberty files of its cells, LintCrux reports instances of cells that must not be used (`dont_use` in the library, or named in a project cell list such as sky130's `drc_exclude.cells`), cell inputs tied straight to a constant or to a supply net instead of through a tie cell, and cell inputs left floating. The netlist is read through Yosys over the Liberty cells; each finding sits at the instance's netlist line and names its flattened path. Multiply driven nets and inputs on an undriven wire come from the Yosys check, which now reads the same Liberty files, so they need the `yosys` engine in the run. The sources are read as the other Yosys engines read them (SystemVerilog through yosys-slang where the Yosys has it, VHDL lowered with ghdl), so an RTL project that names Liberty files gives no gate-level finding wherever Yosys elaborates it.
+
+### 28.2 Setup
+
+The hand-written netlists and cells in `test/fixtures/gate_level/` (no vendor library); its `README.md` lists every finding each run must give. Yosys on `PATH`.
+
+### 28.3 Step-by-step expected behavior
+
+- `lintcrux test/fixtures/gate_level/top.v --top top --liberty test/fixtures/gate_level/cells.lib --dont-use-list test/fixtures/gate_level/exclude.cells --supply-net VCCIO --tie-cell TIEBUF --engine gatelevel --json` reports exactly the README's 11 findings at their `top.v` lines and exits 0. `[Coverage: UNIT]` (`gate_level_engine_test.dart`, `gate_level_checks_test.dart`, `lintcrux_cli_gatelevel_test.dart`)
+- Without `--supply-net VCCIO`, `u_io` is not reported; without `--dont-use-list`, `u_lp` is not; without `--tie-cell TIEBUF`, `u_tiebuf` on `VPWR` is. `[Coverage: UNIT]` (`gate_level_checks_test.dart`)
+- `u_leaf.u_inv`, inside a submodule given `1'b0`, is reported under its flattened path at line 5; `u_en` on `VPWR_EN` is not (supply names match exactly); `u_fill` and `u_ant` are not (no output pin); `u_tied` behind `TIEHI` is not; `u_tiemux`, a tie cell by its constant function with its input tied to `1'b1`, is not. `[Coverage: UNIT]` (`gate_level_mutation_test.dart` and the flatten mutant in `gate_level_engine_test.dart` prove each decision is tested)
+- The same run with the default engines adds `yosys/undriven-wire` for `w` and `yosys/multiple-drivers` for `w_multi`, and no gate-level finding for them. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
+- In the desktop app, open a project with `top.v` as a source and `cells.lib` in `libertyFiles`, Run All: the `gatelevel/` findings appear in the table, and clicking one opens `top.v` at the instance. `[Coverage: MANUAL]`
+
+### 28.4 Edge cases
+
+- `powered.v`, which connects `VPWR` and `VGND`, gives one `gatelevel/powered-netlist` and the run exits 3, never clean. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
+- A cell no Liberty file declares, an unreadable Liberty file or cell list, or a dropped source is `gatelevel/elaboration-failed`, never a pass. `[Coverage: UNIT]` (`gate_level_engine_test.dart`)
+- An RTL project with `cells.lib`: a SystemVerilog package design read with yosys-slang, and a VHDL design lowered with ghdl, each give no `gatelevel` finding; without yosys-slang, a SystemVerilog design the built-in reader refuses is one `gatelevel/elaboration-failed` that says yosys-slang was missing. `[Coverage: UNIT]` (`gate_level_engine_reader_test.dart`, `gate_level_rtl_live_test.dart`, `engine_run_planner_gatelevel_test.dart`)
+- A `--dont-use-list` that does not exist is a usage error (64); a project listing a missing cell list fails to load (3). `[Coverage: UNIT]` (`lintcrux_cli_gatelevel_test.dart`)
+- `--engine gatelevel` with no Liberty file leaves the engine out with `engine "gatelevel" was selected but the run names no Liberty file`. `[Coverage: UNIT]` (`engine_run_planner_gatelevel_test.dart`, `lintcrux_cli_gatelevel_test.dart`)
+- Over MCP, a project naming a cell list outside the root is refused and nothing runs. `[Coverage: UNIT]` (`mcp_server_test.dart`)
+- With the lint cache on, editing a Liberty file changes the Yosys check's answer, and a run without Liberty files is never replayed to one with them. `[Coverage: UNIT]` (`yosys_liberty_cache_test.dart`, `cache_fingerprint_test.dart`)
+- A generated flat netlist of 1,000,000 cells is checked within the time and memory bounds in `gate_level_scale_test.dart`, which prints its numbers. `[Coverage: UNIT]`
+
+### 28.5 Tier-gate scenarios
+
+None. Open core and never gated.
+
+### 28.6 Automation Assessment
+
+Fully automated except the desktop table walk in 28.3.
 
 ---
 

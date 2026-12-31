@@ -1,0 +1,25 @@
+ Yosys 0.72+19 (git sha1 d7ebcc3a7, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)
+==== checkrtl report ====
+
+Clocks: 2 domains, 2 flip-flop bits
+  clk_a                        1 flip-flop bit (1 on the clock itself)
+  clk_b                        1 flip-flop bit (1 on the clock itself)
+
+Resets: 0 asynchronous, 0 synchronous
+  (no reset)                   2 flip-flop bits
+
+Violations: 1
+
+  cdc: a signal that crosses to another clock domain without a synchronizer
+    1. cdc_two_flop.q  [single_flop]  cdc_two_flop.v:10.17-10.18
+        register in clock clk_b captures a_q, from clock clk_a, with no synchronizer: its output
+        leaves the module
+        from a_q  cdc_two_flop.v:12.7-12.10
+
+Summary
+  rule           violations   waived
+  cdc                     1        0
+  total                   1        0
+  no violation of: cdcbus, cdcdup, clkdata, clkedge, clkgate, looppath, rdc, reconv, rstclk,
+  rstglitch, rstmix, rstsync
+==== end of checkrtl report ====

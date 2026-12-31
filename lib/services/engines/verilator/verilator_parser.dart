@@ -5,6 +5,18 @@ import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/engine_reported_path.dart';
+import 'package:lintcrux/services/engines/verilator/verilator_merge_keys.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
+
+/// The revision of what [VerilatorParser] builds from Verilator's output.
+///
+/// The lint-run cache stores the parsed violations and replays them as they
+/// were stored, so the revision is part of every Verilator cache key
+/// (`CacheFingerprint.parserRevisionOf`). Bump it whenever the parser's
+/// output for the same Verilator text changes. Revision 1 added the
+/// `merge_key` on `PROCASSINIT`: without it, an entry stored before would
+/// replay keyless findings and show each one beside the netlist engine's.
+const int kVerilatorParserRevision = 1;
 
 /// Parser for Verilator's `--lint-only` stderr output.
 ///
@@ -239,6 +251,10 @@ class _PendingViolation {
   }
 
   Violation build() {
+    final mergeKey = verilatorMergeKey(
+      rule: ruleId.substring(engineId.length + 1),
+      text: <String>[message, ...continuation].join('\n'),
+    );
     return Violation(
       engineId: engineId,
       ruleId: ruleId,
@@ -249,6 +265,7 @@ class _PendingViolation {
       raw: <String, dynamic>{
         if (continuation.isNotEmpty)
           'verilator.continuation': List<String>.from(continuation),
+        MergeKey.rawKey: ?mergeKey,
       },
     );
   }

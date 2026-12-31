@@ -1,0 +1,12 @@
+Top level design units:
+    b
+
+[
+  {
+    "severity": "error",
+    "message": "expected expression",
+    "code": "ExpectedExpression",
+    "location": "@ROOT@/b.sv:2:19"
+  }
+]
+Build failed: 1 error, 0 warnings

@@ -3,8 +3,8 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -17,6 +17,7 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/click_to_source_service.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
 
+import '../../../support/crux_finders.dart';
 import '../../../support/host_independent_editor_resolver.dart';
 
 class _Launcher implements EditorLauncher {
@@ -73,9 +74,9 @@ Future<_Launcher> _pump(
         locale: locale,
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: Scaffold(body: RohdDartSourceSection(violation: v)),
@@ -134,7 +135,7 @@ void main() {
   ) async {
     final launcher = await _pump(tester, _violation(source: _exact));
     final l10n = L10N.of(tester.element(find.byType(Scaffold)));
-    await tester.tap(find.text(l10n.inspectorDartSourceOpen));
+    await tester.tap(findCruxButton(l10n.inspectorDartSourceOpen));
     await tester.pump();
     await tester.pump();
     expect(launcher.launched, hasLength(1));

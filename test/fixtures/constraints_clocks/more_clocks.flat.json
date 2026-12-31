@@ -1,0 +1,440 @@
+{
+  "creator": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, AppleClang clang++ 21.0.0.21000334)",
+  "modules": {
+    "BUFG": {
+      "attributes": {
+        "blackbox": "00000000000000000000000000000001",
+        "src": "xilinx_clock_bb.v:8.1-9.10"
+      },
+      "ports": {
+        "I": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "O": {
+          "direction": "output",
+          "bits": [ 3 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "I": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "xilinx_clock_bb.v:8.20-8.21"
+          }
+        },
+        "O": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "xilinx_clock_bb.v:8.30-8.31"
+          }
+        }
+      }
+    },
+    "MMCME2_BASE": {
+      "attributes": {
+        "blackbox": "00000000000000000000000000000001",
+        "src": "xilinx_clock_bb.v:4.1-5.10"
+      },
+      "ports": {
+        "CLKIN1": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "CLKFBIN": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "CLKFBOUT": {
+          "direction": "output",
+          "bits": [ 4 ]
+        },
+        "CLKOUT0": {
+          "direction": "output",
+          "bits": [ 5 ]
+        }
+      },
+      "cells": {
+      },
+      "netnames": {
+        "CLKFBIN": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "xilinx_clock_bb.v:4.41-4.48"
+          }
+        },
+        "CLKFBOUT": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "xilinx_clock_bb.v:4.57-4.65"
+          }
+        },
+        "CLKIN1": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "xilinx_clock_bb.v:4.27-4.33"
+          }
+        },
+        "CLKOUT0": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "xilinx_clock_bb.v:4.74-4.81"
+          }
+        }
+      }
+    },
+    "more_clocks": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "more_clocks.sv:3.1-28.10"
+      },
+      "ports": {
+        "clk_a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "clk_in": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 5, 6, 7, 8 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 9, 10, 11, 12 ]
+        }
+      },
+      "cells": {
+        "$not$more_clocks.sv:17$4": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "more_clocks.sv:17.37-17.41"
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 13 ],
+            "Y": [ 14 ]
+          }
+        },
+        "$procdff$10": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:18.3-18.41"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 13 ],
+            "D": [ 6 ],
+            "Q": [ 10 ]
+          }
+        },
+        "$procdff$11": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:17.3-17.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 14 ],
+            "Q": [ 13 ]
+          }
+        },
+        "$procdff$12": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:13.3-13.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 15 ],
+            "D": [ 5 ],
+            "Q": [ 9 ]
+          }
+        },
+        "$procdff$8": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:27.3-27.43"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 3 ],
+            "D": [ 8 ],
+            "Q": [ 12 ]
+          }
+        },
+        "$procdff$9": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:24.3-24.42"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 16 ],
+            "D": [ 7 ],
+            "Q": [ 11 ]
+          }
+        },
+        "$xor$more_clocks.sv:12$1": {
+          "hide_name": 1,
+          "type": "$xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "more_clocks.sv:12.17-12.30"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 2 ],
+            "B": [ 3 ],
+            "Y": [ 15 ]
+          }
+        },
+        "u_bufg": {
+          "hide_name": 0,
+          "type": "BUFG",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:23.8-23.39"
+          },
+          "port_directions": {
+            "I": "input",
+            "O": "output"
+          },
+          "connections": {
+            "I": [ 17 ],
+            "O": [ 16 ]
+          }
+        },
+        "u_mmcm": {
+          "hide_name": 0,
+          "type": "MMCME2_BASE",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "more_clocks.sv:22.15-22.88"
+          },
+          "port_directions": {
+            "CLKFBIN": "input",
+            "CLKFBOUT": "output",
+            "CLKIN1": "input",
+            "CLKOUT0": "output"
+          },
+          "connections": {
+            "CLKFBIN": [ 18 ],
+            "CLKFBOUT": [ 18 ],
+            "CLKIN1": [ 4 ],
+            "CLKOUT0": [ 17 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\div[0:0]": {
+          "hide_name": 1,
+          "bits": [ 14 ],
+          "attributes": {
+            "src": "more_clocks.sv:17.3-17.42"
+          }
+        },
+        "$0\\q[0:0]": {
+          "hide_name": 1,
+          "bits": [ 5 ],
+          "attributes": {
+            "src": "more_clocks.sv:13.3-13.42"
+          }
+        },
+        "$0\\q[1:1]": {
+          "hide_name": 1,
+          "bits": [ 6 ],
+          "attributes": {
+            "src": "more_clocks.sv:18.3-18.41"
+          }
+        },
+        "$0\\q[2:2]": {
+          "hide_name": 1,
+          "bits": [ 7 ],
+          "attributes": {
+            "src": "more_clocks.sv:24.3-24.42"
+          }
+        },
+        "$0\\q[3:3]": {
+          "hide_name": 1,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "more_clocks.sv:27.3-27.43"
+          }
+        },
+        "$not$more_clocks.sv:17$4_Y": {
+          "hide_name": 1,
+          "bits": [ 14 ],
+          "attributes": {
+            "src": "more_clocks.sv:17.37-17.41"
+          }
+        },
+        "$xor$more_clocks.sv:12$1_Y": {
+          "hide_name": 1,
+          "bits": [ 15 ],
+          "attributes": {
+            "src": "more_clocks.sv:12.17-12.30"
+          }
+        },
+        "both": {
+          "hide_name": 0,
+          "bits": [ 15 ],
+          "attributes": {
+            "src": "more_clocks.sv:11.9-11.13"
+          }
+        },
+        "clk_a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "more_clocks.sv:4.24-4.29"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "more_clocks.sv:5.24-5.29"
+          }
+        },
+        "clk_in": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "src": "more_clocks.sv:6.24-6.30"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 5, 6, 7, 8 ],
+          "attributes": {
+            "src": "more_clocks.sv:7.24-7.25"
+          }
+        },
+        "div": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "src": "more_clocks.sv:16.9-16.12"
+          }
+        },
+        "fb": {
+          "hide_name": 0,
+          "bits": [ 18 ],
+          "attributes": {
+            "src": "more_clocks.sv:21.19-21.21"
+          }
+        },
+        "gclk": {
+          "hide_name": 0,
+          "bits": [ 16 ],
+          "attributes": {
+            "src": "more_clocks.sv:21.23-21.27"
+          }
+        },
+        "mmcm_out": {
+          "hide_name": 0,
+          "bits": [ 17 ],
+          "attributes": {
+            "src": "more_clocks.sv:21.9-21.17"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 9, 10, 11, 12 ],
+          "attributes": {
+            "src": "more_clocks.sv:8.24-8.25"
+          }
+        }
+      }
+    }
+  }
+}

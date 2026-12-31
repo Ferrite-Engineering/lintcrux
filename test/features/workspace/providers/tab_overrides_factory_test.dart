@@ -11,6 +11,7 @@ import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/features/issue_reporter/providers/issue_session_context.dart';
 import 'package:lintcrux/features/violations/providers/selected_violation_provider.dart';
+import 'package:lintcrux/features/violations/providers/violation_filter_focus_provider.dart';
 import 'package:lintcrux/features/violations/providers/violation_table_provider.dart';
 import 'package:lintcrux/features/workspace/providers/tab_overrides_factory.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
@@ -150,6 +151,24 @@ void main() {
           {Severity.error},
         );
         expect(b.read(violationTableStateProvider).severities, isEmpty);
+      },
+    );
+
+    test(
+      'violationFilterRuleFocusProvider isolation: each tab owns its rule '
+      'filter focus node',
+      () {
+        // Two panes split show two tables at once; a node shared by both
+        // fields attaches to the last one built and Tab skips the other.
+        final a = tabs.containerFor(crux.TabId.generate());
+        final b = tabs.containerFor(crux.TabId.generate());
+        final nodeA = a.read(violationFilterRuleFocusProvider);
+        final nodeB = b.read(violationFilterRuleFocusProvider);
+        expect(identical(nodeA, nodeB), isFalse);
+        expect(
+          identical(nodeA, root.read(violationFilterRuleFocusProvider)),
+          isFalse,
+        );
       },
     );
 

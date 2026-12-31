@@ -1,9 +1,9 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +13,7 @@ import 'package:lintcrux/features/beta_expiry/beta_expiry_metrics.dart';
 import 'package:lintcrux/features/settings/screens/settings_screen.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 
+import '../../support/crux_finders.dart';
 import '../../support/telemetry_test_store.dart';
 
 /// The two consent surfaces, in LintCrux's own copy and at LintCrux's own
@@ -39,9 +40,9 @@ import '../../support/telemetry_test_store.dart';
 const List<LocalizationsDelegate<Object?>> _delegates =
     <LocalizationsDelegate<Object?>>[
       L10N.delegate,
-      GlobalMaterialLocalizations.delegate,
+      cruxMaterialLocalizationsDelegate,
       GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
+      cruxCupertinoLocalizationsDelegate,
     ];
 
 void main() {
@@ -108,7 +109,6 @@ void main() {
         for (final text in <String>[
           strings.consentTitle,
           strings.consentBody,
-          strings.learnMore,
           strings.consentToggleLabel,
           strings.consentContinue,
         ]) {
@@ -118,6 +118,12 @@ void main() {
             reason: 'missing on the $locale disclosure: $text',
           );
         }
+        // The link is a button with a glyph, its label one run with the glyph.
+        expect(
+          findCruxButton(strings.learnMore),
+          findsOneWidget,
+          reason: 'missing on the $locale disclosure: ${strings.learnMore}',
+        );
 
         // The English default the package falls back to when a product
         // forgets its adapter. Seeing it in a non-English locale means an ARB

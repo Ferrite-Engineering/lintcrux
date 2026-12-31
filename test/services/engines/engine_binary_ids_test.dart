@@ -21,10 +21,38 @@ void main() {
 
   test('every shipped engine binary has a --<id>-path flag', () {
     // The headless hint for a missing engine names --<binary id>-path, so
-    // the flag list must cover exactly the binaries the registry runs.
+    // the flag list must cover exactly the binaries the registry runs. A
+    // plugin engine's setting names a plugin file, not a program: its flag
+    // is --checkrtl-plugin. An engine that starts no program (liberty) has
+    // no flag at all.
+    final registry = defaultEngineRegistry();
     final binaryIds = <String>{
-      for (final id in defaultEngineRegistry().engineIds) binaryEngineIdFor(id),
+      for (final e in registry.engines)
+        if (e.capabilities.pluginOf == null && !startsNoProgram(e.id))
+          binaryEngineIdFor(e.id),
     };
+    expect(startsNoProgram('liberty'), isTrue);
+    expect(hasOwnBinary('liberty'), isFalse);
     expect(CliArgsParser.binaryPathEngineIds.toSet(), binaryIds);
+    final plugins = <String>[
+      for (final e in registry.engines)
+        if (e.capabilities.pluginOf != null) e.id,
+    ];
+    expect(plugins, <String>['checkrtl']);
+    expect(
+      CliArgsParser()
+          .parse(const <String>[
+            '--${CliArgsParser.kCheckrtlPluginOption}',
+            '/p/checkrtl.so',
+          ])
+          .args!
+          .engineBinaryPaths,
+      <String, String>{'checkrtl': '/p/checkrtl.so'},
+    );
+  });
+
+  test('checkrtl has its own binary setting: its plugin file', () {
+    expect(binaryEngineIdFor('checkrtl'), 'checkrtl');
+    expect(hasOwnBinary('checkrtl'), isTrue);
   });
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/engine_run_status.dart';
@@ -19,12 +19,14 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/rules/rule_database_provider.dart';
+import 'package:lintcrux/services/violations/finding_merge.dart';
 
 /// Right-pane inspector that surfaces details for the currently
 /// [selectedViolationProvider] violation.
 ///
 /// Sections (top to bottom):
-///   1. Severity chip + engine-namespaced rule id.
+///   1. Severity chip + engine-namespaced rule id; for a finding several
+///      engines reported, every engine that did.
 ///   2. Engine message text.
 ///   3. file:line:col with an "Open in editor" button.
 ///   4. Rule database metadata (tags + "Learn more" help URL).
@@ -61,15 +63,29 @@ class InspectorPane extends ConsumerWidget {
         // the dock hides the pane but does not restore what it was showing.
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.arrow_back, size: 16),
-            label: Text(l10n.inspectorClearSelection),
+          child: CruxButton(
+            label: l10n.inspectorClearSelection,
             onPressed: () =>
                 ref.read(selectedViolationProvider.notifier).clear(),
+            variant: CruxButtonVariant.tertiary,
+            icon: Icons.arrow_back,
           ),
         ),
         const SizedBox(height: 4),
         _RuleHeader(violation: selected),
+        // A finding several engines reported: every one of them, the kept
+        // engine first. The others' own locations are under Related
+        // locations.
+        if (alsoReportedBy(selected).isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _Section(
+            title: l10n.inspectorReportedByHeader,
+            child: SelectableText(
+              reportingEngines(selected).join(', '),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _Section(
           title: l10n.inspectorMessageHeader,
@@ -310,13 +326,10 @@ class _LocationSection extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodyMedium,
             maxLines: 2,
           ),
-          OutlinedButton.icon(
+          CruxButton(
+            label: l10n.inspectorOpenInEditor,
             onPressed: () => _openInEditor(context, ref, location),
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: Text(
-              l10n.inspectorOpenInEditor,
-              overflow: TextOverflow.ellipsis,
-            ),
+            icon: Icons.open_in_new,
           ),
         ],
       ),
@@ -366,13 +379,7 @@ class _MetadataSection extends StatelessWidget {
                     runSpacing: 4,
                     children: rule.tags
                         .map(
-                          (t) => Chip(
-                            label: Text(t),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
+                          (t) => CruxChip(label: t),
                         )
                         .toList(growable: false),
                   ),
@@ -382,10 +389,11 @@ class _MetadataSection extends StatelessWidget {
           if (rule.helpUri != null)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: CruxButton(
+                label: l10n.inspectorHelpUrlLabel,
                 onPressed: () => _copyHelpUrl(context, rule.helpUri!),
-                icon: const Icon(Icons.open_in_browser, size: 16),
-                label: Text(l10n.inspectorHelpUrlLabel),
+                variant: CruxButtonVariant.tertiary,
+                icon: Icons.open_in_browser,
               ),
             ),
         ],

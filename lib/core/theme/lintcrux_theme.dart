@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:lintcrux/core/theme/lintcrux_colors.dart';
 
 /// Builders for the LintCrux themes: the brand seed and canvas colours over
@@ -23,25 +23,29 @@ abstract final class LintcruxTheme {
 
   /// High-contrast light theme, applied by [MaterialApp] when the OS
   /// "increase contrast" accessibility setting is on. Same brand seed as
-  /// [light], driven to the maximum Material 3 contrast level.
+  /// [light], through the suite's `cruxHighContrastColorScheme`.
   static ThemeData highContrastLight() =>
       _build(Brightness.light, highContrast: true);
 
   /// High-contrast dark theme, applied by [MaterialApp] when the OS
   /// "increase contrast" accessibility setting is on. Same brand seed as
-  /// [dark], driven to the maximum Material 3 contrast level.
+  /// [dark], through the suite's `cruxHighContrastColorScheme`.
   static ThemeData highContrastDark() =>
       _build(Brightness.dark, highContrast: true);
 
   static ThemeData _build(Brightness brightness, {bool highContrast = false}) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: LintcruxColors.brandSeed,
-      brightness: brightness,
-      // Material 3 tonal-contrast dial: 0.0 is the standard palette, 1.0 is
-      // the maximum-contrast palette WCAG-aligned for the OS accessibility
-      // toggle. Keeps the brand hue rather than swapping to a fixed palette.
-      contrastLevel: highContrast ? 1.0 : 0.0,
-    );
+    // High contrast is the suite's one high-contrast scheme for the brand
+    // seed: Material 3's maximum-contrast scheme (it keeps the brand hue
+    // rather than swapping to a fixed palette) with fully opaque borders.
+    final colorScheme = highContrast
+        ? cruxHighContrastColorScheme(
+            seedColor: LintcruxColors.brandSeed,
+            brightness: brightness,
+          )
+        : ColorScheme.fromSeed(
+            seedColor: LintcruxColors.brandSeed,
+            brightness: brightness,
+          );
     final canvas = brightness == Brightness.dark
         ? LintcruxColors.darkCanvasBackground
         : LintcruxColors.lightCanvasBackground;

@@ -49,10 +49,10 @@ const String kLintcruxMcpInstructions =
 final McpTool kLintTool = McpTool(
   name: kLintCommand,
   description:
-      'Lint a design with its configured engines (Verilator, Verible, Slang, '
-      'Yosys, GHDL, svlint, CDC). Returns findings with rule, severity and '
-      'file:line. A failed or missing engine fails the run; it is never '
-      'reported clean.',
+      'Lint a design with its engines (Verilator, Verible, Slang, Yosys, '
+      'GHDL, svlint, CDC, checkrtl, Netlist, Liberty). Returns findings: '
+      'rule, severity, file:line. A failed or missing engine fails the run; '
+      'never clean.',
   fields: const <McpField>[
     McpField(
       'project',
@@ -96,7 +96,7 @@ final McpTool kRuleTool = McpTool(
   name: kRuleCommand,
   description:
       'What a lint rule checks, its default severity and help link, by the '
-      'engineId/ruleId a finding gives. Only cdc and constraints rules have a '
+      "engineId/ruleId a finding gives. Only LintCrux's own rules have a "
       'sentence.',
   fields: const <McpField>[McpField('id', kind: McpFieldKind.text)],
   required: const <String>['id'],
@@ -196,7 +196,8 @@ Future<RefusedPath?> _checkOneProject(
 }
 
 /// Every file and directory [project] (absolutized) names, absolute: its
-/// root, sources, include directories, constraint files, the Verilator
+/// root, sources, include directories, constraint files, Liberty files (every
+/// group's), the gate-level `dontUseCellLists`, the Verilator
 /// configuration files, and the per-engine options that name a path
 /// (`configPath`, `workingDirectory`, the ROHD sidecars).
 List<String> projectNamedPaths(LintProject project) {
@@ -225,6 +226,9 @@ List<String> projectNamedPaths(LintProject project) {
     ...project.sourceFiles,
     ...project.includePaths,
     ...project.constraintFiles,
+    ...project.libertyFiles,
+    for (final files in project.libertyGroups.values) ...files,
+    ...project.dontUseCellLists,
     ...verilatorWaiverFiles(project),
     ...optionPaths,
   ];

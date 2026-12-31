@@ -4,8 +4,8 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
@@ -88,7 +88,7 @@ class TabDiagnosticsDrawer extends ConsumerWidget {
                   // Escape works. A keyboard-only exit is a shortcut, not an
                   // affordance.
                   if (onClose != null)
-                    IconButton(
+                    CruxIconButton(
                       icon: const Icon(Icons.close),
                       tooltip: l10n.diagnosticsCloseDrawer,
                       onPressed: onClose,
@@ -96,7 +96,7 @@ class TabDiagnosticsDrawer extends ConsumerWidget {
                   Consumer(
                     builder: (context, ref, _) {
                       final yosysState = ref.watch(yosysDiagnosticsProvider);
-                      return IconButton(
+                      return CruxIconButton(
                         icon: const Icon(Icons.copy),
                         tooltip: l10n.diagnosticsCopyTabReport,
                         onPressed: report == null

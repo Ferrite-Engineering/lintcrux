@@ -1,7 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/plugins/baseline_comparison_opener_provider.dart';
@@ -42,7 +42,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final container = ProviderScope.containerOf(capturedContext);
-      container.read(baselineComparisonOpenerProvider)!(capturedContext);
+      await container.read(baselineComparisonOpenerProvider)!(capturedContext);
       expect(calls, 1);
     });
   });

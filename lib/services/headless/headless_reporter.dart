@@ -99,10 +99,11 @@ class HeadlessReporter {
     if (result.projectName != null) {
       b.write('${result.projectName}: ');
     }
+    final reportable = result.reportableViolations.length;
     b.write(
       parts.isEmpty
           ? 'no violations'
-          : '${result.reportableViolations.length} violations '
+          : '$reportable ${reportable == 1 ? 'violation' : 'violations'} '
                 '(${parts.join(', ')})',
     );
     if (result.suppressedCount > 0) {

@@ -41,7 +41,13 @@ class LintProject {
     this.customRegexRules = const <CustomRegexRule>[],
     this.sourceFileProvenance = const <String, String>{},
     this.constraintFiles = const <String>[],
+    this.testModePins = const <String, int>{},
     this.projectId,
+    this.libertyFiles = const <String>[],
+    this.libertyGroups = const <String, List<String>>{},
+    this.dontUseCellLists = const <String>[],
+    this.tieCells = const <String>[],
+    this.supplyNets = const <String>[],
   });
 
   /// Human-readable project name. Surfaced in the title bar and the
@@ -132,13 +138,25 @@ class LintProject {
   /// this project" — consumers must not treat absence as an error.
   final Map<String, String> sourceFileProvenance;
 
-  /// FPGA pin-constraint files (`.pcf`, `.lpf`, `.cst`), beside
-  /// [sourceFiles] and never part of it.
+  /// FPGA constraint files (pin files `.pcf`, `.lpf`, `.cst`, `.ccf`; timing
+  /// files `.sdc`, `.xdc`), beside [sourceFiles] and never part of it.
   ///
-  /// The `constraints` engine checks them against the top module's ports.
+  /// The `constraints` engine checks them against the elaborated design.
   /// The format follows the file extension. Older `.lintcrux` files load with
   /// the empty default unchanged.
   final List<String> constraintFiles;
+
+  /// Test pins held at a constant during test, port name to 0 or 1: the
+  /// `testModePins` key of the `.lintcrux` file (`--test-mode` adds to it
+  /// for one run).
+  ///
+  /// The cdc engine treats each as a constant, so logic it decides (a reset
+  /// synchronizer's test bypass, `rst_n_sync | test_mode`) is not logic on
+  /// an asynchronous reset, and the checkrtl engine is handed each as
+  /// `-testmode <port>=<value>`. An SDC `set_case_analysis` on a port holds
+  /// it too, beneath this map. Older `.lintcrux` files load with the empty
+  /// default unchanged.
+  final Map<String, int> testModePins;
 
   /// The project's identity across machines: the `projectId` key of the
   /// `.lintcrux` file, or `null` when the file declares none.
@@ -149,6 +167,69 @@ class LintProject {
   /// without one has no cross-machine identity. Must match
   /// `kProjectIdPattern` (`project_identity.dart`).
   final String? projectId;
+
+  /// Liberty (`.lib`, `.lib.gz`, `.liberty`, `.liberty.gz`) files, beside
+  /// [sourceFiles] and never part of it: the `libertyFiles` key of the
+  /// `.lintcrux` file.
+  ///
+  /// They are the corners of one library, the group named `default`, in the
+  /// order given: the first is the reference corner the `liberty` engine
+  /// compares the others with. Older `.lintcrux` files load with the empty
+  /// default unchanged.
+  final List<String> libertyFiles;
+
+  /// Further Liberty libraries, each checked on its own: group name to the
+  /// files of its corners, in order (the `libertyGroups` key of the
+  /// `.lintcrux` file). A group named `default` adds to [libertyFiles].
+  ///
+  /// Grouping is declared, never inferred from file or library names, so
+  /// two libraries are compared only when the project says they are one.
+  final Map<String, List<String>> libertyGroups;
+
+  /// Cell list files whose cells the `gatelevel` engine reports as
+  /// `dont_use` besides the ones Liberty marks (the `dontUseCellLists` key
+  /// of the `.lintcrux` file): one name or `*`/`?` glob per line, `#`
+  /// comments, the format of sky130's `drc_exclude.cells`. None is applied
+  /// unless named. Older `.lintcrux` files load with the empty default.
+  final List<String> dontUseCellLists;
+
+  /// Cell names and globs the `gatelevel` engine treats as tie cells besides
+  /// the ones with a constant Liberty output function (the `tieCells` key).
+  final List<String> tieCells;
+
+  /// Net names and globs the `gatelevel` engine treats as supply nets besides
+  /// every Liberty `pg_pin` name (the `supplyNets` key), for rails such as
+  /// `VCCIO` that no cell names.
+  final List<String> supplyNets;
+
+  /// The name of the group [libertyFiles] form.
+  static const String defaultLibertyGroup = 'default';
+
+  /// Every Liberty group of the project, as the `liberty` engine receives
+  /// them: [defaultLibertyGroup] first ([libertyFiles], then the files of a
+  /// `libertyGroups` entry of that name), then every other group in
+  /// declaration order. Each group lists a file once; empty groups are left
+  /// out.
+  Map<String, List<String>> get libertyCornerGroups {
+    final out = <String, List<String>>{};
+    void add(String name, Iterable<String> files) {
+      final list = out.putIfAbsent(name, () => <String>[]);
+      for (final file in files) {
+        if (!list.contains(file)) list.add(file);
+      }
+    }
+
+    add(defaultLibertyGroup, libertyFiles);
+    for (final entry in libertyGroups.entries) {
+      add(entry.key, entry.value);
+    }
+    out.removeWhere((_, files) => files.isEmpty);
+    return out;
+  }
+
+  /// Whether the project names any Liberty file.
+  bool get hasLibertyFiles =>
+      libertyFiles.isNotEmpty || libertyGroups.values.any((f) => f.isNotEmpty);
 
   /// Returns each entry of [sourceFiles] as a typed
   /// [ProjectSourceFile], applying the override in [sourceFileLanguages]
@@ -181,9 +262,18 @@ class LintProject {
     List<CustomRegexRule>? customRegexRules,
     Map<String, String>? sourceFileProvenance,
     List<String>? constraintFiles,
+    Map<String, int>? testModePins,
     String? projectId,
+    List<String>? libertyFiles,
+    Map<String, List<String>>? libertyGroups,
+    List<String>? dontUseCellLists,
+    List<String>? tieCells,
+    List<String>? supplyNets,
   }) {
     return LintProject(
+      dontUseCellLists: dontUseCellLists ?? this.dontUseCellLists,
+      tieCells: tieCells ?? this.tieCells,
+      supplyNets: supplyNets ?? this.supplyNets,
       name: name ?? this.name,
       rootPath: rootPath ?? this.rootPath,
       sourceFiles: sourceFiles ?? this.sourceFiles,
@@ -200,7 +290,10 @@ class LintProject {
       customRegexRules: customRegexRules ?? this.customRegexRules,
       sourceFileProvenance: sourceFileProvenance ?? this.sourceFileProvenance,
       constraintFiles: constraintFiles ?? this.constraintFiles,
+      testModePins: testModePins ?? this.testModePins,
       projectId: projectId ?? this.projectId,
+      libertyFiles: libertyFiles ?? this.libertyFiles,
+      libertyGroups: libertyGroups ?? this.libertyGroups,
     );
   }
 
@@ -224,7 +317,13 @@ class LintProject {
         _listEq(other.customRegexRules, customRegexRules) &&
         _mapEq(other.sourceFileProvenance, sourceFileProvenance) &&
         _listEq(other.constraintFiles, constraintFiles) &&
-        other.projectId == projectId;
+        _mapEq(other.testModePins, testModePins) &&
+        other.projectId == projectId &&
+        _listEq(other.libertyFiles, libertyFiles) &&
+        _groupsEq(other.libertyGroups, libertyGroups) &&
+        _listEq(other.dontUseCellLists, dontUseCellLists) &&
+        _listEq(other.tieCells, tieCells) &&
+        _listEq(other.supplyNets, supplyNets);
   }
 
   @override
@@ -260,7 +359,20 @@ class LintProject {
       Object.hashAll(customRegexRules),
       hashMap(sourceFileProvenance),
       Object.hashAll(constraintFiles),
+      hashMap(testModePins),
       projectId,
+      // Object.hash takes at most 20 values: the gate-level inputs share one.
+      Object.hash(
+        Object.hashAll(libertyFiles),
+        Object.hashAll(dontUseCellLists),
+        Object.hashAll(tieCells),
+        Object.hashAll(supplyNets),
+      ),
+      Object.hashAll(
+        libertyGroups.entries.expand(
+          (e) => <Object?>[e.key, Object.hashAll(e.value)],
+        ),
+      ),
     );
   }
 
@@ -274,6 +386,20 @@ bool _listEq<T>(List<T> a, List<T> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
     if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// Liberty groups are equal when they name the same groups in the same
+/// order, each with the same files in the same order: the order decides the
+/// reference corner.
+bool _groupsEq(Map<String, List<String>> a, Map<String, List<String>> b) {
+  if (a.length != b.length) return false;
+  final ae = a.entries.toList();
+  final be = b.entries.toList();
+  for (var i = 0; i < ae.length; i++) {
+    if (ae[i].key != be[i].key) return false;
+    if (!_listEq(ae[i].value, be[i].value)) return false;
   }
   return true;
 }

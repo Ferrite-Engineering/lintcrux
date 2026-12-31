@@ -4,6 +4,7 @@
 import 'package:args/args.dart';
 import 'package:lintcrux/core/cli/cli_args.dart';
 import 'package:lintcrux/domain/enums/constraint_format.dart';
+import 'package:lintcrux/domain/models/test_mode_pin.dart';
 import 'package:lintcrux/domain/models/top_parameters.dart';
 
 /// Parses LintCrux CLI arguments into a [CliArgs] snapshot.
@@ -38,6 +39,11 @@ class CliArgsParser {
       if (v != null && v.isNotEmpty) {
         binaryPaths[engineId] = v;
       }
+    }
+    // The checkrtl engine's binary setting is its plugin file.
+    final checkrtlPlugin = results[kCheckrtlPluginOption] as String?;
+    if (checkrtlPlugin != null && checkrtlPlugin.isNotEmpty) {
+      binaryPaths['checkrtl'] = checkrtlPlugin;
     }
 
     // `--sarif <path>` is the shorthand for `--export sarif --out <path>`.
@@ -97,7 +103,7 @@ class CliArgsParser {
     }
 
     // The format of a constraint file is its extension. An extension that is
-    // not one of the three is a usage error, not a guess: a file read under
+    // not one of the six is a usage error, not a guess: a file read under
     // the wrong grammar would report every line as unrecognised, or none.
     final constraintFiles = <String>[
       ...(results[kConstraintsOption] as List<String>? ?? const <String>[]),
@@ -108,6 +114,42 @@ class CliArgsParser {
           error:
               'Option "--$kConstraintsOption" cannot tell the format of '
               '"$file": expected one of ${ConstraintFormat.extensionList}.',
+          usage: usage,
+        );
+      }
+    }
+
+    // `--liberty <file>` and `--liberty-group <name>=<file>`. A file without
+    // a Liberty extension, or a group without a name, is a usage error: a
+    // run that silently dropped a corner would report its cells as missing,
+    // or pass a library it never read.
+    final libertyFiles = <String>[
+      ...(results[kLibertyOption] as List<String>? ?? const <String>[]),
+    ];
+    final libertyGroups = <String, List<String>>{};
+    for (final raw
+        in results[kLibertyGroupOption] as List<String>? ?? const <String>[]) {
+      final eq = raw.indexOf('=');
+      if (eq <= 0 || eq == raw.length - 1) {
+        return CliArgsParseResult(
+          error:
+              'Option "--$kLibertyGroupOption" expects NAME=FILE, got "$raw".',
+          usage: usage,
+        );
+      }
+      (libertyGroups[raw.substring(0, eq)] ??= <String>[]).add(
+        raw.substring(eq + 1),
+      );
+    }
+    for (final file in <String>[
+      ...libertyFiles,
+      for (final files in libertyGroups.values) ...files,
+    ]) {
+      if (!isLibertyPath(file)) {
+        return CliArgsParseResult(
+          error:
+              'Option "--$kLibertyOption" takes a Liberty file '
+              '(${kLibertyExtensions.join(', ')}), got "$file".',
           usage: usage,
         );
       }
@@ -130,6 +172,26 @@ class CliArgsParser {
         );
       }
       parameters[raw.substring(0, eq)] = raw.substring(eq + 1);
+    }
+
+    // `--test-mode PORT[=0|1]`, under the same rules as the project file's
+    // `testModePins` map; no value holds the pin at 1, as checkrtl's own
+    // `-testmode` does. A malformed one is a usage error: run with it
+    // dropped, a test bypass the job meant to hold is reported as a defect.
+    final testModePins = <String, int>{};
+    for (final raw
+        in results[kTestModeOption] as List<String>? ?? const <String>[]) {
+      final eq = raw.indexOf('=');
+      final name = eq < 0 ? raw : raw.substring(0, eq);
+      final value = eq < 0 ? 1 : int.tryParse(raw.substring(eq + 1).trim());
+      final problem = testModePinProblem(name, value);
+      if (problem != null) {
+        return CliArgsParseResult(
+          error: 'Option "--$kTestModeOption": $problem.',
+          usage: usage,
+        );
+      }
+      testModePins[name] = value!;
     }
 
     // `--json` writes one document to stdout. An export beside it would be a
@@ -173,11 +235,27 @@ class CliArgsParser {
     }
 
     final parsed = CliArgs(
+      cdcStrict: results[kCdcStrictFlag] as bool? ?? false,
+      testModePins: Map<String, int>.unmodifiable(testModePins),
+      cdcAsyncInputs: List<String>.unmodifiable(<String>[
+        for (final name
+            in results[kCdcAsyncInputOption] as List<String>? ??
+                const <String>[])
+          if (name.trim().isNotEmpty) name.trim(),
+      ]),
       json: json,
       limit: page[kLimitOption],
       offset: page[kOffsetOption],
       parameters: Map<String, String>.unmodifiable(parameters),
       constraintFiles: List<String>.unmodifiable(constraintFiles),
+      libertyFiles: List<String>.unmodifiable(libertyFiles),
+      libertyGroups: <String, List<String>>{
+        for (final e in libertyGroups.entries)
+          e.key: List<String>.unmodifiable(e.value),
+      },
+      dontUseCellLists: _nonBlank(results[kDontUseListOption]),
+      tieCells: _nonBlank(results[kTieCellOption]),
+      supplyNets: _nonBlank(results[kSupplyNetOption]),
       paths: List<String>.unmodifiable(results.rest),
       configPath: results['config'] as String?,
       sarifOutputPath: exportFormat == kSarifExportFormat ? exportOut : null,
@@ -226,14 +304,68 @@ class CliArgsParser {
   /// written relative to.
   static const String kRelativeToOption = 'relative-to';
 
-  /// The repeatable option naming a pin-constraint file to check.
+  /// The repeatable option naming a constraint file to check.
   static const String kConstraintsOption = 'constraints';
+
+  /// The repeatable option naming a Liberty file of the `default` group.
+  static const String kLibertyOption = 'liberty';
+
+  /// The repeatable option naming a Liberty file of a named group,
+  /// `NAME=FILE`.
+  static const String kLibertyGroupOption = 'liberty-group';
+
+  /// The extensions a Liberty file may have, lowercase.
+  static const List<String> kLibertyExtensions = <String>[
+    '.lib',
+    '.lib.gz',
+    '.liberty',
+    '.liberty.gz',
+  ];
+
+  /// Whether [path] has one of [kLibertyExtensions].
+  static bool isLibertyPath(String path) {
+    final lower = path.toLowerCase();
+    return kLibertyExtensions.any(lower.endsWith);
+  }
+
+  /// The repeatable option naming a cell list file whose cells the
+  /// gatelevel engine reports as dont_use.
+  static const String kDontUseListOption = 'dont-use-list';
+
+  /// The repeatable option naming a cell (or glob) the gatelevel engine
+  /// treats as a tie cell.
+  static const String kTieCellOption = 'tie-cell';
+
+  /// The repeatable option naming a net (or glob) the gatelevel engine
+  /// treats as a supply net.
+  static const String kSupplyNetOption = 'supply-net';
+
+  /// The trimmed, non-blank values of a repeatable option.
+  static List<String> _nonBlank(Object? values) =>
+      List<String>.unmodifiable(<String>[
+        for (final value in values as List<String>? ?? const <String>[])
+          if (value.trim().isNotEmpty) value.trim(),
+      ]);
+
+  /// The option naming the checkrtl Yosys plugin file for this run.
+  static const String kCheckrtlPluginOption = 'checkrtl-plugin';
 
   /// The repeatable option setting one top-level parameter, `NAME=VALUE`.
   static const String kParamOption = 'param';
 
   /// The flag that writes the findings as one JSON document on stdout.
   static const String kJsonFlag = 'json';
+
+  /// The flag that runs the cdc engine in strict mode for this invocation.
+  static const String kCdcStrictFlag = 'cdc-strict';
+
+  /// The repeatable option holding one test pin at a constant,
+  /// `PORT[=0|1]`.
+  static const String kTestModeOption = 'test-mode';
+
+  /// The repeatable option naming a top-level input the cdc engine treats as
+  /// asynchronous for this invocation.
+  static const String kCdcAsyncInputOption = 'cdc-async-input';
 
   /// The option naming how many findings the `--json` document lists.
   static const String kLimitOption = 'limit';
@@ -282,6 +414,7 @@ Usage: lintcrux [options] [path...]
        lintcrux rule <engine>/<rule> --json
        lintcrux waivers <project.lintcrux> --json
        lintcrux baseline set|clear [options] <project>
+       lintcrux liberty-diff <old> <new> [--json] [--fail-on-change]
        lintcrux mcp [--root <dir>]
 
 Aggregate Verilog/SystemVerilog/VHDL lint output across multiple
@@ -296,9 +429,10 @@ With --json the findings are written to stdout as one JSON document, the
 same document `lintcrux mcp` returns to an agent; the exit codes below
 are unchanged. `rule` describes one rule, `waivers` lists the waivers in
 force for a project, `baseline set` runs the lint and freezes its findings
-into the baseline file (`baseline clear` deletes it), and `mcp` serves
-lint, rule and waivers as Model Context Protocol tools on stdin and stdout
-(`lintcrux <command> --help`).
+into the baseline file (`baseline clear` deletes it), `liberty-diff`
+lists what changed between two releases of a Liberty library, and `mcp`
+serves lint, rule and waivers as Model Context Protocol tools on stdin and
+stdout (`lintcrux <command> --help`).
 
 Positional arguments:
   path                  One or more files to lint. May be:
@@ -307,6 +441,8 @@ Positional arguments:
                             source files forming an ad-hoc project.
                         A positional that is neither is reported as an
                         error and exits 64, never silently ignored.
+                        With --liberty or --liberty-group and no path,
+                        the run checks the Liberty files alone.
 
 ${_parser.usage}
 Exit codes:
@@ -333,6 +469,14 @@ Examples:
   lintcrux baseline set project.lintcrux
   lintcrux project.lintcrux --config ci-overrides.lintcrux --exit-code
   lintcrux top.v --top top --constraints pins.pcf
+  lintcrux top.v --top top --constraints board.xdc
+  lintcrux top.sv --top top --test-mode test_mode=0
+  lintcrux --liberty hd_tt.lib --liberty hd_ss.lib --liberty hd_ff.lib
+  lintcrux --liberty-group std=hd_tt.lib --liberty-group std=hd_ss.lib \\
+           --liberty-group sram=sram_tt.lib
+  lintcrux top.v --top top --liberty hd_tt.lib \\
+           --dont-use-list drc_exclude.cells --supply-net VCCIO
+  lintcrux liberty-diff old/hd_tt.lib new/hd_tt.lib
 ''';
 
   static ArgParser _buildParser() {
@@ -345,10 +489,20 @@ Examples:
             'Override the $id binary location for this run only. '
             'Equivalent to setting Custom in Settings → Engines but '
             'scoped to a single invocation. Honored by CI scripts.'
-            '${id == 'yosys' ? ' Also the binary the cdc engine runs.' : ''}',
+            '${id == 'yosys' ? ' Also the binary the cdc and checkrtl engines run.' : ''}',
       );
     }
     return parser
+      ..addOption(
+        kCheckrtlPluginOption,
+        valueHelp: 'checkrtl.so',
+        help:
+            'The checkrtl Yosys plugin for this run only, as Settings → '
+            'Engines → checkrtl sets it. The plugin is built for one Yosys '
+            '(0.71 or later) and runs only in that Yosys: point --yosys-path '
+            'at it. Without a plugin the checkrtl engine is off; with '
+            '--engine checkrtl and no plugin the run fails (exit 3).',
+      )
       ..addOption(
         'config',
         abbr: 'c',
@@ -373,9 +527,12 @@ Examples:
         valueHelp: 'id',
         help:
             'Run only this engine (repeatable). One of verilator, '
-            'verible, slang, yosys, ghdl, svlint, cdc, constraints. Overrides the '
-            "project's enabledEngineIds for this invocation: the "
-            'usual shape for a CI image that only installs one engine.',
+            'verible, slang, yosys, ghdl, svlint, cdc, constraints, checkrtl, '
+            'netlist, liberty, gatelevel. '
+            "Overrides the project's enabledEngineIds for this invocation: "
+            'the usual shape for a CI image that only installs one engine. '
+            'netlist runs the rules the project turns on under '
+            'perEngineOptions.netlist.rules.',
       )
       ..addMultiOption(
         kParamOption,
@@ -393,11 +550,104 @@ Examples:
         kConstraintsOption,
         valueHelp: 'file',
         help:
-            'Check this FPGA pin-constraint file (.pcf, .lpf or .cst) against '
-            "the top module's ports (repeatable). Added to the project's own "
-            'constraintFiles. Needs a top module: pass --top, or set it in the '
-            'project. A run with no top module did not run (exit 3), it is '
-            'never clean.',
+            'Check this FPGA constraint file against the design (repeatable). '
+            "Pin files (.pcf, .lpf, .cst, .ccf) and an XDC's PACKAGE_PIN are "
+            "checked against the top module's ports; SDC and XDC object "
+            'queries against its ports, nets, cells and pins, with a summary '
+            'of ports that have no I/O delay and a check for combinational '
+            "loops. Added to the project's own constraintFiles. Needs a top "
+            'module: pass --top, or set it in the project. A run with no top '
+            'module did not run (exit 3), it is never clean.',
+      )
+      ..addMultiOption(
+        kLibertyOption,
+        valueHelp: 'file',
+        splitCommas: false,
+        help:
+            'Check this Liberty library file (.lib, .lib.gz, .liberty, '
+            '.liberty.gz) as one corner of the library named default '
+            '(repeatable, in order: the first is the reference corner the '
+            'others are compared with). Each file is checked on its own '
+            '(related power and ground pins, function expressions, duplicate '
+            'cells) and the corners against the first (pins, pg_pins, '
+            "dont_use, missing cells). Added to the project's own "
+            'libertyFiles. Needs no source file.',
+      )
+      ..addMultiOption(
+        kLibertyGroupOption,
+        valueHelp: 'name=file',
+        splitCommas: false,
+        help:
+            'Add this Liberty file as a corner of the library group NAME '
+            '(repeatable; files with one NAME form one library, in the order '
+            'given). Groups are checked separately and never compared with '
+            "each other. Adds to the project's libertyGroups entry of that "
+            'name.',
+      )
+      ..addMultiOption(
+        kDontUseListOption,
+        valueHelp: 'file',
+        splitCommas: false,
+        help:
+            'Report every instance of a cell this list names, as the gatelevel '
+            'engine reports a Liberty dont_use cell (repeatable). One cell '
+            "name or * ? glob per line, # comments: sky130's "
+            "drc_exclude.cells format. Added to the project's "
+            'dontUseCellLists.',
+      )
+      ..addMultiOption(
+        kTieCellOption,
+        valueHelp: 'cell',
+        splitCommas: false,
+        help:
+            'Treat this cell (or * ? glob) as a tie cell in the gatelevel '
+            'engine (repeatable), besides the cells whose Liberty output '
+            "function is a constant. Added to the project's tieCells.",
+      )
+      ..addMultiOption(
+        kSupplyNetOption,
+        valueHelp: 'net',
+        splitCommas: false,
+        help:
+            'Treat this net (or * ? glob) as a supply net in the gatelevel '
+            'engine (repeatable), besides every Liberty pg_pin name, so a cell '
+            "input tied to it is reported. Added to the project's supplyNets.",
+      )
+      ..addFlag(
+        kCdcStrictFlag,
+        negatable: false,
+        help:
+            'Run the cdc engine in strict mode: every synchronizer stage must '
+            'carry the ASYNC_REG attribute (cdc/missing-async-reg), and any '
+            'logic before a synchronizer, a lone inverter included, is an '
+            'error. The same as "perEngineOptions": {"cdc": {"strict": true}} '
+            'in the project file.',
+      )
+      ..addMultiOption(
+        kTestModeOption,
+        valueHelp: 'PORT[=0|1]',
+        splitCommas: false,
+        help:
+            'Hold this input port at a constant for this run (repeatable; 1 '
+            "when no value is given), on top of the project's own "
+            'testModePins and any SDC set_case_analysis on a port. The cdc '
+            'engine treats it as a constant, so a reset synchronizer with a '
+            'test bypass (rst_n_sync | test_mode) is not reported as logic on '
+            'an asynchronous reset; checkrtl is passed it as -testmode.',
+      )
+      ..addMultiOption(
+        kCdcAsyncInputOption,
+        valueHelp: 'port',
+        help:
+            'Treat this top-level input as asynchronous in the cdc engine '
+            '(repeatable; * and ? match as in a glob, so "*" names every '
+            'input). Each of its bits becomes a source in a domain of its '
+            'own, async:<port>, so a flop that samples it without a '
+            'synchronizer is reported. Added to "perEngineOptions": {"cdc": '
+            '{"asyncInputs": [...]}} in the project file. Without a '
+            'declaration an input is asynchronous when it reaches the first '
+            'stage of a synchronizer, and otherwise synchronous to the flops '
+            'that sample it.',
       )
       ..addOption(
         'export',
@@ -531,7 +781,8 @@ Examples:
             'Wall-clock budget per engine, after which the engine is killed '
             'and the run fails (exit 3). Default '
             '$kDefaultEngineTimeoutSeconds; without this option the engines '
-            'that elaborate with Yosys (yosys, cdc, constraints) get a budget '
+            'that elaborate with Yosys (yosys, cdc, constraints, checkrtl, netlist) get '
+            'a budget '
             'that grows with the size of the sources, never less. Given, it '
             'applies to every engine.',
       )

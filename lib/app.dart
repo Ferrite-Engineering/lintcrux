@@ -14,15 +14,17 @@ import 'package:crux_keybindings/crux_keybindings.dart'
     show installLinuxKeyEventRepair;
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_linux_integration/crux_linux_integration.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart'
     show CruxPolicyLockScope, kCruxPolicyLockNoteEn;
+import 'package:crux_single_instance/crux_single_instance.dart'
+    show SingleInstance, SingleInstanceDelivered, SingleInstancePrimary;
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_updates/crux_updates.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:lintcrux/core/app_info/about_providers.dart';
@@ -49,6 +51,7 @@ import 'package:lintcrux/core/theme/lintcrux_theme.dart';
 import 'package:lintcrux/core/theme/lintcrux_theme_tokens.dart';
 import 'package:lintcrux/core/theme/theme_brightness_toggle.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
+import 'package:lintcrux/domain/models/panel_layout_state.dart';
 import 'package:lintcrux/domain/models/rule.dart';
 import 'package:lintcrux/domain/models/session/lintcrux_session.dart';
 import 'package:lintcrux/domain/models/violation.dart';
@@ -110,8 +113,10 @@ import 'package:lintcrux/services/import/filelist_import_service.dart';
 import 'package:lintcrux/services/import/filelist_reader.dart';
 import 'package:lintcrux/services/logging/severe_log_stderr_sink.dart';
 import 'package:lintcrux/services/persistence/engine_binary_overrides_settings_provider.dart';
+import 'package:lintcrux/services/persistence/panel_layout_settings_provider.dart';
 import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
+import 'package:lintcrux/services/platform/single_instance_handoff.dart';
 import 'package:lintcrux/services/project/authored_project_paths.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/project/project_file_codec.dart';
@@ -124,6 +129,8 @@ import 'package:lintcrux/services/telemetry/telemetry_event_catalog.dart';
 import 'package:lintcrux/services/updates/observed_server_time_store.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart'
+    show getApplicationSupportDirectory;
 
 /// Root-scope overrides wiring the cross-suite beta-distribution packages
 /// (`crux_updates`, `crux_issue_reporter`) and the `crux_license` beta-expiry
@@ -268,6 +275,41 @@ void attachDiagnosticSinks({SevereLogStderrSink? stderrSink}) {
   if (!isWebMode) (stderrSink ?? SevereLogStderrSink.instance).attach();
 }
 
+/// The web viewer's root provider overrides, in the order `bootstrap` layers
+/// them. [panelLayout] is the layout read from browser storage before
+/// `runApp`; [extraOverrides] (the Pro overlay) go last so they win.
+@visibleForTesting
+List<Override> lintcruxWebScopeOverrides({
+  required PanelLayoutState panelLayout,
+  List<Override> extraOverrides = const [],
+}) => <Override>[
+  cliArgsProvider.overrideWithValue(CliArgs.empty),
+  launchPanelLayoutProvider.overrideWithValue(panelLayout),
+  ...lintcruxPhase5Overrides(),
+  // Bind the telemetry pipeline: the product slug, the file-backed
+  // consent store the headless binary also reads, the localized consent
+  // copy, build info, the form-factor derivation and the locale.
+  // Spread BEFORE extraOverrides so the Pro overlay can layer the
+  // Enterprise policy-file decision on top per the open-core conflict
+  // semantics. Inert for the whole beta — nothing here constructs the
+  // live service while `kBetaPeriod` is on.
+  // Bind the EULA gate's persistence and quit path. Acceptance is
+  // required at every edition, Open Core included (EULA 2.1).
+  ...lintcruxEulaOverrides,
+  ...lintcruxTelemetryOverrides,
+  // Bridge LintCrux persistence (AppSettings.core.activeThemeName
+  // + themeOverrides) into crux_theme's cruxColorThemeProvider,
+  // exactly as WaveCrux / NetCrux do. Spread before
+  // extraOverrides so the Pro overlay can layer its own
+  // override on top per the open-core conflict semantics.
+  lintcruxCruxColorThemeOverride,
+  ...extraOverrides,
+];
+
+/// Releases the single-instance claim on an orderly quit; set by [bootstrap]
+/// when this process is the running instance.
+AppLifecycleListener? _singleInstanceExitListener;
+
 /// Entry-point body shared by the open-core `lib/main.dart` and the
 /// Pro overlay's entry point, both through [runLintcrux].
 /// Open core passes only `args`; the Pro overlay adds
@@ -280,7 +322,15 @@ void attachDiagnosticSinks({SevereLogStderrSink? stderrSink}) {
 ///
 /// [linuxDesktopApp] is the freedesktop identity installed when the app runs
 /// from an AppImage: open core passes nothing and gets
-/// [kLintcruxLinuxDesktopApp]; the Pro overlay passes its own.
+/// [kLintcruxLinuxDesktopApp]; the Pro overlay passes its own. Its
+/// application id also names the single-instance claim, so the two builds
+/// never hand files to each other.
+///
+/// On Windows and Linux a launch whose arguments are all files hands them to
+/// the instance already running and ends before a window is shown
+/// ([claimSingleInstance]); the running instance opens them as it opens a
+/// file macOS hands it. [singleInstance] replaces the platform's claim and
+/// switches it on for any host; tests only.
 ///
 /// Mirrors the WaveCrux pattern documented in `wavecrux/docs/ARCHITECTURE.md`
 /// §10 (Extension Points). When adding extension-point providers, follow the
@@ -294,6 +344,7 @@ Future<bool> bootstrap({
   // the identity is not a constant, because its declared file types are
   // built by a factory that refuses a type the system already maps.
   LinuxDesktopApp? linuxDesktopApp,
+  @visibleForTesting SingleInstance? singleInstance,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   // Over X forwarding from XQuartz the engine reads Backspace, Escape, Return
@@ -359,30 +410,16 @@ Future<bool> bootstrap({
   // parameter (see [WebLandingScreen]). The desktop bootstrap below
   // is unchanged.
   if (isWebMode) {
+    // Web persists settings through SharedPreferences (localStorage), so the
+    // panel layout is read here exactly as on desktop. See
+    // [launchPanelLayoutProvider].
+    final webPanelLayout = await loadPanelLayout();
     launch(
       ProviderScope(
-        overrides: <Override>[
-          cliArgsProvider.overrideWithValue(CliArgs.empty),
-          ...lintcruxPhase5Overrides(),
-          // Bind the telemetry pipeline: the product slug, the file-backed
-          // consent store the headless binary also reads, the localized consent
-          // copy, build info, the form-factor derivation and the locale.
-          // Spread BEFORE extraOverrides so the Pro overlay can layer the
-          // Enterprise policy-file decision on top per the open-core conflict
-          // semantics. Inert for the whole beta — nothing here constructs the
-          // live service while `kBetaPeriod` is on.
-          // Bind the EULA gate's persistence and quit path. Acceptance is
-          // required at every edition, Open Core included (EULA 2.1).
-          ...lintcruxEulaOverrides,
-          ...lintcruxTelemetryOverrides,
-          // Bridge LintCrux persistence (AppSettings.core.activeThemeName
-          // + themeOverrides) into crux_theme's cruxColorThemeProvider,
-          // exactly as WaveCrux / NetCrux do. Spread before
-          // extraOverrides so the Pro overlay can layer its own
-          // override on top per the open-core conflict semantics.
-          lintcruxCruxColorThemeOverride,
-          ...extraOverrides,
-        ],
+        overrides: lintcruxWebScopeOverrides(
+          panelLayout: webPanelLayout,
+          extraOverrides: extraOverrides,
+        ),
         child: const LintcruxApp(),
       ),
     );
@@ -431,6 +468,39 @@ Future<bool> bootstrap({
     stdout.writeln(LintCruxBuildInfo.versionLine);
     return true;
   }
+
+  // Windows and Linux start a new process for every file a file manager
+  // opens. When another instance is running, a launch whose arguments are all
+  // files hands them over and ends before a window is shown (the runner shows
+  // it on the first frame); the running instance opens them and comes
+  // forward. A launch with an option, or with nothing to open, keeps its own
+  // window as before. macOS delivers files to the running application itself
+  // and the browser has no command line, so there the claim is skipped.
+  final claim = await claimSingleInstance(
+    desktopApp: linuxDesktopApp ?? kLintcruxLinuxDesktopApp,
+    launchFiles: singleInstanceLaunchFiles(
+      launchArgs,
+      workingDirectory: Directory.current.path,
+    ),
+    singleInstance: singleInstance,
+  );
+  if (claim is SingleInstanceDelivered) {
+    exitCode = 0;
+    return true;
+  }
+  if (claim is SingleInstancePrimary) {
+    // The running instance gives up its claim on an orderly quit, so the next
+    // launch finds no socket, advert or lock left behind.
+    _singleInstanceExitListener?.dispose();
+    _singleInstanceExitListener = releaseSingleInstanceOnExit(claim);
+  }
+  // What later launches hand over takes the path a file macOS opens the app
+  // with takes ([IncomingFileSource]); each delivery brings the window
+  // forward as it arrives, whenever the app first listens.
+  final singleInstanceOverrides = singleInstancePrimaryOverrides(
+    claim,
+    onFiles: () => unawaited(bringWindowForward()),
+  );
 
   // `--import-filelist <path>` produces a `.lintcrux`
   // beside the source filelist. The resulting project is then opened
@@ -517,15 +587,29 @@ Future<bool> bootstrap({
   // The violation table's column widths, so a restored tab draws its first
   // frame at the saved widths. See [launchViolationColumnLayoutProvider].
   final violationColumnLayout = await loadViolationColumnLayout();
+  // The panes' visibility and sizes, so the first frame of the first tab draws
+  // them as the user left them. See [launchPanelLayoutProvider]. The web
+  // scope above reads it the same way.
+  final panelLayout = await loadPanelLayout();
 
   // Windows/Linux only: switch the window to frameless (TitleBarStyle.hidden)
   // and show it once ready, so the in-window VS Code-style title bar drawn by
   // DesktopMenuBar replaces the OS title bar. Only reached on the desktop
-  // launch path (web returns earlier) and a no-op off Windows/Linux. Geometry
-  // restore across sessions is not wired yet — the window opens at default size.
-  if (useCustomWindowChrome) {
-    await initWindowChrome();
-  }
+  // launch path (web returns earlier) and a no-op off Windows/Linux (macOS
+  // keeps the runner's frame autosave).
+  //
+  // The window reopens at the size and place it had when it closed: the
+  // geometry is peeked from workspace.json's extras (side-effect free, before
+  // the workspace provider hydrates) and fitted to the connected displays
+  // before the first show. `--reset` has just deleted that document and opens
+  // at the default, centred.
+  await initDesktopWindowChrome(
+    restoreFrom: launchFlags.reset
+        ? null
+        : () => peekPersistedWindowBounds(
+            directoryFactory: getApplicationSupportDirectory,
+          ),
+  );
 
   // AppImage first-run desktop self-integration (Linux/Wayland): write the
   // host-side .desktop + hicolor icons so GNOME/Ubuntu matches this window's
@@ -547,6 +631,8 @@ Future<bool> bootstrap({
         launchViolationColumnLayoutProvider.overrideWithValue(
           violationColumnLayout,
         ),
+        launchPanelLayoutProvider.overrideWithValue(panelLayout),
+        ...singleInstanceOverrides,
         ...lintcruxPhase5Overrides(),
         // Bind the EULA gate's persistence and quit path — see the web-mode
         // scope above.
@@ -634,19 +720,46 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
 
   StreamSubscription<String>? _incomingFiles;
 
+  /// The tail of the incoming files still opening; see [_queueIncomingFile].
+  Future<void> _incomingQueue = Future<void>.value();
+
   /// Opens the file that launched the app, then every file opened while it
-  /// runs: a Finder double-click, `open -a`, or a drop on the Dock icon.
-  /// macOS delivers these through the runner's `application(_:open:)`, never
-  /// through `argv`; see [IncomingFileSource].
+  /// runs: a Finder double-click, `open -a`, or a drop on the Dock icon, and on
+  /// Windows and Linux the files a later launch hands over. macOS delivers its
+  /// files through the runner's `application(_:open:)`, never through `argv`;
+  /// see [IncomingFileSource].
   Future<void> _receiveIncomingFiles() async {
     if (!mounted) return;
     final source = ref.read(incomingFileSourceProvider);
     final initial = await source.initialFile();
     if (!mounted) return;
-    _incomingFiles = source.files.listen(
-      (path) => unawaited(_openIncomingFile(path)),
-    );
-    if (initial != null) await _openIncomingFile(initial);
+    if (initial != null) _queueIncomingFile(initial);
+    _incomingFiles = source.files.listen(_queueIncomingFile);
+    await _incomingQueue;
+  }
+
+  /// Opens [path] once every file queued before it has finished opening, as
+  /// the command line opens its arguments one after another. Several files
+  /// arrive together (a multi-select, or one hand-over naming a workspace and
+  /// a project); opened at once, a workspace finishing late would replace a
+  /// tab a later file had already added. A failed open is reported and the
+  /// next file still opens.
+  void _queueIncomingFile(String path) {
+    _incomingQueue = _incomingQueue.then((_) async {
+      if (!mounted) return;
+      try {
+        await _openIncomingFile(path);
+      } on Object catch (error, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'lintcrux',
+            context: ErrorDescription('while opening an incoming file'),
+          ),
+        );
+      }
+    });
   }
 
   /// Opens [path] through the path that already opens its kind of file, so
@@ -862,9 +975,9 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       themeMode: themeMode,
       localizationsDelegates: <LocalizationsDelegate<Object?>>[
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
         ...extraDelegates,
       ],
       supportedLocales: L10N.supportedLocales,
@@ -1004,7 +1117,21 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
         );
         // Windows/Linux: restore the drop shadow + drag-to-resize edges the
         // frameless window loses. No-op wrapper elsewhere.
-        return useCustomWindowChrome ? buildWindowFrame(scoped) : scoped;
+        if (!useCustomWindowChrome) return scoped;
+        // And record the window geometry into the workspace document:
+        // debounced on every resize, move or maximize, and once more on a
+        // window close (an exit request here) or a Quit
+        // (`saveWindowGeometryBeforeQuit`), followed by a flush so it
+        // reaches the disk. No catch here: the persister catches a failed
+        // write and writes the geometry again next time, which a catch here
+        // would hide.
+        return buildWindowGeometryPersister(
+          onChanged: (bounds) =>
+              ref.read(workspaceProvider.notifier).setWindowBounds(bounds),
+          onClose: () =>
+              ref.read(workspaceProvider.notifier).flushPendingSave(),
+          child: buildWindowFrame(scoped),
+        );
       },
     );
   }
@@ -1074,9 +1201,11 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
         unawaited(_handleCloseTab());
       // ── App ────────────────────────────────────────────────────
       case LintcruxAction.quit:
-        // `cruxExit`, so the session is recorded as ended cleanly before
-        // the process goes.
-        cruxExit();
+        // The window geometry first (Windows and Linux; at once elsewhere):
+        // `cruxExit` sends no exit request, so the persister's close-time
+        // write would not run. Then `cruxExit`, so the session is recorded
+        // as ended cleanly before the process goes.
+        unawaited(saveWindowGeometryBeforeQuit().whenComplete(cruxExit));
       case LintcruxAction.openSettings:
         if (ctx != null) {
           unawaited(_handleOpenSettings(ctx));
@@ -1350,7 +1479,7 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
     // loaded the database: an export is a one-shot action and must not start
     // an asset load of its own. A database not yet loaded yields descriptors
     // derived from the run alone.
-    final rules = ref.exists(ruleDatabaseProvider)
+    final rules = ref.read(ruleDatabaseProvider.exists)
         ? ref.read(ruleDatabaseProvider).value
         : null;
     Rule? describeRule(String engineId, String localRuleId) =>

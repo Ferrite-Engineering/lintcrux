@@ -7,6 +7,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_default_ruleset.dart';
+import 'package:lintcrux/services/engines/verilator/verilator_parser.dart'
+    show kVerilatorParserRevision;
 
 /// Pure-Dart fingerprint helpers for the lint-run cache.
 ///
@@ -79,6 +81,9 @@ class CacheFingerprint {
       // Absent when there are none, so every existing key is unchanged.
       if (request.parameters.isNotEmpty)
         'parameters': _sortMap(request.parameters),
+      // The same: absent when no test pin is held.
+      if (request.testModePins.isNotEmpty)
+        'testModePins': _sortMap(request.testModePins),
       'topModule': request.topModule,
       'language': request.language.name,
       // Binary resolution.
@@ -100,9 +105,25 @@ class CacheFingerprint {
         'svlintDefaultRuleset': _sourceHashFromBytes(
           utf8.encode(kSvlintDefaultRuleset),
         ),
+      // The revision of LintCrux's parser of [engineId]'s output, for an
+      // engine whose cached entries hold what that parser built. A cached
+      // entry is replayed as it was stored, so without this a parser change
+      // (a new `raw` member such as a merge key) would never reach a warm
+      // cache. Absent for every other engine, so their keys are unchanged.
+      if (parserRevisionOf(engineId) case final int revision)
+        'parserRevision': revision,
     };
     return _hashJson(canonical);
   }
+
+  /// The revision of the parser that turns [engineId]'s output into the
+  /// violations a cache entry holds, or `null` for an engine with none
+  /// recorded. Bumping one makes every entry stored under the old revision
+  /// a miss.
+  static int? parserRevisionOf(String engineId) => switch (engineId) {
+    'verilator' => kVerilatorParserRevision,
+    _ => null,
+  };
 
   /// The configuration files [engineId] reads for [request] that are not in
   /// `sourceFiles`, in the order the engine consults them.
@@ -111,8 +132,9 @@ class CacheFingerprint {
   /// result from before the user edited it, and the edit appears to do
   /// nothing. Verible reads `.rules.verible_lint` from the project root;
   /// Svlint reads the `configPath` option, else `.svlint.toml` in the
-  /// project root. A file that does not exist is still listed — its absence
-  /// hashes differently from any content, so creating it invalidates too.
+  /// project root; the Yosys check reads the run's Liberty files. A file
+  /// that does not exist is still listed — its absence hashes differently
+  /// from any content, so creating it invalidates too.
   static List<String> configFilesOf(String engineId, LintRunRequest request) {
     final root = request.projectRoot;
     String inRoot(String name) =>
@@ -128,6 +150,13 @@ class CacheFingerprint {
           return <String>[explicit];
         }
         return <String>[if (root.isNotEmpty) inRoot('.svlint.toml')];
+      case 'yosys':
+        // The Yosys check reads every Liberty file of the run before the
+        // sources: editing a .lib can turn a cell's pin from an input into
+        // an output and change what `check` reports. Empty without Liberty
+        // files, so those keys are unchanged; group names change nothing
+        // Yosys reads and stay out.
+        return request.libertyFiles;
       default:
         return const <String>[];
     }

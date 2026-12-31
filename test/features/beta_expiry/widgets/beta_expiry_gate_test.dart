@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_license/crux_license.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/help_urls.dart';
 import 'package:lintcrux/features/beta_expiry/beta_expiry_metrics.dart';
 import 'package:lintcrux/features/beta_expiry/widgets/beta_expiry_gate.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+
+import '../../../support/crux_finders.dart';
 
 Widget _harness({
   required BetaExpiryStatus status,
@@ -119,7 +121,7 @@ void main() {
       final l10n = lookupL10N(const Locale('en'));
       expect(find.text(l10n.betaExpiryExpiredTitle), findsOneWidget);
       expect(find.text(l10n.betaExpiryExpiredBody), findsOneWidget);
-      expect(find.text(l10n.betaExpiryExpiredAction), findsOneWidget);
+      expect(findCruxButton(l10n.betaExpiryExpiredAction), findsOneWidget);
       expect(find.text(l10n.betaExpiryExpiredQuit), findsOneWidget);
     });
 
@@ -168,7 +170,7 @@ void main() {
     ) async {
       await tester.pumpWidget(_harness(status: BetaExpiryStatus.expired));
       await tester.tap(
-        find.text(lookupL10N(const Locale('en')).betaExpiryExpiredAction),
+        findCruxButton(lookupL10N(const Locale('en')).betaExpiryExpiredAction),
       );
       await tester.pump();
       expect(launched, [Uri.parse(HelpUrls.download)]);

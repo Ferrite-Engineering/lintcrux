@@ -10,6 +10,7 @@ import 'package:lintcrux/domain/models/sarif_report.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/export/violation_exporters.dart';
+import 'package:lintcrux/services/sarif/sarif_snippets.dart';
 import 'package:lintcrux/services/sarif/sarif_writer.dart';
 import 'package:path/path.dart' as p;
 
@@ -20,8 +21,8 @@ import 'package:path/path.dart' as p;
 /// [ViolationExporters] — there is exactly one JSON/CSV/HTML serializer
 /// in the product and this is not a second one.
 ///
-/// SARIF is the exception, and only because CI needs two things the
-/// plain writer does not:
+/// SARIF is the exception, and only because a shared report needs three
+/// things the plain writer does not:
 ///
 /// 1. **Repo-relative `artifactLocation.uri`.** Engines report absolute
 ///    paths and the violation model stores them that way, which is right
@@ -37,7 +38,12 @@ import 'package:path/path.dart' as p;
 ///    file. The root is the nearest enclosing `.git` of the project, or
 ///    `--sarif-root`, or the project root when neither exists; see
 ///    [resolveSarifRoot].
-/// 2. **A stable `automationDetails.id`.** GitHub uses it to group runs
+/// 2. **Source text.** Each finding's region text and a few lines around it
+///    ride in `region.snippet` and `contextRegion` (within
+///    [SarifSnippetLimits]), read from the sources at export, so a report
+///    opened where the sources are not (the browser viewer, another
+///    machine) still shows them.
+/// 3. **A stable `automationDetails.id`.** GitHub uses it to group runs
 ///    into a category so re-uploads supersede rather than duplicate. The
 ///    in-app exporter synthesizes an id containing a microsecond
 ///    timestamp, which would make every CI upload a brand-new category.
@@ -150,9 +156,14 @@ class HeadlessExportWriter {
       explicit: sarifRoot,
     );
 
+    final snippets = SarifSnippetBuilder();
+    final sources = <String, List<String>?>{};
     final byEngine = <String, List<Violation>>{};
     for (final v in violations) {
-      (byEngine[v.engineId] ??= <Violation>[]).add(_relativize(v, root));
+      final excerpted = _withSnippet(v, snippets, sources, root);
+      (byEngine[v.engineId] ??= <Violation>[]).add(
+        _relativize(excerpted, root),
+      );
     }
 
     final runs = <Run>[
@@ -236,6 +247,38 @@ class HeadlessExportWriter {
       final parent = p.dirname(dir);
       if (parent == dir) return null;
       dir = parent;
+    }
+  }
+
+  /// [v] with its primary location's source text attached (`region.snippet`
+  /// and `contextRegion`, within [SarifSnippetLimits]), read from the file
+  /// the location names. A report opened in the browser has no other way to
+  /// show its source. Related locations carry no text, to keep the report
+  /// small. A file that cannot be read (gone, not UTF-8) leaves the location
+  /// as it is, including any text it was imported with.
+  static Violation _withSnippet(
+    Violation v,
+    SarifSnippetBuilder snippets,
+    Map<String, List<String>?> sources,
+    String root,
+  ) {
+    final file = v.location.file;
+    if (file.isEmpty) return v;
+    final path = p.normalize(p.isAbsolute(file) ? file : p.join(root, file));
+    final lines = sources.putIfAbsent(path, () => _readSourceLines(path));
+    if (lines == null) return v;
+    return v.copyWith(location: snippets.attach(v.location, lines));
+  }
+
+  static List<String>? _readSourceLines(String path) {
+    try {
+      final f = File(path);
+      if (!f.existsSync()) return null;
+      return splitSourceLines(f.readAsStringSync());
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 
