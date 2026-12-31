@@ -154,3 +154,27 @@ top-level inputs (the line is the `always_ff` that writes the flop):
 | `cdc_sync_inputs.sv` | s1 | | | clean, 0 crossings; the summary in its 2.0 words and the `only 1 clock domain(s) found` note; `rst`, `en` and `din` synchronous |
 | `cdc_sync_inputs.sv` | s1x | | | with an XDC `set_input_delay -clock clk ... [all_inputs]` (added after review): clean, the summary still in its 2.0 words; the three inputs synchronous by constraint |
 | `cdc_sync_inputs.sv` | s2 | 12, 15 | `acc`, `valid_q` | with `en` declared asynchronous: `cdc/unsync-single-bit` at both (the enable of `acc`, the data input of `valid_q`) |
+
+# Crossings captured inside an instance (issue #67)
+
+| File | Role |
+|---|---|
+| `cdc_instances.v` | Written for LintCrux: a two-flop synchronizer module `sync2` and a parameterised one `syncw`, and three tops that each send a clk_a register through an AND gate into an instance of one of them in clk_b, so the register that captures the crossing is `s1` of the instantiated module |
+| `cdc_instances.inst_once.yosys.json`, `cdc_instances.inst_twice.yosys.json`, `cdc_instances.inst_param.yosys.json` | `read_verilog cdc_instances.v; hierarchy -check -top <top>; proc; flatten; write_json`, run in this directory, Yosys 0.72+19 (git sha1 d7ebcc3a7), OSS CAD Suite 2026-12-16 |
+
+The files name sources by their base name because Yosys ran in this
+directory; nothing was edited. `flatten` leaves one `$scopeinfo` cell per
+instance, whose `module` attribute names the module (`sync2`, or for
+`syncw` with `W` set to 2 the copy
+`$paramod\syncw\W=s32'00000000000000000000000000000010`).
+
+Expected results, derived from the RTL. Each crossing is `cdc/logic-before-sync`
+(an AND gate before the first stage), at the block of `sync2` or `syncw`
+that writes `s1`, and its `merge_key` names the register by the module
+that declares it, as the checkrtl plugin names it in its JSON:
+
+| Top | Crossings | Into | `merge_key` |
+|---|---|---|---|
+| `inst_once` | 1, from `fa` | `u_go1.s1` | `crossing/reg:sync2.s1` |
+| `inst_twice` | 2, from `fa` and `fb` | `u_x.s1`, `u_y.s1` | `crossing/reg:sync2.s1` on both |
+| `inst_param` | 2, from `fa` and `fb` | bits 0 and 1 of `u_w.s1` | `crossing/reg:<the $paramod name>.s1[0]` and `.s1[1]` |

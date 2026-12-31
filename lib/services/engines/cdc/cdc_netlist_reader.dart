@@ -26,7 +26,10 @@ import 'package:lintcrux/services/engines/yosys/yosys_json_pull_reader.dart';
 /// * that module's attributes, its ports (direction and bits) and its net
 ///   names (bits, `hide_name` and an `ASYNC_REG` attribute);
 /// * each cell's type, `hide_name`, connections, `src` attribute and
-///   `ARST_VALUE` parameter.
+///   `ARST_VALUE` parameter;
+/// * for a `$scopeinfo` cell ([scopeInfoType]) also its `module` and
+///   `hdlname` attributes and its `TYPE` parameter: which module each
+///   flattened instance path is an instance of.
 ///
 /// What it drops: every other cell parameter, port directions, every other cell
 /// attribute, and every other net attribute. An attribute value that is an object or a
@@ -44,6 +47,10 @@ class CdcNetlistReader {
 
   /// Whether each net's `src` attribute is kept as well as `ASYNC_REG`.
   final bool keepNetSource;
+
+  /// The cell type `flatten` leaves where an instance was: its `module`
+  /// attribute names the module the instance path is an instance of.
+  static const String scopeInfoType = r'$scopeinfo';
 
   /// Reads the netlist in [file].
   NetlistModel readFile(File file, {String? topModule}) {
@@ -186,6 +193,10 @@ class _NetlistBuilder {
     var attributes = const <String, String>{};
     var parameters = const <String, String>{};
     var connections = const <String, List<BitRef>>{};
+    // Yosys writes `type` before `parameters` and `attributes`; a document
+    // that does not is read keeping the scope fields until the type is
+    // known, and they are dropped below when it is not a `$scopeinfo`.
+    bool scope() => type == null || type == CdcNetlistReader.scopeInfoType;
     _json.readObject((key) {
       switch (key) {
         case 'type':
@@ -193,9 +204,9 @@ class _NetlistBuilder {
         case 'hide_name':
           hideName = _readHideName();
         case 'parameters':
-          parameters = _readArstValueOnly();
+          parameters = _readArstValueOnly(keepType: scope());
         case 'attributes':
-          attributes = _readSrcOnly();
+          attributes = _readSrcOnly(keepScope: scope());
         case 'connections':
           final read = <String, List<BitRef>>{};
           _json.readObject((port) => read[_intern(port)] = _readBits());
@@ -207,6 +218,21 @@ class _NetlistBuilder {
     final cellType = type;
     if (cellType == null) {
       throw FormatException('cell "$name": `type` is missing');
+    }
+    if (cellType != CdcNetlistReader.scopeInfoType) {
+      if (parameters.containsKey('TYPE')) {
+        parameters = <String, String>{
+          for (final e in parameters.entries)
+            if (e.key != 'TYPE') e.key: e.value,
+        };
+      }
+      if (attributes.containsKey('module') ||
+          attributes.containsKey('hdlname')) {
+        attributes = <String, String>{
+          for (final e in attributes.entries)
+            if (e.key == 'src') e.key: e.value,
+        };
+      }
     }
     return Cell(
       name: name,
@@ -286,38 +312,36 @@ class _NetlistBuilder {
 
   /// A cell's parameters, keeping `ARST_VALUE` only: the value an `$adff`
   /// takes on its asynchronous reset, which tells a reset from a set in the
-  /// `cdc/async-reset-from-logic` message.
-  Map<String, String> _readArstValueOnly() {
-    String? value;
+  /// `cdc/async-reset-from-logic` message. With [keepType], `TYPE` too: what
+  /// kind of scope a `$scopeinfo` cell records (`module` for an instance).
+  Map<String, String> _readArstValueOnly({bool keepType = false}) {
+    Map<String, String>? kept;
     _json.readObject((key) {
-      if (key == 'ARST_VALUE') {
-        value = _json.readScalarAsString();
+      if (key == 'ARST_VALUE' || (keepType && key == 'TYPE')) {
+        (kept ??= <String, String>{})[key] = _json.readScalarAsString();
       } else {
         _json.skipValue();
       }
     });
-    final kept = value;
-    return kept == null
-        ? const <String, String>{}
-        : <String, String>{'ARST_VALUE': kept};
+    return kept ?? const <String, String>{};
   }
 
   /// A cell's attributes, keeping `src` only: the one the analysis reads, and
   /// on a flattened design the others (`hdlname`, `module_not_derived`, …)
-  /// are most of the bytes.
-  Map<String, String> _readSrcOnly() {
-    String? src;
+  /// are most of the bytes. With [keepScope], `module` and `hdlname` too:
+  /// for a `$scopeinfo` cell, the module an instance path is an instance of
+  /// (see `CdcEngine.instanceModulesOf`).
+  Map<String, String> _readSrcOnly({bool keepScope = false}) {
+    Map<String, String>? kept;
     _json.readObject((key) {
-      if (key == 'src') {
-        src = _json.readScalarAsString();
+      if (key == 'src' ||
+          (keepScope && (key == 'module' || key == 'hdlname'))) {
+        (kept ??= <String, String>{})[key] = _json.readScalarAsString();
       } else {
         _json.skipValue();
       }
     });
-    final value = src;
-    return value == null
-        ? const <String, String>{}
-        : <String, String>{'src': value};
+    return kept ?? const <String, String>{};
   }
 
   bool _readHideName() {

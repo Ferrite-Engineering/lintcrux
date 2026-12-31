@@ -387,6 +387,119 @@ void main() {
       expect(undriven.raw['merge_key'], 'unconstrained/clock:nclk');
     });
 
+    group('unknown-clock and the clocks an MMCM derives', () {
+      // mmcm_clocks.sv: a clocking wizard's MMCM derives two clocks, which
+      // Vivado names after the nets on the MMCM outputs, clk_out1_clk_wiz_0
+      // and clk_out2_clk_wiz_0 (the fixture's header); by pin they are
+      // u_wiz/u_mmcm/CLKOUT0 and CLKOUT1. No create_clock declares them.
+      // The recorded flattened netlist serves both runs: the ports of the
+      // top are the same, and a get_clocks query reads no net.
+      const declared =
+          'create_clock -name clk_in -period 10 [get_ports clk_in]\n'
+          'create_clock -name clk_b -period 8 [get_ports clk_b]\n';
+      Future<List<Violation>> mmcm(String groups, {bool failFlatten = false}) {
+        final netlist = File(
+          p.join(
+            'test',
+            'fixtures',
+            'constraints_clocks',
+            'mmcm_clocks.flat.json',
+          ),
+        ).readAsStringSync();
+        final xdc = write('mmcm.xdc', '$declared$groups');
+        return ConstraintsEngine(
+          processRunner: _ScriptedYosys(netlist, failFlatten: failFlatten),
+          tempDirectory: dir,
+        ).run(request(constraints: [xdc], top: 'mmcm_clocks')).toList();
+      }
+
+      List<Violation> unknownClocks(List<Violation> violations) => [
+        for (final v in violations)
+          if (v.ruleId == 'constraints/unknown-clock') v,
+      ];
+
+      test('a group in Vivado names for the derived clocks: no '
+          'unknown-clock', () async {
+        final violations = await mmcm(
+          'set_clock_groups -logically_exclusive '
+          '-group [get_clocks clk_out1_clk_wiz_0] '
+          '-group [get_clocks clk_out2_clk_wiz_0]\n',
+        );
+        expect(unknownClocks(violations), isEmpty);
+      });
+
+      test('a group naming the derived clocks by MMCM pin: no '
+          'unknown-clock', () async {
+        final violations = await mmcm(
+          'set_clock_groups -physically_exclusive '
+          '-group [get_clocks u_wiz/u_mmcm/CLKOUT0] '
+          '-group [get_clocks u_wiz/u_mmcm/CLKOUT1]\n',
+        );
+        expect(unknownClocks(violations), isEmpty);
+      });
+
+      test('a misspelled clock is still unknown', () async {
+        final violations = await mmcm(
+          'set_clock_groups -logically_exclusive '
+          '-group [get_clocks clk_out1_clk_wiz_O] '
+          '-group [get_clocks clk_out2_clk_wiz_0]\n',
+        );
+        final v = unknownClocks(violations).single;
+        expect(v.severity, Severity.note);
+        expect(v.location.line, 3);
+        expect(v.raw['object'], 'clk_out1_clk_wiz_O');
+      });
+
+      test('with no flattened netlist read, the note stays', () async {
+        final violations = await mmcm(
+          'set_clock_groups -logically_exclusive '
+          '-group [get_clocks clk_out1_clk_wiz_0] '
+          '-group [get_clocks clk_out2_clk_wiz_0]\n',
+          failFlatten: true,
+        );
+        expect(
+          violations.where((v) => v.isAnalysisFailure).single.message,
+          contains('clock checks'),
+        );
+        expect(
+          <Object?>{for (final v in unknownClocks(violations)) v.raw['object']},
+          <Object?>{'clk_out1_clk_wiz_0', 'clk_out2_clk_wiz_0'},
+        );
+      });
+
+      test('a Yosys that cannot be started for the flattened run: the '
+          'findings so far, with the note, then the failure', () async {
+        final netlist = File(
+          p.join(
+            'test',
+            'fixtures',
+            'constraints_clocks',
+            'mmcm_clocks.flat.json',
+          ),
+        ).readAsStringSync();
+        final xdc = write(
+          'mmcm.xdc',
+          '${declared}set_clock_groups -logically_exclusive '
+              '-group [get_clocks clk_out1_clk_wiz_0] '
+              '-group [get_clocks clk_out2_clk_wiz_0]\n',
+        );
+        final seen = <Violation>[];
+        Object? error;
+        try {
+          await ConstraintsEngine(
+                processRunner: _ScriptedYosys(netlist, throwOnFlatten: true),
+                tempDirectory: dir,
+              )
+              .run(request(constraints: [xdc], top: 'mmcm_clocks'))
+              .forEach(seen.add);
+        } on Object catch (e) {
+          error = e;
+        }
+        expect(error, isNotNull);
+        expect(unknownClocks(seen), hasLength(2));
+      });
+    });
+
     test('a flattened elaboration Yosys rejects: did not run', () async {
       final sdc = write(
         'timing.sdc',
@@ -444,12 +557,18 @@ class _ThrowingRunner implements ProcessRunner {
 }
 
 /// A fake Yosys that writes [json] for every run and records each script;
-/// with [failFlatten] a run whose script flattens exits 1 instead.
+/// with [failFlatten] a run whose script flattens exits 1 instead, and with
+/// [throwOnFlatten] it cannot be started.
 class _ScriptedYosys implements ProcessRunner {
-  _ScriptedYosys(this.json, {this.failFlatten = false});
+  _ScriptedYosys(
+    this.json, {
+    this.failFlatten = false,
+    this.throwOnFlatten = false,
+  });
 
   final String json;
   final bool failFlatten;
+  final bool throwOnFlatten;
   final List<String> scripts = <String>[];
 
   @override
@@ -468,6 +587,9 @@ class _ScriptedYosys implements ProcessRunner {
     }
     final script = arguments[2];
     scripts.add(script);
+    if (throwOnFlatten && script.contains('flatten')) {
+      throw ProcessException(executable, arguments, 'not found');
+    }
     if (failFlatten && script.contains('flatten')) {
       return const ProcessRunResult(
         exitCode: 1,

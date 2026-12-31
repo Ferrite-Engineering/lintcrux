@@ -157,6 +157,11 @@ const int kMaxListedLoopNets = 8;
 /// loops, reported last. [matcher] decides whether a name matches a pattern;
 /// a test hands in a broken one to prove the checks depend on it.
 ///
+/// [derivedClocks] are the names of the clocks an MMCM or PLL of the design
+/// derives (`checkClockCoverage`'s `onDerivedClockNames`): a query naming
+/// one is not `unknown-clock`. Empty when the flattened design was not read,
+/// and then such a clock gets the note.
+///
 /// Findings come back in file order (each file's pin findings, then its
 /// object findings, then its unrecognized lines), then the unconstrained
 /// ports in declaration order, then the I/O delay summary, then the loops.
@@ -169,6 +174,7 @@ List<ConstraintFinding> checkConstraints({
   ConstraintDesign? design,
   List<CombinationalLoop> loops = const <CombinationalLoop>[],
   NameMatcher matcher = matchObjectName,
+  Set<String> derivedClocks = const <String>{},
 }) {
   final byName = <String, ElaboratedPort>{
     for (final port in ports) port.name: port,
@@ -177,7 +183,11 @@ List<ConstraintFinding> checkConstraints({
   final portNames =
       (design ?? ConstraintDesign(ports: ports, cells: {}, nets: {}, pins: {}))
           .portNames;
-  final clocks = _declaredClocks(files, portNames, matcher);
+  final clocks = _declaredClocks(
+    files,
+    portNames,
+    matcher,
+  )?.union(derivedClocks);
 
   // Per format: the first owner of each pin, the first pin of each port bit,
   // and which bits have a pin at all.

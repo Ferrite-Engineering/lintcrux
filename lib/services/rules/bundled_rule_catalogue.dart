@@ -828,7 +828,7 @@ const Map<String, String> kBundledRuleSummaries = <String, String>{
   'constraints/object-not-found':
       'An SDC or XDC object query, or a bare object name, matches no port, net, cell or pin of the elaborated design, so the constraint applies to nothing.',
   'constraints/unknown-clock':
-      'An SDC or XDC names a clock that no create_clock or create_generated_clock in the constraint files declares.',
+      'An SDC or XDC names a clock that no create_clock or create_generated_clock in the constraint files declares and no MMCM or PLL of the design derives.',
   'constraints/missing-io-delay':
       'One summary of the top-level ports that have no set_input_delay or set_output_delay, reported when the project has an SDC or XDC file.',
   'constraints/combinational-loop':

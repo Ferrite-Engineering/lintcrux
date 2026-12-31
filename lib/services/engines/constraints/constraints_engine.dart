@@ -228,37 +228,59 @@ class ConstraintsEngine implements LintEngine {
     // Nets, cells, pins and loops matter only to SDC and XDC: a pin file
     // names ports alone.
     final timing = parsed.any((f) => f.format.isTcl);
-    final findings = checkConstraints(
-      ports: ports,
-      files: parsed,
-      topModule: topModule,
-      design: timing
-          ? ConstraintDesign.fromNetlist(doc, topModule, ports)
-          : null,
-      loops: timing ? findCombinationalLoops(doc) : const <CombinationalLoop>[],
-    );
-    for (final finding in findings) {
-      yield _violationFor(finding, firstConstraint);
+    // [derivedClocks]: the names of the clocks an MMCM or PLL derives, which
+    // only the clock checks below know, so a query naming one is not
+    // reported as an unknown clock. Empty when the flattened design is not
+    // read: then such a query keeps its note.
+    Iterable<Violation> designFindings({
+      Set<String> derivedClocks = const <String>{},
+    }) => <Violation>[
+      for (final finding in checkConstraints(
+        ports: ports,
+        files: parsed,
+        topModule: topModule,
+        design: timing
+            ? ConstraintDesign.fromNetlist(doc, topModule, ports)
+            : null,
+        loops: timing
+            ? findCombinationalLoops(doc)
+            : const <CombinationalLoop>[],
+        derivedClocks: derivedClocks,
+      ))
+        _violationFor(finding, firstConstraint),
+    ];
+    if (!timing) {
+      yield* Stream<Violation>.fromIterable(designFindings());
+      return;
     }
-    if (!timing) return;
 
     // Clock coverage reads the clock tree across instances, so it needs the
     // design flattened, as the CDC engine elaborates it (`flatten`, no
     // `opt`); the object names above are the unflattened design's, so this
-    // is a second elaboration, made only when an SDC or XDC is listed.
-    final flat = await elaborateDesign(
-      request,
-      engineId: id,
-      processRunner: processRunner,
-      tempDirectory: tempDirectory,
-      bundledBinaryResolver: bundledBinaryResolver,
-      extraCommands: const <String>['flatten'],
-    );
+    // is a second elaboration, made only when an SDC or XDC is listed. The
+    // findings of the checks above are reported first, as before, once the
+    // clock checks have said which clocks the design derives. A Yosys that
+    // fails as a tool here still gets them reported first, as before.
+    final DesignElaboration flat;
+    try {
+      flat = await elaborateDesign(
+        request,
+        engineId: id,
+        processRunner: processRunner,
+        tempDirectory: tempDirectory,
+        bundledBinaryResolver: bundledBinaryResolver,
+        extraCommands: const <String>['flatten'],
+      );
+    } on Object {
+      yield* Stream<Violation>.fromIterable(designFindings());
+      rethrow;
+    }
     final Module? flatTop;
     switch (flat) {
       case DesignElaborated(rawJson: final json):
         flatTop = _flatTopModule(json, topModule);
       case DesignElaborationFailed(:final stderr):
+        yield* Stream<Violation>.fromIterable(designFindings());
         yield didNotRun(
           'elaboration-failed',
           'Constraint check could not elaborate the flattened design for the '
@@ -268,6 +290,7 @@ class ConstraintsEngine implements LintEngine {
         return;
     }
     if (flatTop == null) {
+      yield* Stream<Violation>.fromIterable(designFindings());
       yield didNotRun(
         'elaboration-failed',
         'Constraint check could not read module `$topModule` of the '
@@ -277,7 +300,16 @@ class ConstraintsEngine implements LintEngine {
       return;
     }
     final firstTiming = parsed.firstWhere((f) => f.format.isTcl).path;
-    for (final finding in checkClockCoverage(module: flatTop, files: parsed)) {
+    var derived = const <String>{};
+    final coverage = checkClockCoverage(
+      module: flatTop,
+      files: parsed,
+      onDerivedClockNames: (names) => derived = names,
+    );
+    yield* Stream<Violation>.fromIterable(
+      designFindings(derivedClocks: derived),
+    );
+    for (final finding in coverage) {
       yield _violationFor(finding, firstTiming);
     }
   }

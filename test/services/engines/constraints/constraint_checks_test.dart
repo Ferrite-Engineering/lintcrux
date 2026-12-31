@@ -373,12 +373,14 @@ void main() {
       List<ParsedConstraintFile> files, {
       ConstraintDesign? withDesign,
       List<CombinationalLoop> loops = const [],
+      Set<String> derivedClocks = const {},
     }) => checkConstraints(
       ports: const [_clk, _btn, _led],
       files: files,
       topModule: 'top',
       design: withDesign ?? design,
       loops: loops,
+      derivedClocks: derivedClocks,
     );
 
     // Every port given a delay or a clock, so only the finding under test
@@ -636,6 +638,30 @@ void main() {
           ),
         ]);
         expect(_rules(f), ['unknown-clock@4', 'unknown-clock@6']);
+      });
+
+      test('a clock the design derives is known; a misspelling of it is '
+          'not', () {
+        // The clock checks hand in what an MMCM derives: its pin key and the
+        // name of the net on that pin.
+        const derived = {'u_wiz/u_mmcm/CLKOUT0', 'clk_out1_clk_wiz_0'};
+        const text =
+            '${covered}set_false_path -from [get_clocks clk_out1_clk_wiz_0]\n'
+            'set_false_path -from [get_clocks u_wiz/u_mmcm/CLKOUT0]\n'
+            'set_false_path -from [get_clocks clk_out1_clk_wiz_O]\n'
+            'set_false_path -from clk_out1_clk_wiz_0\n';
+        expect(_rules(check([sdc(text)], derivedClocks: derived)), [
+          'unknown-clock@6',
+        ]);
+        // Without them (no flattened design read) each get_clocks is a note,
+        // and the bare name, which is no port, clock, net, cell or pin of
+        // the design, is an object not found.
+        expect(_rules(check([sdc(text)])), [
+          'unknown-clock@4',
+          'unknown-clock@5',
+          'unknown-clock@6',
+          'object-not-found@7',
+        ]);
       });
 
       test('a clock with no -name on a port wildcard may have the name of '

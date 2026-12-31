@@ -212,6 +212,14 @@ const int kMaxListedClockNames = 6;
 /// -include_generated_clocks` adds them, and the create_generated_clock
 /// clocks, to the clocks they derive from.
 ///
+/// [onDerivedClockNames], when given, is called once the derived clocks are
+/// known with every name one of them can be written by: each `<cell>/<pin>`
+/// and each name of the net on a generator's output, with its hierarchy and
+/// without, a name a declared clock has excepted. The engine hands them to
+/// `checkConstraints`, so `constraints/unknown-clock` does not report a
+/// derived clock. It is not called for a design past the walk limit, or
+/// with no SDC or XDC file.
+///
 /// [related], [propagates], [classifyRoot], [isClockMux],
 /// [coverBehindUnclockedMux], [clockAwareCone] and [maxWalkSteps] exist for
 /// the mutation proof
@@ -222,6 +230,7 @@ List<ConstraintFinding> checkClockCoverage({
   required Module module,
   required List<ParsedConstraintFile> files,
   NameMatcher matcher = matchObjectName,
+  void Function(Set<String> names)? onDerivedClockNames,
   @visibleForTesting ClockRelation? related,
   @visibleForTesting bool Function(Cell cell)? propagates,
   @visibleForTesting ClockRootKind Function(ClockRootKind kind)? classifyRoot,
@@ -247,6 +256,7 @@ List<ConstraintFinding> checkClockCoverage({
   );
   if (graph.truncated) return [_walkLimitNote(tcl.first, maxWalkSteps)];
   constraints.readRelations(tcl, graph, clocks, matcher);
+  onDerivedClockNames?.call(constraints.derivedClockNames);
   final findings = _Checker(
     graph: graph,
     constraints: constraints,
@@ -795,6 +805,13 @@ class _ClockConstraints {
 
   /// Every derived clock's key, `<cell>/<pin>`.
   final Set<String> _derivedKeys = <String>{};
+
+  /// Every name a derived clock can be written by: its key and each alias
+  /// [_nameDerivedClocks] gave it. Known once [readRelations] has run.
+  Set<String> get derivedClockNames => <String>{
+    ..._derivedKeys,
+    ..._derivedAliases.keys,
+  };
 
   late final _DesignObjects _objects;
 

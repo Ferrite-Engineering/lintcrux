@@ -319,7 +319,10 @@ class CdcEngine implements LintEngine {
         const SourceLocation(file: '', line: 1, column: 1);
 
     final strict = isStrict(request);
-    final module = cdc.moduleName;
+    final module = _KeyNames(
+      cdc.moduleName,
+      read?.instanceModules ?? const <String, String>{},
+    );
     var unsafe = 0;
     var reviewed = 0;
     final byRule = <String, int>{};
@@ -375,7 +378,15 @@ class CdcEngine implements LintEngine {
       yield counted(_reconvergenceFor(reconvergence, fallback, paths, module));
     }
     for (final control in cdc.asyncControls) {
-      yield counted(asyncResetFromLogicFor(control, fallback, paths, module));
+      yield counted(
+        asyncResetFromLogicFor(
+          control,
+          fallback,
+          paths,
+          module.module,
+          instanceModules: module.instances,
+        ),
+      );
     }
 
     // ── Say what was analysed, even when nothing was wrong ────────────────
@@ -473,8 +484,9 @@ class CdcEngine implements LintEngine {
     CdcAsyncControlFromLogic control,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-    String? module,
-  ) {
+    String? module, {
+    Map<String, String> instanceModules = const <String, String>{},
+  }) {
     final flop = control.destName == null
         ? 'a flop'
         : 'the flop `${control.destName}`';
@@ -504,7 +516,13 @@ class CdcEngine implements LintEngine {
         'path': n,
       },
       'sources': <String?>[...control.sources],
-      if (_mergeKey('reset', module, control.destName) case final String key)
+      if (registerMergeKey(
+            'reset',
+            module,
+            control.destName,
+            instanceModules: instanceModules,
+          )
+          case final String key)
         MergeKey.rawKey: key,
     };
     return Violation(
@@ -594,7 +612,7 @@ class CdcEngine implements LintEngine {
     List<CdcCrossing> group,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-    String? module,
+    _KeyNames module,
   ) {
     final first = group.first;
     final location = _toLocation(first.destSpan, paths) ?? fallback;
@@ -639,7 +657,7 @@ class CdcEngine implements LintEngine {
     CdcCrossing crossing,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-    String? module,
+    _KeyNames module,
   ) {
     final location = _toLocation(crossing.destSpan, paths) ?? fallback;
     final related = <SourceLocation>[
@@ -653,7 +671,7 @@ class CdcEngine implements LintEngine {
       ..._rawFor(crossing, module),
       'unmarked_stages': crossing.unmarkedStages,
     };
-    final key = _mergeKey('async-reg', module, crossing.destName);
+    final key = module.key('async-reg', crossing.destName);
     if (key != null) {
       raw[MergeKey.rawKey] = key;
     } else {
@@ -682,7 +700,7 @@ class CdcEngine implements LintEngine {
     CdcReconvergence reconvergence,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-    String? module,
+    _KeyNames module,
   ) {
     final location = _toLocation(reconvergence.destSpan, paths) ?? fallback;
     final related = <SourceLocation>[
@@ -717,7 +735,7 @@ class CdcEngine implements LintEngine {
         'signals': reconvergence.signals,
         if (reconvergence.otherRegisterPaths.isNotEmpty)
           'other_registers': reconvergence.otherRegisterPaths,
-        if (_mergeKey('reconvergence', module, reconvergence.destName)
+        if (module.key('reconvergence', reconvergence.destName)
             case final String key)
           MergeKey.rawKey: key,
       },
@@ -732,12 +750,91 @@ class CdcEngine implements LintEngine {
   };
 
   /// The cross-engine merge key for a finding about the flop named
-  /// [destName] in [module], under [topic], or `null` when either name is
-  /// missing or the key would break the grammar (a name with a space).
-  static String? _mergeKey(String topic, String? module, String? destName) {
+  /// [destName] in the analysed top [module], under [topic], or `null` when
+  /// either name is missing or the key would break the grammar (a name with
+  /// a space).
+  ///
+  /// The register is named by the module that declares it, as the checkrtl
+  /// engine names it: `<module>.<register>`. A flop of the top module is
+  /// `<top>.<destName>`. A flop inside an instance is known after `flatten`
+  /// by its instance path (`u_go1.s1`); the deepest prefix of [destName]
+  /// that [instanceModules] (from [instanceModulesOf]) maps to a module is
+  /// cut off and that module named instead (`sync2.s1`), so every instance
+  /// of one module keys its register the same way, as checkrtl reports it
+  /// once per module register.
+  ///
+  /// A module is named only when the name is one checkrtl is known to write
+  /// the same way ([isKeyableModule]): a plain identifier, or a
+  /// `$paramod\<module>\<parameters>` copy by its exact Yosys name (checkrtl's
+  /// JSON writes the RTLIL name; `checkrtl_live_test.dart` proves the match).
+  /// Any other module (the hashed `$paramod$<sha>\<module>` form, an escaped
+  /// name) keeps no key: the two findings stay two rows, never one merged
+  /// into the wrong register. A path no instance explains (a generate block
+  /// of the top module, or a netlist without `$scopeinfo` cells) keeps
+  /// `<top>.<destName>`, which matches no module-local name.
+  ///
+  /// [keyable] exists for the mutation proof; every caller leaves it at
+  /// [isKeyableModule].
+  static String? registerMergeKey(
+    String topic,
+    String? module,
+    String? destName, {
+    Map<String, String> instanceModules = const <String, String>{},
+    @visibleForTesting bool Function(String module) keyable = isKeyableModule,
+  }) {
     if (module == null || destName == null) return null;
-    final key = '$topic/reg:$module.$destName';
+    var owner = module;
+    var local = destName;
+    if (instanceModules.isNotEmpty) {
+      for (
+        var dot = destName.lastIndexOf('.');
+        dot > 0;
+        dot = destName.lastIndexOf('.', dot - 1)
+      ) {
+        final instance = instanceModules[destName.substring(0, dot)];
+        if (instance == null) continue;
+        if (!keyable(instance)) return null;
+        owner = instance;
+        local = destName.substring(dot + 1);
+        break;
+      }
+    }
+    final key = '$topic/reg:$owner.$local';
     return MergeKey.isValid(key) ? key : null;
+  }
+
+  /// Whether a merge key may name the module [name] (see
+  /// [registerMergeKey]): a plain identifier, or a
+  /// `$paramod\<identifier>\...` copy, the forms checkrtl's JSON was tested
+  /// to write as Yosys does.
+  static bool isKeyableModule(String name) =>
+      _plainModule.hasMatch(name) || _paramodModule.hasMatch(name);
+
+  static final RegExp _plainModule = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+  static final RegExp _paramodModule = RegExp(
+    r'^\$paramod\\[A-Za-z_][A-Za-z0-9_]*\\\S+$',
+  );
+
+  /// Instance path → the module it is an instance of, from the `$scopeinfo`
+  /// cells `flatten` leaves in [top] (`TYPE` `module`, the `module`
+  /// attribute). The path is the cell's `hdlname` with its parts joined by
+  /// `.`, as `flatten` joins them in net names, or the cell name when it has
+  /// none (an instance of the top module itself). Empty for a netlist read
+  /// without them, which keeps every key as it was.
+  static Map<String, String> instanceModulesOf(Module top) {
+    final out = <String, String>{};
+    for (final cell in top.cells.values) {
+      if (cell.type != CdcNetlistReader.scopeInfoType) continue;
+      if (cell.parameters['TYPE'] != 'module') continue;
+      final module = cell.attributes['module'];
+      if (module == null || module.isEmpty) continue;
+      final hdlname = cell.attributes['hdlname'];
+      final path = hdlname == null || hdlname.isEmpty
+          ? cell.name
+          : hdlname.split(' ').join('.');
+      out[path] = module;
+    }
+    return out;
   }
 
   /// The note a reviewed crossing is reported as.
@@ -803,10 +900,12 @@ class CdcEngine implements LintEngine {
   /// lands in named by its output net ([CdcCrossing.destName]): every finding
   /// about how a crossing is captured shares the topic, so another engine
   /// reporting the same captured crossing merges with it (see `MergeKey`).
-  /// Absent when the flop's net has only a generated name.
+  /// A flop inside an instance is named by the module that declares it
+  /// ([registerMergeKey]). Absent when the flop's net has only a generated
+  /// name, and when [module] is `null` (a reviewed crossing).
   static Map<String, dynamic> _rawFor(
     CdcCrossing crossing,
-    String? module,
+    _KeyNames? module,
   ) => <String, dynamic>{
     'src_domain': crossing.sourceClock,
     'dst_domain': crossing.destClock,
@@ -817,7 +916,7 @@ class CdcEngine implements LintEngine {
     // `path` is the field the NetCrux cross-probe reads to highlight the
     // crossing in the schematic.
     if (crossing.netName case final String n) 'path': n,
-    if (_mergeKey('crossing', module, crossing.destName) case final String key)
+    if (module?.key('crossing', crossing.destName) case final String key)
       MergeKey.rawKey: key,
   };
 
@@ -839,7 +938,7 @@ class CdcEngine implements LintEngine {
     CdcCrossing crossing,
     SourceLocation fallback,
     YosysSpanPathResolver paths,
-    String? module, {
+    _KeyNames module, {
     required bool strict,
   }) {
     final location = _toLocation(crossing.destSpan, paths) ?? fallback;
@@ -1069,6 +1168,9 @@ class CdcEngine implements LintEngine {
     return _NetlistOutcome.analysed(
       analysis.analyze(model, topModuleName: topModule, heldPins: heldPins),
       designSrc: top?.attributes['src'],
+      instanceModules: top == null
+          ? const <String, String>{}
+          : instanceModulesOf(top),
     );
   };
 
@@ -1144,6 +1246,7 @@ final class _NetlistOutcome {
     CdcAnalysisResult this.analysis, {
     this.designSrc,
     this.declarations = CdcInputDeclarations.none,
+    this.instanceModules = const <String, String>{},
   }) : readError = null,
        cancelled = false;
 
@@ -1151,6 +1254,7 @@ final class _NetlistOutcome {
     : analysis = null,
       designSrc = null,
       declarations = CdcInputDeclarations.none,
+      instanceModules = const <String, String>{},
       cancelled = false;
 
   const _NetlistOutcome.cancelled()
@@ -1158,6 +1262,7 @@ final class _NetlistOutcome {
       designSrc = null,
       readError = null,
       declarations = CdcInputDeclarations.none,
+      instanceModules = const <String, String>{},
       cancelled = true;
 
   /// This outcome with the run's input [declarations], which the calling
@@ -1168,6 +1273,7 @@ final class _NetlistOutcome {
           result,
           designSrc: designSrc,
           declarations: declarations,
+          instanceModules: instanceModules,
         ),
         null => this,
       };
@@ -1180,6 +1286,31 @@ final class _NetlistOutcome {
   /// The `src` attribute of the analysed top module, as Yosys wrote it
   /// (`top2.sv:1.1-7.10`), or null when it wrote none.
   final String? designSrc;
+
+  /// Instance path to module in the analysed top module
+  /// ([CdcEngine.instanceModulesOf]), for the merge keys.
+  final Map<String, String> instanceModules;
   final String? readError;
   final bool cancelled;
+}
+
+/// The names one run's merge keys are built from: the analysed top module and
+/// the module of each flattened instance path (see
+/// [CdcEngine.registerMergeKey]).
+final class _KeyNames {
+  const _KeyNames(this.module, this.instances);
+
+  /// The analysed top module, or `null` when there was none.
+  final String? module;
+
+  /// Instance path to module, from [CdcEngine.instanceModulesOf].
+  final Map<String, String> instances;
+
+  /// The merge key for the flop [destName] under [topic], or `null`.
+  String? key(String topic, String? destName) => CdcEngine.registerMergeKey(
+    topic,
+    module,
+    destName,
+    instanceModules: instances,
+  );
 }

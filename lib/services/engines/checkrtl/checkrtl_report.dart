@@ -146,8 +146,10 @@ class CheckrtlFinding {
   /// when the report has none (a plugin older than the field).
   final String? severity;
 
-  /// The module the signal is declared in (a parameterised one as
-  /// `fifo#(W=8,D=16)`); empty for a finding about the constraints alone.
+  /// The module the signal is declared in, by its Yosys name (a
+  /// parameterised copy as `$paramod\fifo\W=s32'...`; only the plugin's
+  /// printed report says `fifo#(W=8,D=16)`); empty for a finding about the
+  /// constraints alone.
   final String module;
 
   /// The signal: for a crossing, the capturing register.

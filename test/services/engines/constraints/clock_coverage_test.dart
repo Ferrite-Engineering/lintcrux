@@ -453,6 +453,32 @@ void main() {
       ]);
     });
 
+    test('the derived clocks are handed out by every name they can be '
+        'written by', () {
+      Set<String>? names;
+      checkClockCoverage(
+        module: flatModule('mmcm_clocks'),
+        files: [tclFile('mmcm.xdc', mmcmClocks)],
+        onDerivedClockNames: (n) => names = n,
+      );
+      // The MMCM's CLKOUT0 and CLKOUT1 (lines 15 and 16), by pin, by the net
+      // on the pin with its hierarchy, and as Vivado names the clock.
+      expect(
+        names,
+        containsAll(<String>[
+          'u_wiz/u_mmcm/CLKOUT0',
+          'u_wiz/u_mmcm/CLKOUT1',
+          'u_wiz/clk_out1_clk_wiz_0',
+          'u_wiz/clk_out2_clk_wiz_0',
+          'clk_out1_clk_wiz_0',
+          'clk_out2_clk_wiz_0',
+        ]),
+      );
+      // The declared clocks are not among them.
+      expect(names, isNot(contains('clk_in')));
+      expect(names, isNot(contains('clk_b')));
+    });
+
     test('a group naming no clock LintCrux knows: the note, and no relation '
         'judged', () {
       final findings = mmcm(

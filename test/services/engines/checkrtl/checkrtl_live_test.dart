@@ -34,6 +34,7 @@ import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
 import 'package:lintcrux/services/engines/default_engine_registry.dart';
+import 'package:lintcrux/services/headless/headless_run_result.dart';
 import 'package:lintcrux/services/headless/headless_runner.dart';
 import 'package:lintcrux/services/violations/finding_merge.dart';
 import 'package:path/path.dart' as p;
@@ -400,5 +401,93 @@ void main() {
     // checkrtl grades the crossing an error, CDC a warning: the merge keeps
     // the more severe.
     expect(merged.severity, Severity.error);
+  });
+
+  group('headless: a crossing captured inside an instance', () {
+    // cdc_instances.v (test/fixtures/verilog/cdc, PROVENANCE.md): each top
+    // sends one clk_a register through a gate into a synchronizer instance in
+    // clk_b, so the register that captures it is `s1` of the instantiated
+    // module, not a register of the top.
+    Future<HeadlessRunResult> run(String top) async {
+      final source = File(
+        p.absolute('test', 'fixtures', 'verilog', 'cdc', 'cdc_instances.v'),
+      ).copySync(p.join(_work.path, 'cdc_instances.v')).path;
+      final result = await HeadlessRunner(registry: defaultEngineRegistry())
+          .run(
+            CliArgs(
+              paths: <String>[source],
+              topModule: top,
+              engineIds: const <String>['cdc', 'checkrtl'],
+              engineBinaryPaths: <String, String>{
+                'yosys': _yosys,
+                'checkrtl': _plugin!,
+              },
+            ),
+          );
+      expect(result.problems, isEmpty);
+      return result;
+    }
+
+    List<Violation> crossingRows(HeadlessRunResult result) => <Violation>[
+      for (final v in result.violations)
+        if (v.ruleId == 'checkrtl/cdc' || v.raw['dst_register'] != null) v,
+    ];
+
+    test('case 1: the crossing into sync2.s1 through u_go1 shows once, cdc '
+        'kept, naming checkrtl', () async {
+      final skip = _skip();
+      if (skip != null) {
+        markTestSkipped(skip);
+        return;
+      }
+      final rows = crossingRows(await run('inst_once'));
+      expect(rows, hasLength(1), reason: '${rows.map((v) => v.ruleId)}');
+      final merged = rows.single;
+      expect(merged.engineId, 'cdc');
+      expect(MergeKey.of(merged), 'crossing/reg:sync2.s1');
+      expect(merged.raw[FindingMerge.alsoReportedByKey], <String>['checkrtl']);
+      expect(merged.severity, Severity.error);
+    });
+
+    test('case 2: sync2 instantiated twice: both CDC findings merge with '
+        'checkrtl, and no checkrtl crossing row is left', () async {
+      final skip = _skip();
+      if (skip != null) {
+        markTestSkipped(skip);
+        return;
+      }
+      final rows = crossingRows(await run('inst_twice'));
+      // One crossing per instance (`fa` into u_x, `fb` into u_y).
+      expect(rows, hasLength(2), reason: '${rows.map((v) => v.ruleId)}');
+      for (final v in rows) {
+        expect(v.engineId, 'cdc');
+        expect(MergeKey.of(v), 'crossing/reg:sync2.s1');
+        expect(v.raw[FindingMerge.alsoReportedByKey], <String>['checkrtl']);
+      }
+    });
+
+    test(r'case 3: a $paramod copy merges by its exact Yosys name, bit by '
+        'bit', () async {
+      final skip = _skip();
+      if (skip != null) {
+        markTestSkipped(skip);
+        return;
+      }
+      final rows = crossingRows(await run('inst_param'));
+      // `fa` into bit 0 and `fb` into bit 1 of `s1` in syncw with W=2.
+      const module = r"$paramod\syncw\W=s32'00000000000000000000000000000010";
+      expect(rows, hasLength(2), reason: '${rows.map((v) => v.ruleId)}');
+      expect(
+        <String?>{for (final v in rows) MergeKey.of(v)},
+        <String?>{
+          'crossing/reg:$module.s1[0]',
+          'crossing/reg:$module.s1[1]',
+        },
+      );
+      for (final v in rows) {
+        expect(v.engineId, 'cdc');
+        expect(v.raw[FindingMerge.alsoReportedByKey], <String>['checkrtl']);
+      }
+    });
   });
 }

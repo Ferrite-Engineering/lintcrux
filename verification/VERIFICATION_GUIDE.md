@@ -233,6 +233,8 @@ Open Core — no gating.
 | Library `src` spans are never a finding's position (issue #53) | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_source_span_test.dart` |
 | From 2.1 (issue #62): mixed-domain logic, logic before a synchronizer (inverter and gates), `ASYNC_REG` stages (every stage of a multi-flop chain), declared intent, reconvergence, from both frontends' netlists, and the note when a reconvergence walk hits its bound (hand-built netlists); the engine's rules, severities, strict mode, merge keys and summary counts | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_pins_analysis_test.dart`, `test/services/engines/cdc/cdc_pins_engine_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
 | From 2.1: the same fixtures live, with the Yosys on PATH and (tag `oss-cad-live`) with yosys-slang | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/cdc/cdc_pins_live_test.dart` |
+| From 2.1 (issue #67): a crossing captured inside an instance keys on the module that declares the register (`crossing/reg:sync2.s1`), from the `$scopeinfo` cells the reader keeps; every instance of a module the same key; a `$paramod` copy by its exact Yosys name; a module name no translation was tested for, no key; mutation proof | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_instance_merge_key_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
+| From 2.1 (issue #67): the same designs with the CDC and checkrtl engines and the real plugin, one row per CDC crossing naming checkrtl (tag `oss-cad-live`) | `[Coverage: INTEGRATION_TEST]` | `test/services/engines/checkrtl/checkrtl_live_test.dart` |
 | From 2.1: `--cdc-strict` parses and sets `perEngineOptions.cdc.strict` for the run | `[Coverage: UNIT]` | `test/core/cli/cli_args_parser_test.dart`, `test/services/headless/headless_runner_test.dart` |
 | From 2.1 (issue #66): top-level inputs declared (`asyncInputs`, `--cdc-async-input`), declared synchronous by `set_input_delay -clock` (indexes by the declared range), inferred only when every sampler is a synchronizer's first stage (an input delay line beside a synchronous use, or an input on an enable, stays synchronous), or synchronous; one source and domain per bit; the resolvers; the summary sentence and `raw.inputs`; from both frontends' netlists and hand-built ones | `[Coverage: UNIT]` | `test/services/engines/cdc/cdc_async_input_engine_test.dart`, `test/services/engines/cdc/cdc_async_input_analysis_test.dart`, `test/core/cli/cli_args_parser_test.dart`, `test/services/headless/headless_runner_test.dart`, `test/services/engines/cdc/cdc_netlist_reader_test.dart`, `test/fixtures/verilog/cdc/PROVENANCE.md` |
 | Yosys canned-output → golden SARIF | `[Coverage: GOLDEN]` | `engine_golden_test.dart` + `test/fixtures/engines/yosys/generated/**` |
@@ -2946,7 +2948,10 @@ Any other statement is one `constraints/unparsed-line`. An XDC
 `PACKAGE_PIN` joins the pin checks. Four more rules:
 `constraints/object-not-found` (a net, cell, pin or port query, or a bare
 name, that matches nothing), `constraints/unknown-clock` (a clock no
-`create_clock` or `create_generated_clock` declares, a note),
+`create_clock` or `create_generated_clock` declares, a note; a clock an
+MMCM or PLL derives is known by the names the clock checks give it, below,
+when they read the flattened design, and gets the note only when they
+could not),
 `constraints/missing-io-delay` (one note listing the ports with no I/O
 delay) and `constraints/combinational-loop` (a loop named by its nets). The
 last two need an SDC or XDC file in the run.
@@ -3047,6 +3052,12 @@ nextpnr does with the file: error, warning or silence).
     checkrtl plugin shows `clk_c`, `mii_clk` and `nclk` once each, kept from
     `constraints` with checkrtl under **Reported by**; checkrtl's
     `checkrtl/summary` lists the `sdc` rule.
+15. `lintcrux xilinx_mmcm_bb.v mmcm_clocks.sv --top mmcm_clocks
+    --constraints mmcm.xdc`, the XDC declaring `clk_in` and `clk_b` and
+    adding `set_clock_groups -logically_exclusive -group [get_clocks
+    clk_out1_clk_wiz_0] -group [get_clocks clk_out2_clk_wiz_0]`, reports
+    no `constraints/unknown-clock`: both are clocks the MMCM derives.
+    Spelling one `clk_out1_clk_wiz_O` reports one, on that line.
 
 ### 24.4 Edge cases
 
@@ -3137,7 +3148,7 @@ Open Core, no gating: these are correctness checks. Identical under both
 | An XDC over a real netlist: missing net, I/O delay summary, loop | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_tcl_live_test.dart` |
 | Clock coverage over recorded netlists: every case of the clock fixtures, groups, generated clocks, MMCM-derived clocks by Vivado name, by pin and with `-include_generated_clocks`, false paths, gated clocks, the unresolved note for sources and for relations, the walk limit | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_test.dart` |
 | Clock propagation, clock relation, the source kind (undriven or port), the clock multiplexer test, the clock path through a gate and the suppression behind an unclocked multiplexer, mutation proof | `[Coverage: UNIT]` | `test/services/engines/constraints/clock_coverage_mutation_test.dart` |
-| The flattened second elaboration, at the RTL lines | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_engine_test.dart` |
+| The flattened second elaboration, at the RTL lines; `unknown-clock` knows the clocks an MMCM derives, by Vivado name and by pin, a misspelling is still reported, and with no flattened netlist read the note stays | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_engine_test.dart`, `test/services/engines/constraints/constraint_checks_test.dart` |
 | The clock fixtures over a real Yosys | `[Coverage: UNIT]` | `test/services/engines/constraints/constraints_clocks_live_test.dart` |
 | checkrtl gets the project SDC as `-sdc`; the unconstrained-clock merge key, mutation proof | `[Coverage: UNIT]` | `test/services/engines/checkrtl/checkrtl_engine_test.dart`, `test/services/engines/checkrtl/checkrtl_mapping_mutation_test.dart` |
 | checkrtl receives the SDC and an unconstrained clock shows once, real plugin | `[Coverage: UNIT]` (gated, `oss-cad-live`) | `test/services/engines/checkrtl/checkrtl_live_test.dart` |
