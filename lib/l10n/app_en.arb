@@ -2189,6 +2189,15 @@
       }
     }
   },
+  "launchFilelistNeedsImport": "{fileName} is a filelist. To make a project from it, start LintCrux with --import-filelist {fileName}.",
+  "@launchFilelistNeedsImport": {
+    "description": "Snackbar shown when LintCrux is started with a Vivado .f filelist as a plain command-line argument. It is not imported (importing writes a project file beside it); the message names the option that imports it. The placeholder is the file's name. Keep --import-filelist as it is: it is the command-line option.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "diagnosticsDisabledSnack": "Diagnostics are turned off. Turn them on in Settings > {section}.",
   "@diagnosticsDisabledSnack": {
     "description": "Snackbar shown when Tab Diagnostics or App Diagnostics is invoked in a release build with diagnostics off, naming where to turn them on. The section placeholder is the localized title of the Settings category that holds the switch (General).",

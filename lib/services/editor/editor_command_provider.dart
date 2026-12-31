@@ -4,7 +4,10 @@
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lintcrux/domain/models/editor/editor_command.dart';
+import 'package:lintcrux/domain/models/source_location.dart';
+import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/services/editor/click_to_source_service.dart';
+import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 
 /// Holds the user's current click-to-source editor command.
 ///
@@ -62,4 +65,26 @@ final Provider<ClickToSourceService> clickToSourceServiceProvider =
               ),
             ),
       ),
+    );
+
+/// Opens [location], the location or a related location of [violation], in
+/// the configured editor: the inspector's Open in editor, its related
+/// locations, and the violation table's double-click and Enter.
+///
+/// A finding imported from a SARIF report keeps the path the report wrote,
+/// often relative to `%SRCROOT%`; it is found on this machine the way the
+/// source preview finds it, through the report's [Violation.sourceContext]
+/// and the source folder the user chose ([sourcePreviewRootProvider]), so
+/// the editor opens the file the preview shows
+/// ([ClickToSourceService.openFindingInEditor]).
+Future<ClickToSourceResult> openFindingInEditor(
+  WidgetRef ref,
+  Violation violation,
+  SourceLocation location,
+) => ref
+    .read(clickToSourceServiceProvider)
+    .openFindingInEditor(
+      location,
+      sourceContext: violation.sourceContext,
+      sourceRoot: ref.read(sourcePreviewRootProvider),
     );

@@ -1710,6 +1710,7 @@
   "settingsDiagnosticsEnabledLabel": "診断を有効にする",
   "settingsDiagnosticsEnabledDescription": "［ツール］メニューでタブ診断とアプリ診断を使えるようにします。デバッグビルドとプロファイルビルドでは常に有効です。",
   "incomingFileNotSupported": "LintCrux では {fileName} を開けません。",
+  "launchFilelistNeedsImport": "{fileName} はファイルリストです。これからプロジェクトを作成するには、--import-filelist {fileName} を付けて LintCrux を起動してください。",
   "diagnosticsDisabledSnack": "診断は無効になっています。設定 > {section}で有効にしてください。",
   "inspectorClearSelection": "エンジンステータスに戻る",
   "dockTabSources": "ソース",

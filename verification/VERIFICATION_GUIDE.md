@@ -2595,6 +2595,14 @@ the system hands the file to the running app.
    `lintcrux top.lintcrux` with the Open Core binary. → The Open Core opens
    its own window: the two builds keep separate claims, as they keep separate
    settings.
+9. Quit LintCrux. Double-click a `.sarif` report in the file manager. →
+   LintCrux starts with the report in the read-only report viewer: the first
+   launch opens what it was started with, as a running LintCrux would.
+10. Quit LintCrux. From a terminal in a folder holding `top.sv`, `notes.txt`
+    and `files.f`, run `lintcrux top.sv notes.txt files.f`. → One window;
+    in turn "Open or create a project first, then add source files to it.",
+    "LintCrux cannot open notes.txt." and the message naming
+    `--import-filelist` for `files.f`; no `files.lintcrux` is written.
 
 **Automation Assessment.**
 
@@ -2607,7 +2615,8 @@ the system hands the file to the running app.
 | Handed-over files open by kind, in order, through the incoming-file path; each finishes opening before the next starts, so a workspace never replaces a tab a later file added; a failed open is reported and the next file still opens (mutation-proved); a file LintCrux does not open shows the existing refusal; files handed over during startup wait | **Yes** | `test/features/workspace/single_instance_open_test.dart` |
 | Only the running instance's claim routes deliveries into the app's incoming files; a delivered or standalone launch, or no claim, adds no override | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
 | An exit request releases the claim | **Yes** | `test/services/platform/single_instance_handoff_test.dart` |
-| The window comes forward; real double-clicks; two installed builds | **No** | Manual, steps 1 to 8 above, on Windows and on Linux |
+| A first launch opens its own positional files by kind, in the order named, between `--workspace` and `--session`; a relative path against the working directory; a `.f` is not imported and the message names `--import-filelist` (mutation-proved) | **Yes** | `test/features/workspace/incoming_file_open_test.dart` |
+| The window comes forward; real double-clicks; two installed builds | **No** | Manual, steps 1 to 10 above, on Windows and on Linux |
 
 ---
 

@@ -1710,6 +1710,7 @@
   "settingsDiagnosticsEnabledLabel": "启用诊断",
   "settingsDiagnosticsEnabledDescription": "在“工具”菜单中启用“标签页诊断”和“应用诊断”。调试版本和性能分析版本中始终启用。",
   "incomingFileNotSupported": "LintCrux 无法打开 {fileName}。",
+  "launchFilelistNeedsImport": "{fileName} 是文件列表。要用它创建项目，请使用 --import-filelist {fileName} 启动 LintCrux。",
   "diagnosticsDisabledSnack": "诊断已关闭。可在设置 > {section}中启用。",
   "inspectorClearSelection": "返回引擎状态",
   "dockTabSources": "源文件",

@@ -341,9 +341,8 @@ class _LocationSection extends ConsumerWidget {
     WidgetRef ref,
     SourceLocation location,
   ) async {
-    final svc = ref.read(clickToSourceServiceProvider);
     final l10n = L10N.of(context);
-    final result = await svc.openInEditor(location);
+    final result = await openFindingInEditor(ref, violation, location);
     if (!context.mounted) return;
     if (!result.success) {
       showCruxErrorSnack(
@@ -431,10 +430,7 @@ class _RelatedLocationsSection extends ConsumerWidget {
             Tooltip(
               message: '${loc.file}:${loc.line}:${loc.column}',
               child: InkWell(
-                onTap: () async {
-                  final svc = ref.read(clickToSourceServiceProvider);
-                  await svc.openInEditor(loc);
-                },
+                onTap: () => openFindingInEditor(ref, violation, loc),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Text(

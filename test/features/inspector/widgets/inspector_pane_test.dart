@@ -13,6 +13,7 @@ import 'package:lintcrux/domain/models/editor/editor_command.dart';
 import 'package:lintcrux/domain/models/engine_run_status.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/domain/models/rule.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/features/inspector/widgets/inspector_pane.dart';
@@ -24,8 +25,10 @@ import 'package:lintcrux/services/editor/editor_command_provider.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:lintcrux/services/rules/rule_database.dart';
 import 'package:lintcrux/services/rules/rule_database_provider.dart';
+import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../support/crux_finders.dart';
 import '../../../support/host_independent_editor_resolver.dart';
@@ -216,6 +219,162 @@ void main() {
           ),
         ),
         findsOneWidget,
+      );
+    });
+
+    // lintcrux#77: an imported `lintcrux --sarif` report keeps each path
+    // relative to `%SRCROOT%`. The preview finds the file through the run's
+    // base table and the report's folder; Open in editor must open that same
+    // file, not refuse the relative path.
+    group('a finding imported from a SARIF report', () {
+      late Directory tmp;
+      late String source;
+
+      setUp(() {
+        tmp = Directory.systemTemp.createTempSync('lintcrux_inspector_sarif_');
+        source = p.normalize(p.join(tmp.path, 'design', 'rtl', 'top.sv'));
+        File(source)
+          ..createSync(recursive: true)
+          ..writeAsStringSync('module top; endmodule\n');
+      });
+
+      tearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      Violation imported({String? root}) => Violation(
+        engineId: 'verilator',
+        ruleId: 'verilator/UNUSEDSIGNAL',
+        severity: Severity.warning,
+        message: 'unused signal foo',
+        location: const SourceLocation(
+          file: 'rtl/top.sv',
+          line: 10,
+          column: 3,
+          uriBaseId: '%SRCROOT%',
+        ),
+        relatedLocations: const [
+          SourceLocation(
+            file: 'rtl/top.sv',
+            line: 4,
+            column: 1,
+            uriBaseId: '%SRCROOT%',
+          ),
+        ],
+        sourceContext: SarifSourceContext(
+          originalUriBaseIds: <String, SarifArtifactBase>{
+            '%SRCROOT%': SarifArtifactBase(
+              uri: root ?? Uri.directory(p.join(tmp.path, 'design')).toString(),
+            ),
+          },
+        ),
+      );
+
+      testWidgets('Open in editor opens the file the report names', (
+        tester,
+      ) async {
+        final launcher = _RecordingLauncher();
+        final v = imported();
+        await tester.pumpWidget(
+          wrap(
+            const InspectorPane(),
+            overrides: [_clickToSourceOverride(launcher)],
+            storeViolations: [v],
+          ),
+        );
+        await tester.pump();
+        await selectViolation(tester, v);
+
+        await tester.tap(findCruxButton(l10nOf(tester).inspectorOpenInEditor));
+        await tester.pump();
+        await tester.pump();
+
+        expect(launcher.launched, hasLength(1));
+        expect(launcher.launched.single.arguments, ['-g', '$source:10:3']);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('a related location opens through the same report', (
+        tester,
+      ) async {
+        final launcher = _RecordingLauncher();
+        final v = imported();
+        await tester.pumpWidget(
+          wrap(
+            const InspectorPane(),
+            overrides: [_clickToSourceOverride(launcher)],
+            storeViolations: [v],
+          ),
+        );
+        await tester.pump();
+        await selectViolation(tester, v);
+
+        await tester.tap(find.text('rtl/top.sv:4:1'));
+        await tester.pump();
+        expect(launcher.launched, hasLength(1));
+        expect(launcher.launched.single.arguments, ['-g', '$source:4:1']);
+      });
+
+      testWidgets(
+        'under the source folder the user chose, when the base is not on '
+        'this machine',
+        (tester) async {
+          final launcher = _RecordingLauncher();
+          final v = imported(root: 'file:///nowhere/at/all/');
+          await tester.pumpWidget(
+            wrap(
+              const InspectorPane(),
+              overrides: [_clickToSourceOverride(launcher)],
+              storeViolations: [v],
+            ),
+          );
+          await tester.pump();
+          containerOf(
+                tester,
+              )
+              .read(sourcePreviewRootProvider.notifier)
+              .choose(p.join(tmp.path, 'design'));
+          await selectViolation(tester, v);
+
+          await tester.tap(
+            findCruxButton(l10nOf(tester).inspectorOpenInEditor),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(launcher.launched, hasLength(1));
+          expect(launcher.launched.single.arguments, ['-g', '$source:10:3']);
+        },
+      );
+
+      testWidgets(
+        'a report path found nowhere is refused, with the launch-failure '
+        'snackbar',
+        (tester) async {
+          final launcher = _RecordingLauncher();
+          final v = imported(root: 'file:///nowhere/at/all/');
+          await tester.pumpWidget(
+            wrap(
+              const InspectorPane(),
+              overrides: [_clickToSourceOverride(launcher)],
+              storeViolations: [v],
+            ),
+          );
+          await tester.pump();
+          await selectViolation(tester, v);
+
+          await tester.tap(
+            findCruxButton(l10nOf(tester).inspectorOpenInEditor),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(launcher.launched, isEmpty);
+          expect(
+            find.text(
+              l10nOf(tester).editorLaunchFailed('code -g rtl/top.sv:10:3'),
+            ),
+            findsOneWidget,
+          );
+        },
       );
     });
 

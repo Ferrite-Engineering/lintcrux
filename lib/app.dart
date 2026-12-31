@@ -707,8 +707,9 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
 
     // Workspace CLI semantics, processed in the order:
     //  1. --workspace replaces the auto-saved workspace document.
-    //  2. positional .lintcrux paths each open as new tabs in the
-    //     (now-restored) workspace.
+    //  2. positional files open in the order named: .lintcrux paths as new
+    //     tabs in the (now-restored) workspace, any other file as the same
+    //     file double-clicked would (step 4's path).
     //  3. --session applies the named session export onto the
     //     first .lintcrux path opened (or opens a tab for its
     //     referenced project if no positional was supplied).
@@ -846,14 +847,23 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       }
     }
 
-    // A `<design>.crux-project` manifest opens the lint project it names.
-    final projectPaths = args.paths
-        .where(isOpenableProjectPath)
-        .toList(growable: false);
-    for (final path in projectPaths) {
-      final result = await opener.openProject(path);
-      final ctx = navigatorContext();
-      if (ctx != null && ctx.mounted) showOpenProjectOutcome(ctx, result);
+    // Every positional file, in the order named, each finished before the
+    // next starts. A project (a `<design>.crux-project` manifest opens the
+    // lint project it names) opens in a tab as it always did. Any other file
+    // takes the path the same file double-clicked on a running LintCrux
+    // takes ([_openLaunchFile]): a cold launch from a file manager (the
+    // Linux desktop entry's `%F`, a Windows file association) names its
+    // files here, and dropping them without a word made the first
+    // double-click disagree with every later one. In order, so a workspace
+    // named first is in place before the projects after it open.
+    for (final path in args.paths) {
+      if (isOpenableProjectPath(path)) {
+        final result = await opener.openProject(path);
+        final ctx = navigatorContext();
+        if (ctx != null && ctx.mounted) showOpenProjectOutcome(ctx, result);
+      } else if (!isWebMode && mounted) {
+        await _openLaunchFile(path);
+      }
     }
 
     final sessionPath = args.sessionPath;
@@ -866,6 +876,47 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
       final result = await opener.openSession(sessionPath);
       final ctx = navigatorContext();
       if (ctx != null && ctx.mounted) showOpenProjectOutcome(ctx, result);
+    }
+  }
+
+  /// Opens [path], a command-line argument that is not a project, as the
+  /// same file double-clicked on a running LintCrux opens ([_openIncomingFile]),
+  /// errors and refusals included. A relative path is read against this
+  /// process's working directory, the shell it was typed in.
+  ///
+  /// A `.f` filelist is the exception: importing one writes a project beside
+  /// it, which only `--import-filelist` asks for (a file manager never
+  /// passes one: the desktop entry does not claim it), so it is not imported
+  /// and the message names that option. A failed open is reported and the
+  /// next argument still opens, as for files handed over while running.
+  Future<void> _openLaunchFile(String path) async {
+    final absolute = p.isRelative(path) ? p.absolute(path) : path;
+    if (classifyIncomingFile(absolute) == IncomingFileKind.filelist) {
+      final ctx = ref
+          .read(appRouterProvider)
+          .routerDelegate
+          .navigatorKey
+          .currentState
+          ?.context;
+      if (ctx != null && ctx.mounted) {
+        showCruxInfoSnack(
+          ctx,
+          L10N.of(ctx).launchFilelistNeedsImport(p.basename(absolute)),
+        );
+      }
+      return;
+    }
+    try {
+      await _openIncomingFile(absolute);
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'lintcrux',
+          context: ErrorDescription('while opening a command-line file'),
+        ),
+      );
     }
   }
 

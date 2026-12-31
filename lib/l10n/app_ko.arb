@@ -1710,6 +1710,7 @@
   "settingsDiagnosticsEnabledLabel": "진단 사용",
   "settingsDiagnosticsEnabledDescription": "도구 메뉴에서 탭 진단과 앱 진단을 사용할 수 있게 합니다. 디버그 및 프로파일 빌드에서는 항상 켜져 있습니다.",
   "incomingFileNotSupported": "LintCrux에서 {fileName}을(를) 열 수 없습니다.",
+  "launchFilelistNeedsImport": "{fileName}은(는) 파일 목록입니다. 이 파일로 프로젝트를 만들려면 --import-filelist {fileName} 옵션으로 LintCrux를 시작하세요.",
   "diagnosticsDisabledSnack": "진단이 꺼져 있습니다. 설정 > {section}에서 켜세요.",
   "inspectorClearSelection": "엔진 상태로 돌아가기",
   "dockTabSources": "소스",

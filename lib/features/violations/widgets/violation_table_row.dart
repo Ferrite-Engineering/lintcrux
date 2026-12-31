@@ -127,16 +127,19 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
   }
 
   /// Selects the violation and opens it in the editor — the double-click
-  /// action — reporting a launch failure the way the Details pane's Open in
-  /// editor button does.
+  /// and Enter action — reporting a launch failure the way the Details
+  /// pane's Open in editor button does. A path an imported report wrote
+  /// relative to its base opens the file the source preview shows.
   Future<void> _openInEditor() async {
     final l10n = L10N.of(context);
     ref.read(selectedViolationProvider.notifier).select(widget.violation);
     // A finding with no source file has nothing to open.
     if (widget.violation.location.file.isEmpty) return;
-    final result = await ref
-        .read(clickToSourceServiceProvider)
-        .openInEditor(widget.violation.location);
+    final result = await openFindingInEditor(
+      ref,
+      widget.violation,
+      widget.violation.location,
+    );
     if (!mounted || result.success) return;
     showCruxErrorSnack(context, l10n.editorLaunchFailed('${result.command}'));
   }
@@ -298,10 +301,9 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
                     // menu on touch hosts (the suite gesture-bubbling rule).
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onDoubleTap: () async {
+                      onDoubleTap: () {
                         if (!hasFile) return;
-                        final svc = ref.read(clickToSourceServiceProvider);
-                        await svc.openInEditor(violation.location);
+                        unawaited(_openInEditor());
                       },
                       // The visual cells stay exactly as they are: excluding
                       // them changes what is announced, not what is drawn.
