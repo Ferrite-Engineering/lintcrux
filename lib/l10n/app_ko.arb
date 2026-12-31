@@ -689,7 +689,7 @@
   "@searchNoResults": {
     "description": "Empty-state body shown in the search dialog when no violations match the active pattern."
   },
-  "exportSuccess": "{n}개의 위반을 {path}(으)로 내보냄",
+  "exportSuccess": "{n, plural, =1{1개의 위반을 {path}(으)로 내보냄} other{{n}개의 위반을 {path}(으)로 내보냄}}",
   "@exportSuccess": {
     "description": "Snackbar text shown after a successful export.",
     "placeholders": {

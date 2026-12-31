@@ -104,6 +104,21 @@ void main() {
       expect(out, contains('</html>'));
     });
 
+    test('the header counts one violation in the singular', () {
+      final out = exp.toHtml([_v()]);
+      expect(out, contains('>1 violation · exported'));
+      expect(out, isNot(contains('1 violations')));
+    });
+
+    test('the header counts two violations in the plural', () {
+      final out = exp.toHtml([_v(message: 'A'), _v(message: 'B')]);
+      expect(out, contains('>2 violations · exported'));
+    });
+
+    test('the header counts none in the plural', () {
+      expect(exp.toHtml(const <Violation>[]), contains('>0 violations ·'));
+    });
+
     test('renders one row per violation', () {
       final out = exp.toHtml([_v(message: 'A'), _v(message: 'B')]);
       expect('<tr class="lc-sev-'.allMatches(out).length, 2);

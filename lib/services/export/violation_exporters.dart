@@ -204,7 +204,7 @@ class ViolationExporters {
 </head>
 <body>
 <h1>${_htmlText(docTitle)}</h1>
-<div class="lc-meta">${list.length} violations · exported $ts</div>
+<div class="lc-meta">${list.length} ${list.length == 1 ? 'violation' : 'violations'} · exported $ts</div>
 <div class="lc-chips" id="lc-chips">
   <span class="lc-chip lc-on" data-sev="fatal">fatal</span>
   <span class="lc-chip lc-on" data-sev="error">error</span>

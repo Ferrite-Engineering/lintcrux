@@ -728,7 +728,7 @@
   "@searchNoResults": {
     "description": "Empty-state body shown in the search dialog when no violations match the active pattern."
   },
-  "exportSuccess": "Exported {n} violations to {path}",
+  "exportSuccess": "{n, plural, =1{Exported 1 violation to {path}} other{Exported {n} violations to {path}}}",
   "@exportSuccess": {
     "description": "Snackbar text shown after a successful export.",
     "placeholders": {

@@ -125,12 +125,27 @@ void main() {
     final store = InMemoryViolationStore();
     final runner = ParallelEngineRunner(store);
     addTearDown(runner.dispose);
+    final slang = RecordedEngine('slang', hang: true);
     final done = runner.runAll(<EngineRunPair>[
       pair(replay('svlint', 'inside_generate_if'), 'inside_generate_if'),
       pair(replay('verilator', 'inside_generate_if'), 'inside_generate_if'),
-      pair(RecordedEngine('slang', hang: true), 'inside_generate_if'),
+      pair(slang, 'inside_generate_if'),
     ]);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Cancel once the engine has started and the others have finished, each
+    // awaited as an event: a fixed delay loses the race on a loaded machine,
+    // where cancelling before slang starts leaves its stream open forever.
+    Future<void> completed(String id) async {
+      if (runner.statusFor(id)?.phase == EngineRunPhase.completed) return;
+      await runner.statusEvents.firstWhere(
+        (s) => s.engineId == id && s.phase == EngineRunPhase.completed,
+      );
+    }
+
+    await Future.wait<void>(<Future<void>>[
+      slang.started,
+      completed('svlint'),
+      completed('verilator'),
+    ]);
     runner.cancel();
     await done;
     expect(runner.statusFor('slang')!.phase, EngineRunPhase.cancelled);

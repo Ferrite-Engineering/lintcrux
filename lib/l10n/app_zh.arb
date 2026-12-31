@@ -689,7 +689,7 @@
   "@searchNoResults": {
     "description": "Empty-state body shown in the search dialog when no violations match the active pattern."
   },
-  "exportSuccess": "已导出 {n} 条违规到 {path}",
+  "exportSuccess": "{n, plural, =1{已导出 1 条违规到 {path}} other{已导出 {n} 条违规到 {path}}}",
   "@exportSuccess": {
     "description": "Snackbar text shown after a successful export.",
     "placeholders": {
