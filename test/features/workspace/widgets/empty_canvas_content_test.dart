@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_app_info/crux_app_info.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
@@ -14,7 +16,6 @@ import 'package:lintcrux/features/workspace/widgets/empty_canvas_content.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../support/crux_finders.dart';
 import '../../../support/in_memory_recent_store.dart';
 
 /// Fixed build metadata for the version-line test, so the assertion does not
@@ -318,7 +319,7 @@ void main() {
     expect(find.text('/p/a.lintcrux'), findsOneWidget);
 
     final removeA = find.descendant(
-      of: find.widgetWithText(ListTile, 'a.lintcrux'),
+      of: find.widgetWithText(CruxListRow, 'a.lintcrux'),
       matching: find.byTooltip('Remove from Recent Projects'),
     );
     await tester.ensureVisible(removeA);
@@ -364,7 +365,7 @@ void main() {
     expect(find.text('Project file not found'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, 'gone.lintcrux'),
+        of: find.widgetWithText(CruxListRow, 'gone.lintcrux'),
         matching: find.text('Project file not found'),
       ),
       findsOneWidget,

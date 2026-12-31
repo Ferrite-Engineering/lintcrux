@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +31,6 @@ import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../support/crux_finders.dart';
 import '../../../support/host_independent_editor_resolver.dart';
 
 /// Widget coverage for [InspectorPane] — the violation-detail pane:

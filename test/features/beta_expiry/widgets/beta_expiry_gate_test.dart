@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +10,6 @@ import 'package:lintcrux/core/help_urls.dart';
 import 'package:lintcrux/features/beta_expiry/beta_expiry_metrics.dart';
 import 'package:lintcrux/features/beta_expiry/widgets/beta_expiry_gate.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
-
-import '../../../support/crux_finders.dart';
 
 Widget _harness({
   required BetaExpiryStatus status,

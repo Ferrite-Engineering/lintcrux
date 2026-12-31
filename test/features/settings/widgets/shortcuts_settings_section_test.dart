@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_keybindings/crux_keybindings.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
@@ -17,8 +18,6 @@ import 'package:lintcrux/core/shortcuts/shortcut_bindings_provider.dart';
 import 'package:lintcrux/features/settings/widgets/shortcuts_settings_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../../../support/crux_finders.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

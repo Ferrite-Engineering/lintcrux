@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -18,7 +19,6 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
-import '../../../support/crux_finders.dart';
 
 /// A layout check from an imported LibreLane report names no source file. The
 /// table, the screen-reader label and the inspector show it with its rule id

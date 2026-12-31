@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +10,6 @@ import 'package:lintcrux/domain/models/editor/editor_command.dart';
 import 'package:lintcrux/features/settings/widgets/settings_editors_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
-import 'package:lintcrux/shared/widgets/labelled_radio.dart';
 
 /// Settings → Editors: the Custom preset's executable and arguments fields
 /// are form rows, so their labels stay visible while the fields hold the
@@ -62,7 +62,7 @@ void main() {
     final l10n = L10N.of(element);
     final container = ProviderScope.containerOf(element);
 
-    expect(find.byType(LabelledRadio<EditorPreset>), findsNWidgets(5));
+    expect(find.byType(CruxLabelledRadio<EditorPreset>), findsNWidgets(5));
     await tester.tap(find.text(l10n.settingsEditorPresetSublime));
     await tester.pumpAndSettle();
     expect(

@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,6 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/click_to_source_service.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
 
-import '../../../support/crux_finders.dart';
 import '../../../support/host_independent_editor_resolver.dart';
 
 class _Launcher implements EditorLauncher {
