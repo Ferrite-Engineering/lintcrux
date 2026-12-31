@@ -27,6 +27,7 @@ import 'package:lintcrux/services/rules/rule_database_provider.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
 
+import '../../../support/crux_finders.dart';
 import '../../../support/host_independent_editor_resolver.dart';
 
 /// Widget coverage for [InspectorPane] — the violation-detail pane:
@@ -161,7 +162,7 @@ void main() {
         expect(find.text('unused signal foo'), findsOneWidget);
         expect(find.text(l10n.inspectorLocationHeader), findsOneWidget);
         expect(find.text('/p/a.sv:10:3'), findsOneWidget);
-        expect(find.text(l10n.inspectorOpenInEditor), findsOneWidget);
+        expect(findCruxButton(l10n.inspectorOpenInEditor), findsOneWidget);
       },
     );
 
@@ -178,7 +179,7 @@ void main() {
       await tester.pump();
       await selectViolation(tester);
 
-      await tester.tap(find.text(l10nOf(tester).inspectorOpenInEditor));
+      await tester.tap(findCruxButton(l10nOf(tester).inspectorOpenInEditor));
       await tester.pump();
       await tester.pump();
 
@@ -202,7 +203,7 @@ void main() {
       await tester.pump();
       await selectViolation(tester);
 
-      await tester.tap(find.text(l10nOf(tester).inspectorOpenInEditor));
+      await tester.tap(findCruxButton(l10nOf(tester).inspectorOpenInEditor));
       await tester.pump();
       await tester.pump();
 
@@ -389,7 +390,7 @@ void main() {
         expect(find.text(l10n.inspectorRuleHeader), findsOneWidget);
         expect(find.text(l10n.inspectorMessageHeader), findsOneWidget);
         expect(find.text(l10n.inspectorLocationHeader), findsOneWidget);
-        expect(find.text(l10n.inspectorOpenInEditor), findsOneWidget);
+        expect(findCruxButton(l10n.inspectorOpenInEditor), findsOneWidget);
         expect(find.text(l10n.inspectorMetadataHeader), findsOneWidget);
         expect(tester.takeException(), isNull);
       });

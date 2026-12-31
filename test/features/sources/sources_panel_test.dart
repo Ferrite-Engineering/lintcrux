@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,10 @@ void main() {
     expect(find.text('fifo.v'), findsOneWidget);
     expect(find.text('2 source files'), findsOneWidget);
     expect(find.byIcon(Icons.close), findsNWidgets(2));
+    // Owned controls: one row and one remove button per source, the button
+    // named by its tooltip.
+    expect(find.byType(CruxListRow), findsNWidgets(2));
+    expect(find.byType(CruxIconButton), findsNWidgets(2));
   });
 
   testWidgets('lists pin-constraint files in their own section', (

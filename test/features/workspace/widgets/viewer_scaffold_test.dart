@@ -24,6 +24,7 @@ import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../support/crux_finders.dart';
 import '../../../support/in_memory_recent_store.dart';
 import '../../../support/telemetry_test_store.dart';
 
@@ -248,10 +249,13 @@ void main() {
       // bar as a plain strip (no Material AppBar / in-window app-title band).
       expect(find.byType(LintcruxToolbar), findsOneWidget);
       expect(find.byType(EmptyCanvasContent), findsOneWidget);
-      expect(find.text(l10n.emptyCanvasOpenProjectButton), findsOneWidget);
-      expect(find.text(l10n.emptyCanvasOpenWorkspaceButton), findsOneWidget);
-      expect(find.text(l10n.emptyCanvasOpenSessionButton), findsOneWidget);
-      expect(find.text(l10n.emptyCanvasNewProjectButton), findsOneWidget);
+      expect(findCruxButton(l10n.emptyCanvasOpenProjectButton), findsOneWidget);
+      expect(
+        findCruxButton(l10n.emptyCanvasOpenWorkspaceButton),
+        findsOneWidget,
+      );
+      expect(findCruxButton(l10n.emptyCanvasOpenSessionButton), findsOneWidget);
+      expect(findCruxButton(l10n.emptyCanvasNewProjectButton), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -270,7 +274,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasOpenProjectButton),
+          findCruxButton(l10n.emptyCanvasOpenProjectButton),
           until: () => find.byType(EmptyCanvasContent).evaluate().isEmpty,
         );
 
@@ -294,7 +298,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final l10n = l10nOf(tester);
-        await tester.tap(find.text(l10n.emptyCanvasOpenProjectButton));
+        await tester.tap(findCruxButton(l10n.emptyCanvasOpenProjectButton));
         await tester.pumpAndSettle();
 
         expect(find.byType(EmptyCanvasContent), findsOneWidget);
@@ -323,7 +327,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasOpenProjectButton),
+          findCruxButton(l10n.emptyCanvasOpenProjectButton),
           until: () => find
               .text(l10n.filePickerFailed('Exception: picker unavailable'))
               .evaluate()
@@ -356,7 +360,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasOpenProjectButton),
+          findCruxButton(l10n.emptyCanvasOpenProjectButton),
           until: () =>
               find.textContaining('invalid JSON').evaluate().isNotEmpty,
         );
@@ -392,7 +396,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasOpenSessionButton),
+          findCruxButton(l10n.emptyCanvasOpenSessionButton),
           until: () => find
               .text(
                 'LintcruxSessionLoadException: Session file does not exist.',
@@ -440,7 +444,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasOpenWorkspaceButton),
+          findCruxButton(l10n.emptyCanvasOpenWorkspaceButton),
           until: () => find
               .text(
                 l10n.workspaceLoadFailed(
@@ -480,7 +484,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasNewProjectButton),
+          findCruxButton(l10n.emptyCanvasNewProjectButton),
           until: () => find.byType(EmptyCanvasContent).evaluate().isEmpty,
         );
 
@@ -510,7 +514,7 @@ void main() {
         final l10n = l10nOf(tester);
         await tapAndAwaitRealWork(
           tester,
-          find.text(l10n.emptyCanvasNewProjectButton),
+          findCruxButton(l10n.emptyCanvasNewProjectButton),
           until: () => find
               .textContaining('could not write project file')
               .evaluate()
@@ -688,7 +692,7 @@ void main() {
           await tester.pumpAndSettle();
           final l10n = l10nOf(tester);
           expect(
-            find.text(l10n.emptyCanvasOpenProjectButton),
+            findCruxButton(l10n.emptyCanvasOpenProjectButton),
             findsOneWidget,
             reason: 'Open Project button missing for $locale',
           );

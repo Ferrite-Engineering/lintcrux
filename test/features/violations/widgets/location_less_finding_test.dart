@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -17,6 +18,7 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:lintcrux/services/violations/violation_store_provider.dart';
+import '../../../support/crux_finders.dart';
 
 /// A layout check from an imported LibreLane report names no source file. The
 /// table, the screen-reader label and the inspector show it with its rule id
@@ -109,7 +111,7 @@ void main() {
     final v = magic;
     await tester.pumpWidget(_host(v, ViolationTableRow(violation: v)));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Checkbox));
+    await tester.tap(find.byType(CruxCheckbox));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -160,7 +162,7 @@ void main() {
     expect(find.text(l10n.inspectorLocationHeader), findsOneWidget);
     expect(find.text(l10n.violationNoSourceLocation), findsOneWidget);
     expect(find.text(':1:1'), findsNothing);
-    expect(find.text(l10n.inspectorOpenInEditor), findsNothing);
+    expect(findCruxButton(l10n.inspectorOpenInEditor), findsNothing);
     expect(find.textContaining('flow/drc'), findsWidgets);
     expect(v.severity, Severity.warning);
   });

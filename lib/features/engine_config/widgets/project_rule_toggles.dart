@@ -324,15 +324,13 @@ class _ProjectOptionFieldState extends ConsumerState<_ProjectOptionField> {
       child: CruxFormRow(
         label: widget.label,
         help: widget.help,
-        child: TextField(
+        child: CruxTextField(
           controller: _controller,
           focusNode: _focus,
           enabled: widget.enabled,
           keyboardType: widget.numeric ? TextInputType.number : null,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            errorText: _invalid ? widget.invalidText : null,
-          ),
+          placeholder: widget.hint,
+          errorText: _invalid ? widget.invalidText : null,
           onSubmitted: (_) => unawaited(_commit()),
         ),
       ),

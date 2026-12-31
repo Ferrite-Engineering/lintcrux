@@ -50,10 +50,11 @@ class WebViewerScreen extends ConsumerWidget {
         ],
       ),
       actions: [
-        TextButton.icon(
+        CruxButton(
+          label: l10n.webViewerOpenAnotherButton,
           onPressed: () => GoRouter.of(context).go('/'),
-          icon: const Icon(Icons.upload_file_outlined),
-          label: Text(l10n.webViewerOpenAnotherButton),
+          variant: CruxButtonVariant.tertiary,
+          icon: Icons.upload_file_outlined,
         ),
         const SizedBox(width: 8),
       ],

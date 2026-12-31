@@ -112,28 +112,16 @@ class _SourceRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10N.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
+    return CruxListRow(
       // The full path is the tooltip rather than the label: two files with the
       // same basename in different directories must be distinguishable, but
       // not at the cost of making every row unreadable.
       title: Tooltip(
         message: path,
-        child: Text(
-          p.basename(path),
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        child: Text(p.basename(path), overflow: TextOverflow.ellipsis),
       ),
-      subtitle: Text(
-        p.dirname(path),
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      trailing: IconButton(
+      subtitle: Text(p.dirname(path), overflow: TextOverflow.ellipsis),
+      trailing: CruxIconButton(
         icon: const Icon(Icons.close, size: 16),
         tooltip: l10n.sourcesRemoveTooltip,
         onPressed: () => removeSourceFromProject(

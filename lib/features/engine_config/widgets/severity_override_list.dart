@@ -145,12 +145,7 @@ class _Row extends StatelessWidget {
                 ),
                 if (isOverridden) ...[
                   const SizedBox(width: 8),
-                  Chip(
-                    label: Text(l10n.engineConfigOverrideBadge),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  CruxChip(label: l10n.engineConfigOverrideBadge),
                 ],
               ],
             ),

@@ -88,7 +88,7 @@ class TabDiagnosticsDrawer extends ConsumerWidget {
                   // Escape works. A keyboard-only exit is a shortcut, not an
                   // affordance.
                   if (onClose != null)
-                    IconButton(
+                    CruxIconButton(
                       icon: const Icon(Icons.close),
                       tooltip: l10n.diagnosticsCloseDrawer,
                       onPressed: onClose,
@@ -96,7 +96,7 @@ class TabDiagnosticsDrawer extends ConsumerWidget {
                   Consumer(
                     builder: (context, ref, _) {
                       final yosysState = ref.watch(yosysDiagnosticsProvider);
-                      return IconButton(
+                      return CruxIconButton(
                         icon: const Icon(Icons.copy),
                         tooltip: l10n.diagnosticsCopyTabReport,
                         onPressed: report == null

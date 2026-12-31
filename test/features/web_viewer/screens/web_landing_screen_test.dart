@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_theme/crux_theme.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lintcrux/features/web_viewer/screens/web_landing_screen.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+import '../../../support/crux_finders.dart';
 
 Widget _harness({Locale locale = const Locale('en'), ThemeData? theme}) {
   final router = GoRouter(
@@ -50,7 +52,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Read-Only SARIF Viewer'), findsOneWidget);
-      expect(find.text('Open SARIF File…'), findsOneWidget);
+      expect(findCruxButton('Open SARIF File…'), findsOneWidget);
       expect(find.text('SARIF URL'), findsOneWidget);
       expect(find.text('Open'), findsOneWidget);
     });
@@ -80,7 +82,7 @@ void main() {
           final l10n = L10N.of(tester.element(find.byType(WebLandingScreen)));
 
           await tester.enterText(
-            find.byType(TextField),
+            find.byType(CruxTextField),
             'https://example.com/report.sarif',
           );
           await tester.pump();
@@ -88,14 +90,7 @@ void main() {
           expect(find.text('https://example.com/report.sarif'), findsOneWidget);
           expect(find.text(l10n.webModeUrlFieldLabel), findsOneWidget);
           expect(
-            tester
-                .widget<TextField>(find.byType(TextField))
-                .decoration
-                ?.labelText,
-            isNull,
-          );
-          expect(
-            tester.getSemantics(find.byType(TextField)).label,
+            tester.getSemantics(find.byType(EditableText)).label,
             contains(l10n.webModeUrlFieldLabel),
           );
           semantics.dispose();
@@ -109,7 +104,7 @@ void main() {
       await tester.pumpWidget(_harness());
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byType(TextField),
+        find.byType(CruxTextField),
         'not a real url',
       );
       await tester.tap(find.text('Open'));

@@ -195,7 +195,7 @@ class _FilterPresetSaveDialogState extends State<_FilterPresetSaveDialog> {
       width: 400,
       content: CruxFormRow(
         label: l10n.filterPresetNameLabel,
-        child: TextField(
+        child: CruxTextField(
           controller: _controller,
           autofocus: true,
           onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
@@ -254,9 +254,9 @@ class _PresetRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10N.of(context);
-    return ListTile(
+    return CruxListRow(
       title: Text(preset.name),
-      trailing: IconButton(
+      trailing: CruxIconButton(
         icon: const Icon(Icons.delete_outline),
         tooltip: l10n.filterPresetDeleteTooltip,
         onPressed: () {

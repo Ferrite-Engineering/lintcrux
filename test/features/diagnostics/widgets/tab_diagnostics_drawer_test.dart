@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
@@ -111,7 +112,9 @@ void main() {
 
         final l10n = l10nOf(tester);
         expect(find.text(l10n.diagnosticsNoProjectLoaded), findsOneWidget);
-        final button = tester.widget<IconButton>(find.byType(IconButton));
+        final button = tester.widget<CruxIconButton>(
+          find.byType(CruxIconButton),
+        );
         expect(button.onPressed, isNull);
         expect(tester.takeException(), isNull);
       },
@@ -205,10 +208,12 @@ void main() {
         await tester.pumpWidget(harness(report: _report, yosys: yosys));
         await tester.pumpAndSettle();
 
-        final button = tester.widget<IconButton>(find.byType(IconButton));
+        final button = tester.widget<CruxIconButton>(
+          find.byType(CruxIconButton),
+        );
         expect(button.onPressed, isNotNull);
 
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.byType(CruxIconButton));
         await tester.pumpAndSettle();
 
         expect(clipboardCalls, hasLength(1));
@@ -244,7 +249,7 @@ void main() {
         await tester.pumpWidget(harness(report: _report));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.byType(CruxIconButton));
         await tester.pumpAndSettle();
 
         expect(clipboardCalls, hasLength(1));

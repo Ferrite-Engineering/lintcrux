@@ -31,7 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The engine row's path field: the first text field of the section. The
 /// netlist rule settings further down (Signal names, Fan-out threshold) are
 /// text fields too.
-final Finder _pathField = find.byType(TextField).first;
+final Finder _pathField = find.byType(CruxTextField).first;
 
 void main() {
   setUp(() {
@@ -295,12 +295,10 @@ void main() {
         // The row's own label: the field carries no labelText of its own,
         // which the desktop theme would hide once it holds a value.
         expect(find.text(label), findsOneWidget);
-        expect(
-          tester.widget<TextField>(_pathField).decoration?.labelText,
-          isNull,
-        );
         // The accessible name is the same label the field had.
-        final node = tester.getSemantics(_pathField);
+        final node = tester.getSemantics(
+          find.descendant(of: _pathField, matching: find.byType(EditableText)),
+        );
         expect(node.label, contains(label));
         expect(node.value, '/opt/fake/bin/fake');
         semantics.dispose();

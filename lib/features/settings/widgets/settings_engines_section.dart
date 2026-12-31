@@ -252,31 +252,28 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Semantics(
-                      label: pathLabel,
-                      child: TextField(
-                        controller: _pathController,
-                        decoration: InputDecoration(
-                          hintText: isPlugin
-                              ? '/opt/${widget.engine.id}/'
-                                    '${widget.engine.id}.so'
-                              : '/opt/${widget.engine.id}/bin/'
-                                    '${widget.engine.id}',
-                        ),
-                        onSubmitted: (value) {
-                          notifier.setEngineBinaryOverride(
-                            widget.engine.id,
-                            EngineBinaryOverride(
-                              source: EngineBinarySource.custom,
-                              path: value,
-                            ),
-                          );
-                        },
-                      ),
+                    child: CruxTextField(
+                      controller: _pathController,
+                      placeholder: isPlugin
+                          ? '/opt/${widget.engine.id}/'
+                                '${widget.engine.id}.so'
+                          : '/opt/${widget.engine.id}/bin/'
+                                '${widget.engine.id}',
+                      onSubmitted: (value) {
+                        notifier.setEngineBinaryOverride(
+                          widget.engine.id,
+                          EngineBinaryOverride(
+                            source: EngineBinarySource.custom,
+                            path: value,
+                          ),
+                        );
+                      },
+                      semanticLabel: pathLabel,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
+                  CruxButton(
+                    label: l10n.engineConfigBinaryProbeButton,
                     onPressed: _probing
                         ? null
                         : () {
@@ -291,7 +288,7 @@ class _EngineRowState extends ConsumerState<_EngineRow> {
                             );
                             unawaited(_probe(next.toEngineBinaryConfig()));
                           },
-                    child: Text(l10n.engineConfigBinaryProbeButton),
+                    variant: CruxButtonVariant.primary,
                   ),
                 ],
               ),

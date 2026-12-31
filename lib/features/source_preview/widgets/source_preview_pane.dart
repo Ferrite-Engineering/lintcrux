@@ -111,7 +111,8 @@ class _ChooseSourceRootButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10N.of(context);
-    return TextButton(
+    return CruxButton(
+      label: l10n.sourcePreviewChooseSourceRoot,
       onPressed: () async {
         // Read through `ref` before the await: the pane can be rebuilt or
         // gone by the time the picker returns.
@@ -122,7 +123,7 @@ class _ChooseSourceRootButton extends ConsumerWidget {
         );
         if (picked != null) root.choose(picked);
       },
-      child: Text(l10n.sourcePreviewChooseSourceRoot),
+      variant: CruxButtonVariant.tertiary,
     );
   }
 }

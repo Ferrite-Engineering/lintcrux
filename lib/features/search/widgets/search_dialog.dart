@@ -170,9 +170,9 @@ class _ModeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
+    return CruxChip.selectable(
       key: ValueKey('searchModeChip-${mode.name}'),
-      label: Text(label),
+      label: label,
       selected: selected,
       onSelected: (_) => onSelected(mode),
     );

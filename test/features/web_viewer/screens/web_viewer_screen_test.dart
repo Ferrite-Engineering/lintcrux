@@ -62,7 +62,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await _pump(tester);
-    final appBarAction = find.byType(TextButton);
+    final appBarAction = find.byType(CruxButton);
     bool inAppBar() {
       final focus = FocusManager.instance.primaryFocus?.context;
       return focus != null &&

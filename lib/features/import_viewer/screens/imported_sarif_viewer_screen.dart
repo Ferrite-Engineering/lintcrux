@@ -67,16 +67,18 @@ class _ImportedSarifViewerBody extends ConsumerWidget {
         ],
       ),
       actions: [
-        TextButton.icon(
+        CruxButton(
+          label: l10n.importSarifViewerImportAnotherButton,
           onPressed: () => unawaited(runSarifImportFlow(context, ref)),
-          icon: const Icon(Icons.file_download_outlined),
-          label: Text(l10n.importSarifViewerImportAnotherButton),
+          variant: CruxButtonVariant.tertiary,
+          icon: Icons.file_download_outlined,
         ),
         const SizedBox(width: 8),
-        TextButton.icon(
+        CruxButton(
+          label: l10n.importSarifViewerBackButton,
           onPressed: () => GoRouter.of(context).go('/'),
-          icon: const Icon(Icons.arrow_back),
-          label: Text(l10n.importSarifViewerBackButton),
+          variant: CruxButtonVariant.tertiary,
+          icon: Icons.arrow_back,
         ),
         const SizedBox(width: 8),
       ],

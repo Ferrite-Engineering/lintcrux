@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_yosys/crux_yosys.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/features/yosys/widgets/yosys_diagnostics_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/yosys/yosys_diagnostics_provider.dart';
+import '../../../support/crux_finders.dart';
 
 /// Seeds [YosysDiagnosticsNotifier] with a fixed snapshot for a widget
 /// test — mirrors the `_SeedProjectNotifier extends CurrentProjectNotifier`
@@ -90,7 +92,7 @@ void main() {
         final l10n = l10nOf(tester);
         expect(find.text(l10n.yosysDiagnosticsSectionTitle), findsOneWidget);
         expect(find.text(l10n.yosysDiagnosticsEmpty), findsOneWidget);
-        expect(find.byType(FilterChip), findsNothing);
+        expect(find.byType(CruxChip), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -105,7 +107,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final l10n = l10nOf(tester);
-        expect(find.byType(FilterChip), findsNWidgets(3));
+        expect(find.byType(CruxChip), findsNWidgets(3));
         expect(find.text(l10n.yosysDiagnosticsSeverityError), findsOneWidget);
         expect(
           find.text(l10n.yosysDiagnosticsSeverityWarning),
@@ -154,23 +156,20 @@ void main() {
         await tester.pumpAndSettle();
 
         final l10n = l10nOf(tester);
-        await tester.tap(find.text(l10n.yosysDiagnosticsSeverityError));
+        await tester.tap(findCruxChip(l10n.yosysDiagnosticsSeverityError));
         await tester.pumpAndSettle();
 
         expect(find.text('multiply-driven net'), findsOneWidget);
         expect(find.text('unused wire'), findsNothing);
         expect(find.text('informational note'), findsNothing);
 
-        final chip = tester.widget<FilterChip>(
-          find.ancestor(
-            of: find.text(l10n.yosysDiagnosticsSeverityError),
-            matching: find.byType(FilterChip),
-          ),
+        final chip = tester.widget<CruxChip>(
+          findCruxChip(l10n.yosysDiagnosticsSeverityError),
         );
         expect(chip.selected, isTrue);
 
         // Deselect: "no chips selected" means "show all" again.
-        await tester.tap(find.text(l10n.yosysDiagnosticsSeverityError));
+        await tester.tap(findCruxChip(l10n.yosysDiagnosticsSeverityError));
         await tester.pumpAndSettle();
 
         expect(find.text('multiply-driven net'), findsOneWidget);

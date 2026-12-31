@@ -63,11 +63,12 @@ class InspectorPane extends ConsumerWidget {
         // the dock hides the pane but does not restore what it was showing.
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.arrow_back, size: 16),
-            label: Text(l10n.inspectorClearSelection),
+          child: CruxButton(
+            label: l10n.inspectorClearSelection,
             onPressed: () =>
                 ref.read(selectedViolationProvider.notifier).clear(),
+            variant: CruxButtonVariant.tertiary,
+            icon: Icons.arrow_back,
           ),
         ),
         const SizedBox(height: 4),
@@ -325,13 +326,10 @@ class _LocationSection extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodyMedium,
             maxLines: 2,
           ),
-          OutlinedButton.icon(
+          CruxButton(
+            label: l10n.inspectorOpenInEditor,
             onPressed: () => _openInEditor(context, ref, location),
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: Text(
-              l10n.inspectorOpenInEditor,
-              overflow: TextOverflow.ellipsis,
-            ),
+            icon: Icons.open_in_new,
           ),
         ],
       ),
@@ -381,13 +379,7 @@ class _MetadataSection extends StatelessWidget {
                     runSpacing: 4,
                     children: rule.tags
                         .map(
-                          (t) => Chip(
-                            label: Text(t),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
+                          (t) => CruxChip(label: t),
                         )
                         .toList(growable: false),
                   ),
@@ -397,10 +389,11 @@ class _MetadataSection extends StatelessWidget {
           if (rule.helpUri != null)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: CruxButton(
+                label: l10n.inspectorHelpUrlLabel,
                 onPressed: () => _copyHelpUrl(context, rule.helpUri!),
-                icon: const Icon(Icons.open_in_browser, size: 16),
-                label: Text(l10n.inspectorHelpUrlLabel),
+                variant: CruxButtonVariant.tertiary,
+                icon: Icons.open_in_browser,
               ),
             ),
         ],

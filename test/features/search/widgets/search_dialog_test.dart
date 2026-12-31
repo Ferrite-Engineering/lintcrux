@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,6 +78,12 @@ void main() {
     // with zero matches.
     expect(find.text(l10n.searchNoResults), findsNothing);
     expect(find.text('verilator/UNUSEDSIGNAL'), findsNothing);
+    // The three search modes are owned selectable chips, one selected.
+    expect(find.byType(CruxChip), findsNWidgets(3));
+    final selected = tester
+        .widgetList<CruxChip>(find.byType(CruxChip))
+        .where((c) => c.selected);
+    expect(selected, hasLength(1));
   });
 
   testWidgets('typing a substring surfaces the matching violation', (

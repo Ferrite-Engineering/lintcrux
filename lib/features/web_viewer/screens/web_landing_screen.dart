@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:file_selector/file_selector.dart';
@@ -166,10 +167,11 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
-                  FilledButton.icon(
+                  CruxButton(
+                    label: l10n.webModeOpenFileButton,
                     onPressed: state.isLoading ? null : _pickAndLoadFile,
-                    icon: const Icon(Icons.upload_file),
-                    label: Text(l10n.webModeOpenFileButton),
+                    variant: CruxButtonVariant.primary,
+                    icon: Icons.upload_file,
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -189,24 +191,21 @@ class _WebLandingScreenState extends ConsumerState<WebLandingScreen> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: Semantics(
-                                label: l10n.webModeUrlFieldLabel,
-                                child: TextField(
-                                  controller: _urlController,
-                                  enabled: !state.isLoading,
-                                  decoration: const InputDecoration(
-                                    hintText: 'https://...',
-                                  ),
-                                  onSubmitted: (_) => _loadFromUrlField(),
-                                ),
+                              child: CruxTextField(
+                                controller: _urlController,
+                                enabled: !state.isLoading,
+                                placeholder: 'https://...',
+                                onSubmitted: (_) => _loadFromUrlField(),
+                                semanticLabel: l10n.webModeUrlFieldLabel,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            FilledButton(
+                            CruxButton(
+                              label: l10n.webModeUrlOpenButton,
                               onPressed: state.isLoading
                                   ? null
                                   : _loadFromUrlField,
-                              child: Text(l10n.webModeUrlOpenButton),
+                              variant: CruxButtonVariant.primary,
                             ),
                           ],
                         ),

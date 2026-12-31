@@ -82,13 +82,13 @@ class _AppDiagnosticsDialogState extends ConsumerState<AppDiagnosticsDialog> {
       titleTrailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          CruxIconButton(
             icon: const Icon(Icons.copy),
             tooltip: l10n.diagnosticsCopyFullReport,
             onPressed: () =>
                 Clipboard.setData(ClipboardData(text: fullReport.toString())),
           ),
-          IconButton(
+          CruxIconButton(
             icon: const Icon(Icons.close),
             tooltip: l10n.diagnosticsCloseTooltip,
             onPressed: () => Navigator.of(context).pop(),

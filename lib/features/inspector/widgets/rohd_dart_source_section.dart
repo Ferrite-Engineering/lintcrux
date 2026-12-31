@@ -67,14 +67,11 @@ class RohdDartSourceSection extends ConsumerWidget {
                 style: theme.textTheme.bodyMedium,
                 maxLines: 2,
               ),
-              OutlinedButton.icon(
+              CruxButton(
+                label: l10n.inspectorDartSourceOpen,
                 key: const ValueKey('rohdOpenDartSource'),
                 onPressed: () => _open(context, ref, source.primary),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(
-                  l10n.inspectorDartSourceOpen,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                icon: Icons.open_in_new,
               ),
             ],
           ),

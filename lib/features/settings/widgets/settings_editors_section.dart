@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:crux_theme/crux_theme.dart' show kCruxTechnicalValueStyle;
@@ -9,6 +10,7 @@ import 'package:lintcrux/domain/models/editor/editor_command.dart';
 import 'package:lintcrux/features/settings/widgets/settings_section_card.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
+import 'package:lintcrux/shared/widgets/labelled_radio.dart';
 
 /// Settings → Editors page.
 ///
@@ -131,25 +133,25 @@ class _SettingsEditorsSectionState
               },
               child: Column(
                 children: [
-                  RadioListTile<EditorPreset>(
+                  LabelledRadio<EditorPreset>(
                     value: EditorPreset.vsCode,
-                    title: Text(l10n.settingsEditorPresetVsCode),
+                    title: l10n.settingsEditorPresetVsCode,
                   ),
-                  RadioListTile<EditorPreset>(
+                  LabelledRadio<EditorPreset>(
                     value: EditorPreset.sublime,
-                    title: Text(l10n.settingsEditorPresetSublime),
+                    title: l10n.settingsEditorPresetSublime,
                   ),
-                  RadioListTile<EditorPreset>(
+                  LabelledRadio<EditorPreset>(
                     value: EditorPreset.vim,
-                    title: Text(l10n.settingsEditorPresetVim),
+                    title: l10n.settingsEditorPresetVim,
                   ),
-                  RadioListTile<EditorPreset>(
+                  LabelledRadio<EditorPreset>(
                     value: EditorPreset.emacs,
-                    title: Text(l10n.settingsEditorPresetEmacs),
+                    title: l10n.settingsEditorPresetEmacs,
                   ),
-                  RadioListTile<EditorPreset>(
+                  LabelledRadio<EditorPreset>(
                     value: EditorPreset.custom,
-                    title: Text(l10n.settingsEditorPresetCustom),
+                    title: l10n.settingsEditorPresetCustom,
                   ),
                 ],
               ),
@@ -158,7 +160,7 @@ class _SettingsEditorsSectionState
               const SizedBox(height: 8),
               CruxFormRow(
                 label: l10n.settingsEditorExecutableLabel,
-                child: TextField(
+                child: CruxTextField(
                   controller: _executableController,
                   onChanged: (_) => _onCustomFieldChanged(),
                 ),
@@ -171,7 +173,7 @@ class _SettingsEditorsSectionState
                   '{line}',
                   '{column}',
                 ),
-                child: TextField(
+                child: CruxTextField(
                   controller: _argsTemplateController,
                   onChanged: (_) => _onCustomFieldChanged(),
                 ),
@@ -202,9 +204,9 @@ class _SettingsEditorsSectionState
             const SizedBox(height: 24),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton(
+              child: CruxButton(
+                label: l10n.settingsEditorsResetButton,
                 onPressed: () => _selectPreset(EditorPreset.vsCode),
-                child: Text(l10n.settingsEditorsResetButton),
               ),
             ),
           ],

@@ -136,15 +136,12 @@ class _BookmarkDialogState extends ConsumerState<BookmarkDialog> {
             style: theme.textTheme.labelMedium,
           ),
           const SizedBox(height: 4),
-          TextField(
+          CruxTextField(
             key: const ValueKey('bookmarkDialogNoteField'),
             controller: _noteController,
             maxLines: 4,
             minLines: 3,
-            decoration: InputDecoration(
-              hintText: l10n.bookmarkDialogNoteHint,
-              isDense: true,
-            ),
+            placeholder: l10n.bookmarkDialogNoteHint,
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),

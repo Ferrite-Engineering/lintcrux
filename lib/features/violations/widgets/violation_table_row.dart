@@ -227,12 +227,11 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
           children: [
             SizedBox(
               width: 32,
-              child: Checkbox(
+              child: CruxCheckbox(
                 key: ValueKey('violationRowCheckbox-$id'),
                 focusNode: _node,
                 value: selected,
                 semanticLabel: spoken,
-                visualDensity: VisualDensity.compact,
                 onChanged: (_) => notifier.toggleSelection(id),
               ),
             ),

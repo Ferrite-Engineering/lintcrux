@@ -1,7 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxDialog;
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
@@ -239,7 +239,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Save filter preset'), findsOneWidget);
-        await tester.enterText(find.byType(TextField), 'My preset');
+        await tester.enterText(find.byType(CruxTextField), 'My preset');
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
@@ -336,7 +336,7 @@ void main() {
         // Delete "Alpha" via its row's trailing delete icon.
         final alphaRow = find.ancestor(
           of: find.text('Alpha'),
-          matching: find.byType(ListTile),
+          matching: find.byType(CruxListRow),
         );
         await tester.tap(
           find.descendant(

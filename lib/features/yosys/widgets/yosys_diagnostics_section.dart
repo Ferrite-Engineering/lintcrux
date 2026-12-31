@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,9 +70,9 @@ class _YosysDiagnosticsSectionState
             spacing: 6,
             children: [
               for (final severity in YosysDiagnosticSeverity.values)
-                FilterChip(
+                CruxChip.selectable(
                   selected: _selected.contains(severity),
-                  label: Text(_severityLabel(severity, l10n)),
+                  label: _severityLabel(severity, l10n),
                   onSelected: (on) {
                     setState(() {
                       _selected = {

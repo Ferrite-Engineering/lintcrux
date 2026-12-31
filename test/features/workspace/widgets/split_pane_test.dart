@@ -14,6 +14,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
@@ -232,7 +233,7 @@ void main() {
     await _settle(tester);
 
     expect(button, findsOneWidget);
-    final iconButton = tester.widget<IconButton>(button);
+    final iconButton = tester.widget<CruxIconButton>(button);
     expect((iconButton.icon as Icon).icon, Icons.vertical_split);
     final label = L10N
         .of(

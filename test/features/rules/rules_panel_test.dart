@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +61,7 @@ void main() {
     // rather than an equality: rule metadata is community-extensible, so a
     // PR adding entries must not break the panel's test.
     expect(find.textContaining('rules'), findsWidgets);
-    expect(find.byType(ListTile), findsWidgets);
+    expect(find.byType(CruxListRow), findsWidgets);
   });
 
   testWidgets('an engine chip narrows the list to that engine', (
@@ -71,7 +72,7 @@ void main() {
 
     // `cdc` is the smallest set and is first-party, so it is the one engine
     // whose exact contents this repo controls.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'cdc'));
+    await tester.tap(find.widgetWithText(CruxChip, 'cdc'));
     await tester.pumpAndSettle();
 
     expect(find.text('cdc/per-bit-sync-bus'), findsOneWidget);
@@ -88,13 +89,13 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _pump(tester);
 
-    await tester.enterText(find.byType(TextField), 'per-bit');
+    await tester.enterText(find.byType(CruxTextField), 'per-bit');
     await tester.pumpAndSettle();
     expect(find.text('cdc/per-bit-sync-bus'), findsOneWidget);
 
     // Tags are searchable because a user auditing a category arrives holding
     // the category, not a rule name.
-    await tester.enterText(find.byType(TextField), 'metastability');
+    await tester.enterText(find.byType(CruxTextField), 'metastability');
     await tester.pumpAndSettle();
     expect(find.textContaining('cdc/'), findsWidgets);
   });
@@ -124,7 +125,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'per-bit-sync-bus');
+    await tester.enterText(find.byType(CruxTextField), 'per-bit-sync-bus');
     await tester.pumpAndSettle();
     await tester.tap(find.text('cdc/per-bit-sync-bus'));
     await tester.pumpAndSettle();
@@ -146,7 +147,7 @@ void main() {
       // stops between the filters and the violations table beside this panel.
       final handle = tester.ensureSemantics();
       final container = await _pump(tester);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'cdc'));
+      await tester.tap(find.widgetWithText(CruxChip, 'cdc'));
       await tester.pumpAndSettle();
       final rules = container
           .read(ruleDatabaseProvider)
@@ -200,7 +201,7 @@ void main() {
   testWidgets('a query matching nothing says so', (tester) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _pump(tester);
-    await tester.enterText(find.byType(TextField), 'zzzz-no-such-rule');
+    await tester.enterText(find.byType(CruxTextField), 'zzzz-no-such-rule');
     await tester.pumpAndSettle();
     // An empty list and "no matches" look identical, and only one of them
     // tells the user their query was the problem.
