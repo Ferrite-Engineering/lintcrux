@@ -17,6 +17,19 @@ import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+/// The revision of what [YosysCheckEngine] reports for the same sources and
+/// the same Yosys.
+///
+/// The lint-run cache stores the violations and replays them as they were
+/// stored, and its key holds the Yosys version string but neither the script
+/// this engine builds nor how `crux_yosys` parses the output. So the revision
+/// is part of every Yosys cache key (`CacheFingerprint.parserRevisionOf`).
+/// Bump it whenever the script or the parsing changes the findings for the
+/// same Yosys output. Revision 1 added `logger -warn "Latch inferred"` before
+/// `proc`: without it, an entry stored before on a Yosys that only logs a
+/// latch (0.52) would replay the run without its latch.
+const int kYosysCheckParserRevision = 1;
+
 /// LintCrux lint adapter around Yosys's `check -assert` synthesis-time
 /// diagnostics.
 ///

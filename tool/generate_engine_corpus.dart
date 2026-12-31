@@ -560,9 +560,11 @@ const List<_Case> _cases = <_Case>[
   // under the same script, from the transcript in lintcrux#81: 0.52 logs the
   // inference as plain text, which `-q` hides, so the logger's warning is the
   // only latch output and its second line has no `Warning: ` prefix. Process
-  // and cell names as 0.70 gives them, with 0.52's `proc_dlatch.cc:432`. The
-  // loop lines and the check summary are left out; their shape is the
-  // captured case's.
+  // and cell names as 0.70 gives them, with 0.52's `proc_dlatch.cc:432`.
+  // `check` still reports the loop as a warning on 0.52 (lintcrux#81), so
+  // the logger's lines are followed by the loop and the check summary
+  // exactly as in the captured `loop_and_latch` (exit status 1 there too):
+  // `proc` runs before `check`.
   _Case(
     engineId: 'yosys',
     name: 'loop_and_latch_logger_0_52',
@@ -576,6 +578,14 @@ const List<_Case> _cases = <_Case>[
       r"Latch inferred for signal `\loop_and_latch.\q' from process "
           r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
           r'$auto$proc_dlatch.cc:432:proc_dlatch$17',
+      'Warning: found logic loop in module loop_and_latch:',
+      r'    cell $or$loop_and_latch.v:13$2 ($or) source: '
+          'loop_and_latch.v:13.15-13.21',
+      '      B[0] --> Y[0]',
+      r'    cell $and$loop_and_latch.v:12$1 ($and) source: '
+          'loop_and_latch.v:12.15-12.21',
+      '      B[0] --> Y[0]',
+      "ERROR: Found 1 problems in 'check -assert'.",
     ],
   ),
 ];

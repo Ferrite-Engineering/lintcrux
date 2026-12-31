@@ -1082,11 +1082,30 @@ void main() {
       test('Yosys 0.52: the logged latch is a finding', () async {
         final violations = await lint(
           _StubProcessRunner(
+            exitCode: 1,
             stderr: stderrOf('loop_and_latch_logger_0_52'),
           ),
         );
         expectOneLatch(violations);
-        expect(violations, hasLength(1));
+        // The same three findings as the 0.70 run without the logger (the
+        // latch, the loop with its related cell, the check summary), apart
+        // from the Yosys source line 0.52 names in the latch's cell.
+        final plain = await lint(
+          _StubProcessRunner(
+            exitCode: 1,
+            stderr: stderrOf('loop_and_latch'),
+          ),
+        );
+        expect(plain, hasLength(3));
+        String on052(String message) =>
+            message.replaceFirst('proc_dlatch.cc:559', 'proc_dlatch.cc:432');
+        expect(violations, [
+          for (final v in plain)
+            if (v.ruleId == 'yosys/latch-inferred')
+              v.copyWith(message: on052(v.message))
+            else
+              v,
+        ]);
       });
 
       test('Yosys 0.70: the repeated latch warning is one finding', () async {

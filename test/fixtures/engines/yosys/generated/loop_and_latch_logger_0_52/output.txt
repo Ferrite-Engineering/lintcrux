@@ -1,2 +1,8 @@
 Warning: Found log message matching -W regex:
 Latch inferred for signal `\loop_and_latch.\q' from process `\loop_and_latch.$proc$loop_and_latch.v:15$3': $auto$proc_dlatch.cc:432:proc_dlatch$17
+Warning: found logic loop in module loop_and_latch:
+    cell $or$loop_and_latch.v:13$2 ($or) source: loop_and_latch.v:13.15-13.21
+      B[0] --> Y[0]
+    cell $and$loop_and_latch.v:12$1 ($and) source: loop_and_latch.v:12.15-12.21
+      B[0] --> Y[0]
+ERROR: Found 1 problems in 'check -assert'.
