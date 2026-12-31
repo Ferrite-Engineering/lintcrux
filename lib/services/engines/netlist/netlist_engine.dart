@@ -128,11 +128,20 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
   static final RegExp unsafeIntermediatePath = RegExp(r'["\n\r;]');
 
   /// The Yosys-shipped Xilinx primitive library read as black boxes under
-  /// yosys-slang while `iob-flop` or `sync-in-srl` is on: I/O buffers, DDR
-  /// registers, clocking, `STARTUPE2`. `+/` is Yosys's share directory. The
-  /// fabric flops (`FDRE` and kin) are not in it as black boxes; the run
-  /// declares them from [xilinxFlopBlackBoxes].
+  /// yosys-slang while `iob-flop` or `sync-in-srl` is on: DDR registers,
+  /// differential buffers, serializers, delays, clock generators,
+  /// `STARTUPE2`. `+/` is Yosys's share directory. It lacks the fabric flops
+  /// (`FDRE` and kin) and `IBUF`, `IBUFG`, `OBUF`, `OBUFT`, `IOBUF`, `BUFG`,
+  /// `BUFGCTRL` and `BUFHCE` (`cells_sim.v` has those, as whiteboxes
+  /// `write_json` refuses); the run declares them from
+  /// [xilinxPrimitiveBlackBoxes].
   static const String slangBlackboxLibrary = '+/xilinx/cells_xtra.v';
+
+  /// The `read_slang` option that lets an instance of a black box from
+  /// [slangBlackboxLibrary] or [xilinxPrimitiveBlackBoxes] override a
+  /// parameter.
+  static const String slangBlackboxParamOverride =
+      '-Wno-undefined-param-override';
 
   /// A top module name [yosysPlan] may pass to the synthesis command.
   static final RegExp _plainIdentifier = RegExp(r'^[A-Za-z_][A-Za-z0-9_$]*$');
@@ -436,9 +445,11 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
         selection.enabled.contains(NetlistRules.iobFlop) ||
         selection.enabled.contains(NetlistRules.syncInSrl);
     final slangBlackBoxes = slang && blackBoxes;
-    if (slangBlackBoxes) flopStubs.writeAsStringSync(xilinxFlopBlackBoxes());
     final DesignElaboration elaborated;
     try {
+      if (slangBlackBoxes) {
+        flopStubs.writeAsStringSync(xilinxPrimitiveBlackBoxes());
+      }
       elaborated = await elaborateDesign(
         request,
         engineId: id,
@@ -447,16 +458,32 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
         bundledBinaryResolver: bundledBinaryResolver,
         extraCommands: plan.extraCommands,
         frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
-        slangOptions: slang ? slangOptions : const <String>[],
+        slangOptions: !slang
+            ? const <String>[]
+            : <String>[
+                ...slangOptions,
+                // A black box read with `read_verilog -lib` has parameters
+                // slang cannot see, and an instance that sets one
+                // (`IBUF #(.IOSTANDARD("LVCMOS33"))`) is not an error.
+                if (slangBlackBoxes) slangBlackboxParamOverride,
+              ],
         keepNetlist: true,
         allowUndefinedModules: blackBoxes,
         // yosys-slang refuses an instance of a module no source defines, so a
         // vendor primitive has to be defined where it reads: as the black
-        // boxes Yosys ships for Xilinx, and the flops declared here.
+        // boxes Yosys ships for Xilinx plus the buffers and flops declared here.
         blackboxVerilogFiles: slangBlackBoxes
             ? <String>[slangBlackboxLibrary, flopStubs.path]
             : const <String>[],
       );
+    } on FileSystemException catch (e) {
+      yield didNotRun(
+        'elaboration-failed',
+        'Netlist rules did not run: the temporary directory ${temp.path} '
+            'could not be written (${e.message}).',
+        fallback,
+      );
+      return;
     } finally {
       _remove(flopStubs);
     }

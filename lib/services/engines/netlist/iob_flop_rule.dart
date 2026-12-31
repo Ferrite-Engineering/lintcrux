@@ -126,25 +126,26 @@ abstract final class FlopPrimitives {
 /// for `read_verilog -lib`, for a yosys-slang read of a design that
 /// instantiates them by hand without defining them.
 ///
-/// The Yosys-shipped library `+/xilinx/cells_xtra.v` defines the I/O,
-/// clocking and configuration primitives of [IoPrimitives.xilinx] but not
-/// these flops: `cells_sim.v` defines them with their behaviour (a
-/// `lib_whitebox`, whose processes the `write_json` backend refuses). Each
-/// declares the flop's `Q`, `C`, `CE`, `D` and its set or reset pin from
-/// [FlopPrimitivePins], and `INIT` plus the `IS_<pin>_INVERTED` parameters
-/// the Xilinx library has (the `_1` falling-edge forms have `INIT` only), so
-/// an instance that sets any of them elaborates.
+/// The Yosys-shipped library `+/xilinx/cells_xtra.v` does not define these
+/// flops: `cells_sim.v` defines them with their behaviour (a `lib_whitebox`,
+/// whose processes the `write_json` backend refuses). Each declares the
+/// flop's `Q`, `C`, `CE`, `D` and its set or reset pin from
+/// [FlopPrimitivePins], and `INIT` (`1'b1` for the set and preset forms, as
+/// in `cells_sim.v`) plus the `IS_<pin>_INVERTED` parameters the Xilinx
+/// library has (the `_1` falling-edge forms have `INIT` only), so an instance
+/// that sets any of them elaborates.
 String xilinxFlopBlackBoxes() {
   final out = StringBuffer();
   FlopPrimitives.xilinx.forEach((name, pins) {
     final control = pins.syncReset ?? pins.asyncReset!;
+    final init = (control == 'S' || control == 'PRE') ? "1'b1" : "1'b0";
     out
       ..writeln('(* blackbox *)')
       ..writeln(
         'module $name(output Q, input ${pins.clock}, input ${pins.enable}, '
         'input D, input $control);',
       )
-      ..writeln("  parameter [0:0] INIT = 1'b0;");
+      ..writeln('  parameter [0:0] INIT = $init;');
     if (!name.endsWith('_1')) {
       for (final pin in <String>[pins.clock, 'D', control]) {
         out.writeln("  parameter [0:0] IS_${pin}_INVERTED = 1'b0;");
@@ -154,6 +155,80 @@ String xilinxFlopBlackBoxes() {
   });
   return out.toString();
 }
+
+/// Black-box declarations of the eight [IoPrimitives.xilinx] buffers that
+/// `+/xilinx/cells_xtra.v` does not define (`IBUF`, `IBUFG`, `OBUF`, `OBUFT`,
+/// `IOBUF`, `BUFG`, `BUFGCTRL`, `BUFHCE`; Yosys ships them in `cells_sim.v`
+/// with behaviour, and `write_json` refuses a whitebox's processes). Ports
+/// and parameters follow `cells_sim.v`; the others of [IoPrimitives.xilinx]
+/// come from `cells_xtra.v`.
+const String xilinxIoBlackBoxes = '''
+(* blackbox *)
+module IBUF(output O, input I);
+  parameter CCIO_EN = "TRUE";
+  parameter CAPACITANCE = "DONT_CARE";
+  parameter IBUF_DELAY_VALUE = "0";
+  parameter IBUF_LOW_PWR = "TRUE";
+  parameter IFD_DELAY_VALUE = "AUTO";
+  parameter IOSTANDARD = "DEFAULT";
+endmodule
+(* blackbox *)
+module IBUFG(output O, input I);
+  parameter CAPACITANCE = "DONT_CARE";
+  parameter IBUF_DELAY_VALUE = "0";
+  parameter IBUF_LOW_PWR = "TRUE";
+  parameter IOSTANDARD = "DEFAULT";
+endmodule
+(* blackbox *)
+module OBUF(output O, input I);
+  parameter CAPACITANCE = "DONT_CARE";
+  parameter IOSTANDARD = "DEFAULT";
+  parameter DRIVE = 12;
+  parameter SLEW = "SLOW";
+endmodule
+(* blackbox *)
+module OBUFT(output O, input I, input T);
+  parameter CAPACITANCE = "DONT_CARE";
+  parameter integer DRIVE = 12;
+  parameter IOSTANDARD = "DEFAULT";
+  parameter SLEW = "SLOW";
+endmodule
+(* blackbox *)
+module IOBUF(inout IO, output O, input I, input T);
+  parameter integer DRIVE = 12;
+  parameter IBUF_LOW_PWR = "TRUE";
+  parameter IOSTANDARD = "DEFAULT";
+  parameter SLEW = "SLOW";
+endmodule
+(* blackbox *)
+module BUFG(output O, input I);
+endmodule
+(* blackbox *)
+module BUFGCTRL(output O, input I0, input I1, input S0, input S1,
+    input CE0, input CE1, input IGNORE0, input IGNORE1);
+  parameter [0:0] INIT_OUT = 1'b0;
+  parameter PRESELECT_I0 = "FALSE";
+  parameter PRESELECT_I1 = "FALSE";
+  parameter [0:0] IS_CE0_INVERTED = 1'b0;
+  parameter [0:0] IS_CE1_INVERTED = 1'b0;
+  parameter [0:0] IS_S0_INVERTED = 1'b0;
+  parameter [0:0] IS_S1_INVERTED = 1'b0;
+  parameter [0:0] IS_IGNORE0_INVERTED = 1'b0;
+  parameter [0:0] IS_IGNORE1_INVERTED = 1'b0;
+endmodule
+(* blackbox *)
+module BUFHCE(output O, input I, input CE);
+  parameter [0:0] INIT_OUT = 1'b0;
+  parameter CE_TYPE = "SYNC";
+  parameter [0:0] IS_CE_INVERTED = 1'b0;
+endmodule
+''';
+
+/// Every black box the netlist engine adds to a yosys-slang read of a design
+/// that instantiates vendor primitives by hand: [xilinxIoBlackBoxes] and
+/// [xilinxFlopBlackBoxes], the part `+/xilinx/cells_xtra.v` lacks.
+String xilinxPrimitiveBlackBoxes() =>
+    xilinxIoBlackBoxes + xilinxFlopBlackBoxes();
 
 /// Why a pin is not an I/O flop's.
 enum IobFlopReason {

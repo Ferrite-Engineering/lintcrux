@@ -181,4 +181,22 @@ void main() {
     tags: 'oss-cad-live',
     timeout: const Timeout(Duration(minutes: 5)),
   );
+
+  test(
+    'buf_prims: IBUF and OBUF (with an IOSTANDARD parameter) and BUFG, which '
+    'Yosys ships only as whiteboxes, stay cells of their own type, so no pin '
+    'is a finding',
+    () async {
+      final violations = await runOn('buf_prims');
+      if (violations == null) return;
+      final failures = violations.where((v) => v.isAnalysisFailure);
+      expect(failures, isEmpty, reason: failures.map((v) => v.message).join());
+      expect(
+        violations.where((v) => v.ruleId == 'netlist/iob-flop'),
+        isEmpty,
+      );
+    },
+    tags: 'oss-cad-live',
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 }

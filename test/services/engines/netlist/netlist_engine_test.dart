@@ -381,14 +381,39 @@ void main() {
         ),
         isEmpty,
       );
-      expect(yosys.script, contains('; hierarchy -auto-top; '));
+      // The libraries' unused modules stay out of the snapshot, and an
+      // instance may override a parameter slang cannot see on a black box.
+      expect(yosys.script, contains('; hierarchy -purge_lib -auto-top; '));
       expect(yosys.script, isNot(contains('hierarchy -check')));
+      expect(
+        LineSplitter.split(yosys.commandFile!),
+        contains('-Wno-undefined-param-override'),
+      );
+    });
+
+    test('a temporary directory that cannot be written is a finding, not a '
+        'stream error', () async {
+      final gone = Directory(p.join(temp.path, 'vanished'));
+      final yosys = _FakeYosys(json: ioJson);
+      final violations = await NetlistEngine(
+        processRunner: yosys,
+        tempDirectory: gone,
+      ).run(ioRequest('iob-flop')).toList();
+      final failure = violations.singleWhere((v) => v.isAnalysisFailure);
+      expect(failure.ruleId, 'netlist/elaboration-failed');
+      expect(failure.message, contains(gone.path));
+      expect(yosys.runs, 0);
     });
 
     test('a rule that needs no black boxes reads none', () async {
       final yosys = _FakeYosys(json: recorded);
       await run(yosys, request());
       expect(yosys.script, isNot(contains('read_verilog -lib')));
+      expect(yosys.script, isNot(contains('-purge_lib')));
+      expect(
+        yosys.commandFile,
+        isNot(contains('-Wno-undefined-param-override')),
+      );
     });
 
     test(
@@ -415,7 +440,7 @@ void main() {
     test('a two-stage run writes both snapshots, quoted, and reports no '
         'elaboration failure', () async {
       // Read with the built-in reader: a `read_slang -f` command file cannot
-      // be named by a path with white space (FIX-next-lintcrux-yosys-runner-1).
+      // be named by a path with white space, a separate known limitation.
       final yosys = _FakeYosys(
         slang: false,
         json: File(

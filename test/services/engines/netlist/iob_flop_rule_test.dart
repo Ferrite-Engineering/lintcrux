@@ -225,6 +225,69 @@ void main() {
         reason: 'FDPE',
       );
       expect('(* blackbox *)'.allMatches(text), hasLength(8));
+      // cells_sim.v: the set and preset flops power up at 1.
+      expect(
+        text,
+        contains(
+          'module FDSE(output Q, input C, input CE, input D, input S);\n'
+          "  parameter [0:0] INIT = 1'b1;\n",
+        ),
+      );
+      expect(
+        text,
+        contains(
+          'module FDPE_1(output Q, input C, input CE, input D, '
+          'input PRE);\n'
+          "  parameter [0:0] INIT = 1'b1;\n",
+        ),
+      );
+    });
+
+    test("every table primitive is defined by Yosys's cells_xtra.v or by the "
+        'black boxes the engine adds', () {
+      // The module list of Yosys 0.69's techlibs/xilinx/cells_xtra.v, recorded
+      // in the fixture directory (PROVENANCE.md), not read from the code.
+      final xtra = File(
+        'test/fixtures/systemverilog/netlist_mapped/cells_xtra_modules.txt',
+      ).readAsLinesSync().where((l) => l.isNotEmpty).toSet();
+      final stubs = <String>{
+        for (final m in RegExp(
+          r'^module (\w+)',
+          multiLine: true,
+        ).allMatches(xilinxPrimitiveBlackBoxes()))
+          m.group(1)!,
+      };
+      expect(stubs.intersection(xtra), isEmpty, reason: 'declared twice');
+      for (final name in <String>[
+        ...IoPrimitives.xilinx,
+        ...FlopPrimitives.xilinx.keys,
+      ]) {
+        expect(
+          xtra.contains(name) || stubs.contains(name),
+          isTrue,
+          reason: name,
+        );
+      }
+      expect(
+        stubs.containsAll(<String>[
+          'IBUF',
+          'IBUFG',
+          'OBUF',
+          'OBUFT',
+          'IOBUF',
+          'BUFG',
+          'BUFGCTRL',
+          'BUFHCE',
+        ]),
+        isTrue,
+      );
+      const text = xilinxIoBlackBoxes;
+      expect(
+        text,
+        contains('module IOBUF(inout IO, output O, input I, input T);'),
+      );
+      expect(text, contains('module OBUFT(output O, input I, input T);'));
+      expect(text, contains('parameter IOSTANDARD = "DEFAULT";'));
     });
 
     test('an FDRE whose CE is tied to 1 through IS_CE_INVERTED is gated', () {

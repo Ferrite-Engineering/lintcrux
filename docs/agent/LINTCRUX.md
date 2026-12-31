@@ -275,7 +275,9 @@ without it the run reports `netlist/needs-target-family` instead.
 Both rules keep a vendor primitive the sources do not define (`ODDR`,
 `IBUFDS`, `FDRE`) as a cell of its own type. Read with yosys-slang, which
 refuses an unknown module, the run first reads Yosys's Xilinx black boxes for
-the I/O and clocking primitives and declarations of the `FD*` flops; other
+the DDR, differential-buffer and clocking primitives and declarations of the
+`FD*` flops and of `IBUF`, `IBUFG`, `OBUF`, `OBUFT`, `IOBUF`, `BUFG`,
+`BUFGCTRL` and `BUFHCE` (which that library lacks); other
 primitives instantiated by hand without a definition still stop a slang read,
 with slang's `unknown module` message as a `netlist/elaboration-failed`
 finding.
