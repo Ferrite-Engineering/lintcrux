@@ -13,6 +13,8 @@ import 'package:lintcrux/domain/models/run.dart';
 import 'package:lintcrux/domain/models/sarif_report.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/engines/process_runner.dart'
+    show SystemProcessRunner;
 import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
 import 'package:lintcrux/services/sarif/sarif_writer.dart';
 import 'package:path/path.dart' as p;
@@ -1093,12 +1095,17 @@ void main() {
 /// Whether the Yosys on PATH prints `Latch inferred` as a warning for [rtl]
 /// under `-q`, the way the check engine runs it.
 Future<bool> _yosysWarnsOnLatch(String rtl) async {
-  final r = await Process.run('yosys', [
+  final process = await const SystemProcessRunner().start('yosys', [
     '-q',
     '-p',
     'read_verilog "$rtl"; proc',
   ]);
-  return '${r.stdout}${r.stderr}'.contains('Warning: Latch inferred');
+  final output = await Future.wait([
+    process.stdout.join('\n'),
+    process.stderr.join('\n'),
+  ]);
+  await process.exitCode;
+  return output.join('\n').contains('Warning: Latch inferred');
 }
 
 bool _yosysOnPath() {
