@@ -1,0 +1,1 @@
+yosys -q -p 'read_verilog "loop_and_latch.v"; hierarchy -check -top loop_and_latch; logger -warn "Latch inferred"; proc; check -assert; write_json "loop_and_latch.json"'

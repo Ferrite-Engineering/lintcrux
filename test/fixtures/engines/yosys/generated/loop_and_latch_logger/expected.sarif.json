@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "yosys",
+          "rules": [
+            {
+              "id": "latch-inferred",
+              "name": "latch-inferred",
+              "shortDescription": {
+                "text": "latch-inferred"
+              },
+              "helpUri": "https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd/check.html#latch-inferred",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "logic-loop",
+              "name": "logic-loop",
+              "shortDescription": {
+                "text": "logic-loop"
+              },
+              "helpUri": "https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd/check.html#logic-loop",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "found-problems-in-check",
+              "name": "found-problems-in-check",
+              "shortDescription": {
+                "text": "found-problems-in-check"
+              },
+              "helpUri": "https://yosyshq.readthedocs.io/projects/yosys/en/latest/cmd/check.html#found-problems-in-check",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "1970-01-01T00:00:00.000Z",
+          "endTimeUtc": "1970-01-01T00:00:00.000Z"
+        }
+      ],
+      "automationDetails": {
+        "id": "gen/yosys/loop_and_latch_logger"
+      },
+      "results": [
+        {
+          "ruleId": "latch-inferred",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "Latch inferred for signal `\\loop_and_latch.\\q' from process `\\loop_and_latch.$proc$loop_and_latch.v:15$3': $auto$proc_dlatch.cc:559:proc_dlatch$17"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "loop_and_latch.v"
+                },
+                "region": {
+                  "startLine": 15,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "yosys.severityRaw": "warning",
+            "yosys.rawLine": "Warning: Latch inferred for signal `\\loop_and_latch.\\q' from process `\\loop_and_latch.$proc$loop_and_latch.v:15$3': $auto$proc_dlatch.cc:559:proc_dlatch$17"
+          }
+        },
+        {
+          "ruleId": "logic-loop",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "found logic loop in module loop_and_latch:"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "loop_and_latch.v"
+                },
+                "region": {
+                  "startLine": 13,
+                  "startColumn": 15
+                }
+              }
+            }
+          ],
+          "properties": {
+            "yosys.severityRaw": "warning",
+            "yosys.rawLine": "Warning: found logic loop in module loop_and_latch:"
+          },
+          "relatedLocations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "loop_and_latch.v"
+                },
+                "region": {
+                  "startLine": 12,
+                  "startColumn": 15
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "found-problems-in-check",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "Found 1 problems in 'check -assert'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "<yosys>"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "yosys.severityRaw": "error",
+            "yosys.rawLine": "ERROR: Found 1 problems in 'check -assert'."
+          }
+        }
+      ]
+    }
+  ]
+}

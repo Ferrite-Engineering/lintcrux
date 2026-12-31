@@ -13,8 +13,6 @@ import 'package:lintcrux/domain/models/run.dart';
 import 'package:lintcrux/domain/models/sarif_report.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
-import 'package:lintcrux/services/engines/process_runner.dart'
-    show SystemProcessRunner;
 import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart';
 import 'package:lintcrux/services/sarif/sarif_writer.dart';
 import 'package:path/path.dart' as p;
@@ -994,29 +992,120 @@ void main() {
           expect(lines, containsAll(const {12, 13}));
           // Lines 10 and 11 declare `n1` and `n2`, the loop's wires.
           expect(const {10, 11, 12, 13}.containsAll(lines), isTrue);
-          // `check -assert` runs with `-q`, so a latch reaches the engine only
-          // when this Yosys prints its inference as a warning (0.70 does;
-          // 0.52, which Ubuntu 26.04 ships, logs it as plain text that
-          // `-q` hides). Asked of Yosys itself, so the test follows
-          // the binary on PATH, not a version number. With no warning there is
-          // no finding, and the test says so rather than passing silently.
-          final latches = violations.where(
-            (v) => v.ruleId == 'yosys/latch-inferred',
+          // Yosys runs with `-q`. 0.70 prints the latch inference as a
+          // warning; 0.52 (Ubuntu's package, Linux CI) logs it as plain text
+          // that `-q` hides, and the engine's `logger -warn` makes it a
+          // warning there too. Exactly one finding on either: a missing
+          // latch, or the logger's repeat of 0.70's own warning, fails here.
+          final latch = only(violations, 'yosys/latch-inferred');
+          expect(latch.location.file, rtl);
+          expect(latch.location.line, 15);
+          expect(latch.severity, Severity.warning);
+          expect(
+            violations.map((v) => v.message),
+            everyElement(isNot(contains('matching -W regex'))),
           );
-          if (await _yosysWarnsOnLatch(rtl)) {
-            final latch = latches.single;
-            expect(latch.location.file, rtl);
-            expect(latch.location.line, 15);
-          } else {
-            expect(
-              latches,
-              isEmpty,
-              reason: 'this Yosys does not warn on a latch under -q',
-            );
-          }
         },
         skip: _yosysOnPath() ? false : 'yosys not on PATH',
       );
+    });
+
+    // lintcrux#81: Yosys 0.52 logs a latch as plain text, which `-q` hides,
+    // so the engine adds `logger -warn "Latch inferred"` before `proc`. The
+    // two cases hold the same RTL's stderr under that script: captured from
+    // 0.70 (which warns already, so the logger repeats the warning) and the
+    // 0.52 shape typed from the issue. Either gives one latch at line 15, the
+    // `always @*` that assigns `q` only when `en` is high.
+    group('a latch on every Yosys', () {
+      const generated = 'test/fixtures/engines/yosys/generated';
+      String stderrOf(String name) =>
+          File(p.join(generated, name, 'output.txt')).readAsStringSync();
+
+      late Directory tmp;
+      late String rtl;
+
+      setUp(() {
+        tmp = Directory.systemTemp.createTempSync('yosys_latch_logger_');
+        rtl = p.join(tmp.path, 'loop_and_latch.v');
+        File(
+          p.join(generated, 'loop_and_latch', 'loop_and_latch.v'),
+        ).copySync(rtl);
+      });
+
+      tearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      Future<List<Violation>> lint(_StubProcessRunner stub) =>
+          YosysCheckEngine(
+                processRunner: stub,
+              )
+              .run(
+                LintRunRequest(
+                  sourceFiles: [rtl],
+                  binary: const EngineBinaryConfig.system(),
+                  language: HdlLanguage.verilog,
+                  topModule: 'loop_and_latch',
+                  projectRoot: tmp.path,
+                ),
+              )
+              .toList();
+
+      void expectOneLatch(List<Violation> violations) {
+        final latches = violations
+            .where((v) => v.ruleId == 'yosys/latch-inferred')
+            .toList();
+        expect(latches, hasLength(1), reason: '$violations');
+        expect(latches.single.location.file, rtl);
+        expect(latches.single.location.line, 15);
+        expect(latches.single.severity, Severity.warning);
+        expect(
+          latches.single.message,
+          startsWith(r"Latch inferred for signal `\loop_and_latch.\q'"),
+        );
+        // The logger's header line is no finding of its own.
+        expect(
+          violations.map((v) => v.message),
+          everyElement(isNot(contains('matching -W regex'))),
+        );
+      }
+
+      test('the script asks for latch warnings before proc', () async {
+        final stub = _StubProcessRunner();
+        await lint(stub);
+        final statements = stub.scripts.single.split('; ');
+        final proc = statements.indexOf('proc');
+        expect(statements[proc - 1], 'logger -warn "Latch inferred"');
+        expect(statements[proc + 1], 'check -assert');
+      });
+
+      test('Yosys 0.52: the logged latch is a finding', () async {
+        final violations = await lint(
+          _StubProcessRunner(
+            stderr: stderrOf('loop_and_latch_logger_0_52'),
+          ),
+        );
+        expectOneLatch(violations);
+        expect(violations, hasLength(1));
+      });
+
+      test('Yosys 0.70: the repeated latch warning is one finding', () async {
+        final violations = await lint(
+          _StubProcessRunner(
+            exitCode: 1,
+            stderr: stderrOf('loop_and_latch_logger'),
+          ),
+        );
+        expectOneLatch(violations);
+        // The same findings as the run without the logger.
+        final plain = await lint(
+          _StubProcessRunner(
+            exitCode: 1,
+            stderr: stderrOf('loop_and_latch'),
+          ),
+        );
+        expect(violations, plain);
+      });
     });
 
     test(
@@ -1154,22 +1243,6 @@ void main() {
       skip: _yosysOnPath() ? false : 'yosys not on PATH',
     );
   });
-}
-
-/// Whether the Yosys on PATH prints `Latch inferred` as a warning for [rtl]
-/// under `-q`, the way the check engine runs it.
-Future<bool> _yosysWarnsOnLatch(String rtl) async {
-  final process = await const SystemProcessRunner().start('yosys', [
-    '-q',
-    '-p',
-    'read_verilog "$rtl"; proc',
-  ]);
-  final output = await Future.wait([
-    process.stdout.join('\n'),
-    process.stderr.join('\n'),
-  ]);
-  await process.exitCode;
-  return output.join('\n').contains('Warning: Latch inferred');
 }
 
 bool _yosysOnPath() {

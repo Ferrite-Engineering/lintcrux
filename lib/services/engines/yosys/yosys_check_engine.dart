@@ -29,8 +29,14 @@ import 'package:path/path.dart' as p;
 /// read_liberty -lib … (the run's Liberty files, when it names any)
 /// read_verilog … (sources, +incdir+, +define+ translation)
 /// hierarchy -check -top <top>
+/// logger -warn "Latch inferred"
+/// proc
 /// check -assert
 /// ```
+///
+/// The `logger` statement makes `proc`'s latch inference a warning on every
+/// Yosys: Yosys runs with `-q`, which shows warnings and errors only, and
+/// Yosys 0.52 logs `Latch inferred` as plain text where 0.70 warns.
 ///
 /// SystemVerilog sources are read with `read_slang` instead when the Yosys
 /// in use has the yosys-slang frontend, and with `read_verilog -sv`
@@ -190,6 +196,12 @@ class YosysCheckEngine implements LintEngine {
           // -check` knows them and `check` sees which pins drive. The cache
           // key covers these files (`CacheFingerprint.configFilesOf`).
           libertyFiles: request.libertyFiles,
+          // `logger -warn "Latch inferred"` before `proc`: Yosys runs with
+          // `-q`, and a Yosys that logs latch inference as plain text
+          // (0.52, the Ubuntu package) would otherwise report a design with
+          // a latch as clean. crux_yosys drops the repeat on a Yosys that
+          // already warns (0.70).
+          warnOnLatchInference: true,
         ),
       );
 
