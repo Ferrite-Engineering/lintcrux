@@ -16,8 +16,9 @@ import 'package:lintcrux/services/source_preview/source_root_provider.dart';
 ///
 /// Highlights the violation's primary line with the surface's
 /// primary-container color and any related-location lines that share
-/// the file with a secondary highlight. Renders in a monospace font
-/// with 1-indexed gutter line numbers.
+/// the file with a secondary highlight; under high contrast a ring and a
+/// bar mark them instead. Renders in a monospace font with 1-indexed
+/// gutter line numbers.
 ///
 /// Updates live as the user changes the selection in the table — this
 /// feature widget watches [selectedViolationProvider] (feature-layer
@@ -72,6 +73,11 @@ class SourcePreviewPane extends ConsumerWidget {
 /// Says the listing below is the excerpt the SARIF report carries, not the
 /// file: the file could not be read (always so in the browser). On the
 /// desktop, when the path is relative, offers to choose the source folder.
+///
+/// The standard theme tints the strip with the secondary container. Under
+/// high contrast that container runs the other way from the label's colour
+/// (light on dark, dark on light), so the strip keeps the surface and a 2 px
+/// outline marks it instead.
 class _ReportExcerptBanner extends StatelessWidget {
   const _ReportExcerptBanner({required this.window});
 
@@ -81,8 +87,15 @@ class _ReportExcerptBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10N.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final highContrast = MediaQuery.highContrastOf(context);
     return Container(
-      color: scheme.secondaryContainer.withAlpha(96),
+      // crux-hc: guarded, the strip is outlined instead under high contrast
+      color: highContrast ? null : scheme.secondaryContainer.withAlpha(96),
+      foregroundDecoration: highContrast
+          ? BoxDecoration(
+              border: Border.all(color: scheme.onSurface, width: 2),
+            )
+          : null,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Row(
         children: [
@@ -236,12 +249,29 @@ class _SourceListingState extends State<_SourceListing> {
     final window = widget.window;
     final isPrimary = lineNumber == window.highlightLine;
     final isRelated = window.highlightedRelated.contains(lineNumber);
-    final bg = isPrimary
+    // The standard theme fills the finding's line with the primary container
+    // and a related line with the secondary one, under the surface's text.
+    // Under high contrast those containers run the other way from that text
+    // (light on dark, dark on light) and it falls to about 2:1, so the lines
+    // keep the surface: a 2 px ring round the finding's line, a 4 px bar
+    // beside a related one, both in the text colour.
+    final highContrast = MediaQuery.highContrastOf(context);
+    final bg = highContrast
+        ? null
+        : isPrimary
         ? scheme.primaryContainer
         : (isRelated ? scheme.secondaryContainer : null);
+    final BoxBorder? cue = !highContrast
+        ? null
+        : isPrimary
+        ? Border.all(color: scheme.onSurface, width: 2)
+        : isRelated
+        ? Border(left: BorderSide(color: scheme.onSurface, width: 4))
+        : null;
     return Container(
       key: isPrimary ? _primaryKey : null,
       color: bg,
+      foregroundDecoration: cue == null ? null : BoxDecoration(border: cue),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
