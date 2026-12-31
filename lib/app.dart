@@ -1121,18 +1121,14 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
         if (!useCustomWindowChrome) return scoped;
         // And record the window geometry into the workspace document:
         // debounced on every resize, move or maximize, and once more on a
-        // window close (an exit request here), followed by a flush so it
-        // reaches the disk.
+        // window close (an exit request here) or a Quit
+        // (`saveWindowGeometryBeforeQuit`), followed by a flush so it
+        // reaches the disk. No catch here: the persister catches a failed
+        // write and writes the geometry again next time, which a catch here
+        // would hide.
         return buildWindowGeometryPersister(
-          onChanged: (bounds) async {
-            try {
-              await ref
-                  .read(workspaceProvider.notifier)
-                  .setWindowBounds(bounds);
-            } on Object {
-              // Best-effort: a resize must never surface an error.
-            }
-          },
+          onChanged: (bounds) =>
+              ref.read(workspaceProvider.notifier).setWindowBounds(bounds),
           onClose: () =>
               ref.read(workspaceProvider.notifier).flushPendingSave(),
           child: buildWindowFrame(scoped),
@@ -1206,9 +1202,11 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
         unawaited(_handleCloseTab());
       // ── App ────────────────────────────────────────────────────
       case LintcruxAction.quit:
-        // `cruxExit`, so the session is recorded as ended cleanly before
-        // the process goes.
-        cruxExit();
+        // The window geometry first (Windows and Linux; at once elsewhere):
+        // `cruxExit` sends no exit request, so the persister's close-time
+        // write would not run. Then `cruxExit`, so the session is recorded
+        // as ended cleanly before the process goes.
+        unawaited(saveWindowGeometryBeforeQuit().whenComplete(cruxExit));
       case LintcruxAction.openSettings:
         if (ctx != null) {
           unawaited(_handleOpenSettings(ctx));

@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_window_chrome/crux_window_chrome.dart';
@@ -102,37 +103,89 @@ void main() {
     expect(await peek(), bounds);
   });
 
-  test(
-    'a launch that did not restore keeps the last session on disk through '
-    'a resize, and records the geometry once the user changes something',
-    () async {
+  group('a launch that did not restore', () {
+    const resized = WindowBounds(width: 1000, height: 700);
+
+    /// The previous session: one tab and [bounds]. Returns the document.
+    Future<String> previousSession() async {
       final first = launch();
-      final firstNotifier = first.read(workspaceProvider.notifier);
+      final notifier = first.read(workspaceProvider.notifier);
       await first.read(workspaceProvider.future);
-      await firstNotifier.openTab(displayName: 'soc', payload: project('soc'));
-      await firstNotifier.setWindowBounds(bounds);
-      await firstNotifier.flushPendingSave();
-      final file = File('${tempDir.path}/workspace.json');
-      final kept = file.readAsStringSync();
-
-      // "Restore tabs on launch" off: the resize must not replace it.
-      final second = launch(restore: false);
-      final notifier = second.read(workspaceProvider.notifier);
-      await second.read(workspaceProvider.future);
-      await notifier.setWindowBounds(
-        const WindowBounds(width: 1000, height: 700),
-      );
+      await notifier.openTab(displayName: 'soc', payload: project('soc'));
+      await notifier.setWindowBounds(bounds);
       await notifier.flushPendingSave();
-      expect(file.readAsStringSync(), kept);
-      expect(await peek(), bounds);
+      return File('${tempDir.path}/workspace.json').readAsStringSync();
+    }
 
-      // The user opens a project: a new session, and the geometry follows it.
+    /// "Restore tabs on launch" off, with the window persister's recorder
+    /// writing through setWindowBounds, as `lib/app.dart` wires it. Returns
+    /// the notifier, the recorder and a future for its next write.
+    Future<(LintcruxWorkspaceNotifier, WindowGeometryRecorder, Future<void>)>
+    preservedLaunch(WindowBounds Function() window) async {
+      final c = launch(restore: false);
+      final notifier = c.read(workspaceProvider.notifier);
+      await c.read(workspaceProvider.future);
+      final firstWrite = Completer<void>();
+      final recorder = WindowGeometryRecorder(
+        read: () async => window(),
+        write: (b) async {
+          await notifier.setWindowBounds(b);
+          if (!firstWrite.isCompleted) firstWrite.complete();
+        },
+        debounce: const Duration(milliseconds: 1),
+      );
+      addTearDown(recorder.dispose);
+      return (notifier, recorder, firstWrite.future);
+    }
+
+    test('keeps the last session on disk through a resize', () async {
+      final kept = await previousSession();
+      var window = bounds;
+      final (notifier, recorder, written) = await preservedLaunch(
+        () => window,
+      );
+
+      window = resized;
+      recorder.schedule();
+      await written.timeout(const Duration(seconds: 5));
+      await notifier.flushPendingSave();
+      expect(File('${tempDir.path}/workspace.json').readAsStringSync(), kept);
+      expect(notifier.preservesPreviousSession, isTrue);
+    });
+
+    test('a resize recorded before the first change reaches the disk with '
+        'it, and the close-time write keeps it', () async {
+      await previousSession();
+      var window = bounds;
+      final (notifier, recorder, written) = await preservedLaunch(
+        () => window,
+      );
+
+      window = resized;
+      recorder.schedule();
+      await written.timeout(const Duration(seconds: 5));
+
+      // The user opens a project: a new session. Nothing calls
+      // setWindowBounds again until the window closes.
       await notifier.openTab(displayName: 'alu', payload: project('alu'));
-      await notifier.setWindowBounds(
-        const WindowBounds(width: 1000, height: 700),
-      );
       await notifier.flushPendingSave();
-      expect(await peek(), const WindowBounds(width: 1000, height: 700));
-    },
-  );
+      expect(await peek(), resized, reason: 'saved with the first change');
+
+      await recorder.flush();
+      await notifier.flushPendingSave();
+      expect(await peek(), resized);
+    });
+
+    test(
+      'with no resize, the first change keeps the previous geometry',
+      () async {
+        await previousSession();
+        final (notifier, _, _) = await preservedLaunch(() => bounds);
+
+        await notifier.openTab(displayName: 'alu', payload: project('alu'));
+        await notifier.flushPendingSave();
+        expect(await peek(), bounds);
+      },
+    );
+  });
 }
