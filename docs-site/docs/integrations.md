@@ -39,6 +39,8 @@ Click-to-source opens the offending `file:line` in your editor, from a double-cl
 
 A **Live preview** shows the command a sample location would produce, and **Reset to default (VS Code)** restores the default.
 
+For a finding in an imported SARIF report, such as one `lintcrux --sarif` wrote with paths relative to the repository root, click-to-source opens the file the **Source** pane shows (from LintCrux 2.1): the path is looked up where the report says the root was, then beside the report, then under the folder you picked with the **Source** pane's **Choose Source Folder…**. A path found in none of those places is not opened, and LintCrux says it could not launch the editor.
+
 ## Multi-project workspaces <span class="tier tier-pro">Pro</span> {#workspace}
 
 Large efforts span many projects. Open Core already opens several projects as tabs and split panes; Pro replaces its single-project registry with a persistent multi-project one, so your open projects, their pinned state and your recent projects survive a restart. What that registry drives:

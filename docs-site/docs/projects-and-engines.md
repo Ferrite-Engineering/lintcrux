@@ -36,6 +36,8 @@ A file of any other type is refused with a message naming it. (macOS types `.f` 
 
 On Linux the AppImage's desktop entry claims the same file types, so a file manager offers LintCrux for them, with one exception: `.f`, which every Linux desktop reads as Fortran source. Open a filelist from inside LintCrux (`File → Import Vivado Filelist…` or `lintcrux --import-filelist`); a double-clicked `.f` goes to your Fortran editor.
 
+**From the command line, and on Linux and Windows.** The same files named on the command line, `lintcrux top.sv ci.sarif` or a file manager's double-click that starts LintCrux, open the same way, in the order named (from LintCrux 2.1; earlier versions opened only the projects). A relative path is read from the folder you ran the command in. A `.f` named that way is not converted, because converting writes a project file beside it: LintCrux says so and names `--import-filelist`, which does.
+
 **On Windows and Linux, into the window already open.** From LintCrux 2.1, when LintCrux is running, a file you open with it from the file manager, or name on the command line (`lintcrux top.lintcrux`, `lintcrux rtl/top.sv`), opens in the running window, which comes to the front, exactly as the table above describes; no second window appears. A command line that carries any option (`lintcrux --no-restore top.lintcrux`), names no file, or names a `.f` filelist opens a window of its own, as before. The Open Core and Pro builds each keep their own window.
 
 ## Opening a design with `<design>.crux-project` {#crux-project}
