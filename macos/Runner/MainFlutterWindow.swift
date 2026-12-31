@@ -2,8 +2,6 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
-  private var windowAttentionPlugin: WindowAttentionPlugin?
-
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -28,11 +26,6 @@ class MainFlutterWindow: NSWindow {
     // singleton buffers anything that arrived before now, which on a cold
     // launch is the document that caused the launch.
     IncomingFilePlugin.shared.register(with: flutterViewController.engine.binaryMessenger)
-
-    // Handle `crux_window_chrome/attention`
-    // requestUserAttention calls with a non-focus-stealing dock bounce.
-    windowAttentionPlugin = WindowAttentionPlugin(
-      messenger: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }
