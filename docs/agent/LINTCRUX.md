@@ -272,6 +272,14 @@ flops and that no other LUT accounts for). It synthesizes the design, so it
 runs only with `perEngineOptions.netlist.targetFamily` set (`"xilinx"`);
 without it the run reports `netlist/needs-target-family` instead.
 
+Both rules keep a vendor primitive the sources do not define (`ODDR`,
+`IBUFDS`, `FDRE`) as a cell of its own type. Read with yosys-slang, which
+refuses an unknown module, the run first reads Yosys's Xilinx black boxes for
+the I/O and clocking primitives and declarations of the `FD*` flops; other
+primitives instantiated by hand without a definition still stop a slang read,
+with slang's `unknown module` message as a `netlist/elaboration-failed`
+finding.
+
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,
 the `lint_off` directive as written, or, for a baseline entry, the message of

@@ -43,7 +43,7 @@ class _FakeYosys implements ProcessRunner {
   final bool slang;
   final String? json;
 
-  /// Written where an unquoted `write_json <path>` (the engine's
+  /// Written where a `write_json "<path>"` before the last one (the engine's
   /// intermediate snapshot) asks.
   final String? intermediateJson;
   final String stderr;
@@ -51,6 +51,9 @@ class _FakeYosys implements ProcessRunner {
   String? script;
   String? commandFile;
   int runs = 0;
+
+  /// Every `write_json` path of the last script, the run's own last.
+  List<String> snapshotPaths = const <String>[];
 
   @override
   Future<ProcessRunResult> run(
@@ -84,13 +87,17 @@ class _FakeYosys implements ProcessRunner {
     script = s;
     final f = RegExp(r'read_slang -f ([^\s;]+)').firstMatch(s);
     if (f != null) commandFile = File(f.group(1)!).readAsStringSync();
-    final mid = RegExp(r'write_json ([^\s";]+)').firstMatch(s);
-    if (intermediateJson != null && mid != null) {
-      File(mid.group(1)!).writeAsStringSync(intermediateJson!);
+    // Every `write_json` is quoted, the engine's own snapshots included.
+    snapshotPaths = <String>[
+      for (final m in RegExp('write_json "([^"]+)"').allMatches(s)) m.group(1)!,
+    ];
+    if (intermediateJson != null) {
+      for (final path in snapshotPaths.take(snapshotPaths.length - 1)) {
+        File(path).writeAsStringSync(intermediateJson!);
+      }
     }
-    final out = RegExp('write_json "([^"]+)"').firstMatch(s);
-    if (json != null && out != null) {
-      File(out.group(1)!).writeAsStringSync(json!);
+    if (json != null && snapshotPaths.isNotEmpty) {
+      File(snapshotPaths.last).writeAsStringSync(json!);
       return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
     }
     return ProcessRunResult(exitCode: 1, stdout: '', stderr: stderr);
@@ -324,6 +331,171 @@ void main() {
           'netlist/unreset-control',
         ],
       );
+    });
+  });
+
+  group('vendor primitives under yosys-slang (lintcrux#63)', () {
+    // yosys-slang refuses an instance of a module no source defines and its
+    // --ignore-unknown-modules is removed, so the engine defines the Xilinx
+    // primitives as black boxes before it reads.
+    late String ioPrims;
+    final ioJson = File(
+      p.join(
+        'test/fixtures/systemverilog/netlist_mapped',
+        'io_prims.flat.json',
+      ),
+    ).readAsStringSync();
+
+    setUp(() {
+      ioPrims = p.join(root, 'io_prims.sv');
+      File(
+        p.join('test/fixtures/systemverilog/netlist_mapped', 'io_prims.sv'),
+      ).copySync(ioPrims);
+    });
+
+    LintRunRequest ioRequest(String rule) => request(
+      sources: <String>[ioPrims],
+      options: <String, Object?>{
+        'rules': <String>[rule],
+      },
+    );
+
+    test('iob-flop under slang reads the black-box libraries before '
+        'read_slang', () async {
+      final yosys = _FakeYosys(json: ioJson);
+      final violations = await run(yosys, ioRequest('iob-flop'));
+      expect(violations.where((v) => v.isAnalysisFailure), isEmpty);
+      expect(
+        yosys.script,
+        matches(
+          RegExp(
+            r'^read_verilog -lib "\+/xilinx/cells_xtra\.v"; '
+            r'read_verilog -lib "[^"]+-prims\.v"; read_slang -f ',
+          ),
+        ),
+      );
+      // The flop declarations are a temporary file, gone with the run.
+      expect(
+        temp.listSync().whereType<File>().where(
+          (f) => f.path.endsWith('-prims.v'),
+        ),
+        isEmpty,
+      );
+      expect(yosys.script, contains('; hierarchy -auto-top; '));
+      expect(yosys.script, isNot(contains('hierarchy -check')));
+    });
+
+    test('a rule that needs no black boxes reads none', () async {
+      final yosys = _FakeYosys(json: recorded);
+      await run(yosys, request());
+      expect(yosys.script, isNot(contains('read_verilog -lib')));
+    });
+
+    test(
+      'the built-in reader keeps the instance itself: no libraries',
+      () async {
+        final yosys = _FakeYosys(slang: false, json: ioJson);
+        await run(yosys, ioRequest('iob-flop'));
+        expect(yosys.script, isNot(contains('read_verilog -lib')));
+        expect(yosys.script, isNot(contains('hierarchy -check')));
+      },
+    );
+  });
+
+  group('a temporary directory with white space in its path', () {
+    // lintcrux#71: a Windows user name with a space puts the temp directory
+    // under a path Yosys would split at the space.
+    late Directory spaced;
+    setUp(() {
+      spaced = Directory(
+        p.join(temp.path, 'Jane Doe', 'AppData Temp'),
+      )..createSync(recursive: true);
+    });
+
+    test('a two-stage run writes both snapshots, quoted, and reports no '
+        'elaboration failure', () async {
+      // Read with the built-in reader: a `read_slang -f` command file cannot
+      // be named by a path with white space (FIX-next-lintcrux-yosys-runner-1).
+      final yosys = _FakeYosys(
+        slang: false,
+        json: File(
+          p.join(_unresetFixture, 'stall.flat.json'),
+        ).readAsStringSync(),
+        intermediateJson: recorded,
+      );
+      final source = p.join(root, 'stall.sv');
+      File(p.join(_unresetFixture, 'stall.sv')).copySync(source);
+      final violations =
+          await NetlistEngine(
+                processRunner: yosys,
+                tempDirectory: spaced,
+              )
+              .run(
+                LintRunRequest(
+                  sourceFiles: <String>[source],
+                  sourceLanguages: <String, HdlLanguage>{
+                    source: HdlLanguage.systemVerilog,
+                  },
+                  binary: const EngineBinaryConfig.system(),
+                  language: HdlLanguage.systemVerilog,
+                  projectRoot: root,
+                  options: const <String, Object?>{
+                    'rules': <String>['unreset-control', 'initial-value'],
+                  },
+                ),
+              )
+              .toList();
+      expect(
+        violations.where((v) => v.isAnalysisFailure),
+        isEmpty,
+        reason: violations.map((v) => v.message).join('\n'),
+      );
+      expect(yosys.runs, 1);
+      // The proc snapshot, then the run's own netlist: two paths, each under
+      // the directory with the space and quoted in the script.
+      expect(yosys.snapshotPaths, hasLength(2));
+      for (final path in yosys.snapshotPaths) {
+        expect(path, startsWith(spaced.path));
+        expect(yosys.script, contains('write_json "$path"'));
+      }
+      expect(
+        violations.map((v) => v.ruleId).toSet(),
+        <String>{'netlist/initial-value', 'netlist/unreset-control'},
+      );
+    });
+
+    test('a path with a quote is still said as a finding, not a stream '
+        'error', () async {
+      final bad = Directory(p.join(temp.path, 'q"uote'));
+      // A double quote cannot be a directory name on Windows, but can on the
+      // platforms this suite runs on in CI.
+      if (Platform.isWindows) return;
+      bad.createSync(recursive: true);
+      final yosys = _FakeYosys(json: recorded, intermediateJson: recorded);
+      final violations =
+          await NetlistEngine(
+                processRunner: yosys,
+                tempDirectory: bad,
+              )
+              .run(
+                LintRunRequest(
+                  sourceFiles: <String>[plant],
+                  sourceLanguages: <String, HdlLanguage>{
+                    plant: HdlLanguage.systemVerilog,
+                  },
+                  binary: const EngineBinaryConfig.system(),
+                  language: HdlLanguage.systemVerilog,
+                  projectRoot: root,
+                  options: const <String, Object?>{
+                    'rules': <String>['unreset-control', 'initial-value'],
+                  },
+                ),
+              )
+              .toList();
+      final failure = violations.singleWhere((v) => v.isAnalysisFailure);
+      expect(failure.ruleId, 'netlist/elaboration-failed');
+      expect(failure.message, contains('quote, a semicolon or a newline'));
+      expect(yosys.runs, 0);
     });
   });
 
@@ -647,7 +819,7 @@ void main() {
         intermediatePath: '/tmp/a.json',
       );
       expect(plan.extraCommands, <String>[
-        'write_json /tmp/a.json',
+        'write_json "/tmp/a.json"',
         'flatten',
         'opt_expr',
         'opt_clean',
@@ -657,25 +829,27 @@ void main() {
       expect(plan.intermediate, NetlistStage.proc);
     });
 
-    test('an intermediate path with white space is refused, never split', () {
-      expect(
-        () => NetlistEngine.yosysPlan(
-          <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
-          intermediatePath: '/tmp/with space/a.json',
-        ),
-        throwsArgumentError,
+    test('an intermediate path with white space is quoted, never split', () {
+      final plan = NetlistEngine.yosysPlan(
+        <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
+        intermediatePath: '/tmp/with space/a.json',
       );
+      expect(plan.extraCommands.first, 'write_json "/tmp/with space/a.json"');
+      expect(plan.snapshots[NetlistStage.proc], '/tmp/with space/a.json');
     });
 
-    test('so is one with a semicolon, which crux_yosys refuses in a '
-        'command', () {
-      expect(
-        () => NetlistEngine.yosysPlan(
-          <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
-          intermediatePath: '/tmp/a;b/a.json',
-        ),
-        throwsArgumentError,
-      );
+    test('one with a semicolon, a quote or a newline is refused, which '
+        'crux_yosys refuses in a path', () {
+      for (final path in <String>['/tmp/a;b/a.json', '/tmp/a"b.json', '/t\n']) {
+        expect(
+          () => NetlistEngine.yosysPlan(
+            <NetlistStage>[NetlistStage.proc, NetlistStage.flattened],
+            intermediatePath: path,
+          ),
+          throwsArgumentError,
+          reason: path,
+        );
+      }
     });
   });
 

@@ -88,7 +88,14 @@ final class DesignElaborationFailed extends DesignElaboration {
 /// [allowUndefinedModules] keeps an instance of a module no source defines
 /// (a vendor primitive such as `ODDR`) as a black-box cell of its own type
 /// instead of failing (`YosysRunRequest.allowUndefinedModules`). The
-/// built-in reader honours it; yosys-slang still refuses an unknown module.
+/// built-in reader honours it; yosys-slang refuses an unknown module whatever
+/// it says (its `--ignore-unknown-modules` is removed), so a slang run names
+/// the black boxes in [blackboxVerilogFiles] instead.
+///
+/// [blackboxVerilogFiles] are read before the sources, each with
+/// `read_verilog -lib` (`YosysRunRequest.blackboxVerilogFiles`; a `+/` path
+/// is Yosys's share directory): the modules they define are visible to
+/// yosys-slang, and an instance of one is a cell of its own type.
 ///
 /// [libertyFiles] are read before the sources, each with
 /// `read_liberty -lib` (`YosysRunRequest.libertyFiles`), so a gate-level
@@ -110,6 +117,7 @@ Future<DesignElaboration> elaborateDesign(
   bool keepNetlist = false,
   bool allowUndefinedModules = false,
   List<String> libertyFiles = const <String>[],
+  List<String> blackboxVerilogFiles = const <String>[],
 }) async {
   final executable = yosysExecutableFor(
     request.binary,
@@ -134,6 +142,7 @@ Future<DesignElaboration> elaborateDesign(
     parameters: request.parameters,
     allowUndefinedModules: allowUndefinedModules,
     libertyFiles: libertyFiles,
+    blackboxVerilogFiles: blackboxVerilogFiles,
   );
   final result = keepNetlist
       ? await runner.runKeepingJson(yosysRequest)

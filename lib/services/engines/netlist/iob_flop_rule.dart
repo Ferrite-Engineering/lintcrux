@@ -122,6 +122,39 @@ abstract final class FlopPrimitives {
       };
 }
 
+/// Black-box declarations of the [FlopPrimitives.xilinx] flops, as Verilog
+/// for `read_verilog -lib`, for a yosys-slang read of a design that
+/// instantiates them by hand without defining them.
+///
+/// The Yosys-shipped library `+/xilinx/cells_xtra.v` defines the I/O,
+/// clocking and configuration primitives of [IoPrimitives.xilinx] but not
+/// these flops: `cells_sim.v` defines them with their behaviour (a
+/// `lib_whitebox`, whose processes the `write_json` backend refuses). Each
+/// declares the flop's `Q`, `C`, `CE`, `D` and its set or reset pin from
+/// [FlopPrimitivePins], and `INIT` plus the `IS_<pin>_INVERTED` parameters
+/// the Xilinx library has (the `_1` falling-edge forms have `INIT` only), so
+/// an instance that sets any of them elaborates.
+String xilinxFlopBlackBoxes() {
+  final out = StringBuffer();
+  FlopPrimitives.xilinx.forEach((name, pins) {
+    final control = pins.syncReset ?? pins.asyncReset!;
+    out
+      ..writeln('(* blackbox *)')
+      ..writeln(
+        'module $name(output Q, input ${pins.clock}, input ${pins.enable}, '
+        'input D, input $control);',
+      )
+      ..writeln("  parameter [0:0] INIT = 1'b0;");
+    if (!name.endsWith('_1')) {
+      for (final pin in <String>[pins.clock, 'D', control]) {
+        out.writeln("  parameter [0:0] IS_${pin}_INVERTED = 1'b0;");
+      }
+    }
+    out.writeln('endmodule');
+  });
+  return out.toString();
+}
+
 /// Why a pin is not an I/O flop's.
 enum IobFlopReason {
   /// An input reaches its flop through the flop's enable or synchronous

@@ -190,6 +190,43 @@ void main() {
       );
     });
 
+    test('the black boxes read for yosys-slang declare every table flop with '
+        'the ports and parameters of the Xilinx library', () {
+      // Declarations as in Yosys's own techlibs/xilinx/cells_sim.v (UG953):
+      // FDRE has C, CE, D, R, Q and INIT, IS_C_INVERTED, IS_D_INVERTED and
+      // IS_R_INVERTED; the `_1` falling-edge forms have INIT only.
+      final text = xilinxFlopBlackBoxes();
+      for (final name in FlopPrimitives.xilinx.keys) {
+        expect(text, contains('module $name(output Q, '), reason: name);
+      }
+      expect(
+        text,
+        contains(
+          'module FDRE(output Q, input C, input CE, input D, input R);\n'
+          "  parameter [0:0] INIT = 1'b0;\n"
+          "  parameter [0:0] IS_C_INVERTED = 1'b0;\n"
+          "  parameter [0:0] IS_D_INVERTED = 1'b0;\n"
+          "  parameter [0:0] IS_R_INVERTED = 1'b0;\n"
+          'endmodule\n',
+        ),
+      );
+      expect(
+        text,
+        contains(
+          'module FDCE_1(output Q, input C, input CE, input D, '
+          'input CLR);\n'
+          "  parameter [0:0] INIT = 1'b0;\n"
+          'endmodule\n',
+        ),
+      );
+      expect(
+        text,
+        contains("parameter [0:0] IS_PRE_INVERTED = 1'b0;"),
+        reason: 'FDPE',
+      );
+      expect('(* blackbox *)'.allMatches(text), hasLength(8));
+    });
+
     test('an FDRE whose CE is tied to 1 through IS_CE_INVERTED is gated', () {
       final inverted = module.copyWith(
         cells: <String, Cell>{

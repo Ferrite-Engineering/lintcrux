@@ -122,8 +122,17 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
   static const List<String> slangOptions = <String>['--ignore-assertions'];
 
   /// What an intermediate snapshot's path must not contain to be written
-  /// into a Yosys command: white space, a double quote or a semicolon.
-  static final RegExp unsafeIntermediatePath = RegExp(r'[\s";]');
+  /// into a Yosys command: a double quote or a semicolon (the path is
+  /// double-quoted there, so white space is fine; a newline cannot be
+  /// quoted either).
+  static final RegExp unsafeIntermediatePath = RegExp(r'["\n\r;]');
+
+  /// The Yosys-shipped Xilinx primitive library read as black boxes under
+  /// yosys-slang while `iob-flop` or `sync-in-srl` is on: I/O buffers, DDR
+  /// registers, clocking, `STARTUPE2`. `+/` is Yosys's share directory. The
+  /// fabric flops (`FDRE` and kin) are not in it as black boxes; the run
+  /// declares them from [xilinxFlopBlackBoxes].
+  static const String slangBlackboxLibrary = '+/xilinx/cells_xtra.v';
 
   /// A top module name [yosysPlan] may pass to the synthesis command.
   static final RegExp _plainIdentifier = RegExp(r'^[A-Za-z_][A-Za-z0-9_$]*$');
@@ -147,6 +156,10 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
   /// folded into a flop's enable no longer hangs off the input it read.
   /// The mapped stage runs [family]'s synthesis with `-flatten`, and with
   /// `-top` when [topModule] is a plain identifier.
+  ///
+  /// A snapshot is `write_json "<path>"` ([YosysScriptCommands.writeJson]):
+  /// the path is quoted, so a temporary directory with white space in its
+  /// path (a Windows user name with a space) is carried.
   ///
   /// Throws [ArgumentError] when a snapshot is needed and its path matches
   /// [unsafeIntermediatePath], or when the flattened snapshot is needed and
@@ -174,11 +187,9 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
         snapshots: const <NetlistStage, String>{},
       );
     }
-    // An extra command reaches Yosys bare: `crux_yosys` refuses a quote, a
-    // semicolon or a newline in one, so the quoted-filename form is not
-    // available, and Yosys would split a path at white space. Refused here
-    // rather than split; [run] checks the same pattern first and reports it
-    // as a finding.
+    // `crux_yosys` refuses a quote, a semicolon or a newline in a path it
+    // writes into a command. Refused here with the same set; [run] checks the
+    // same pattern first and reports it as a finding.
     String checked(String? path, String name) {
       if (path == null) {
         throw ArgumentError.notNull(name);
@@ -187,7 +198,7 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
         throw ArgumentError.value(
           path,
           name,
-          'must not contain white space, quotes or semicolons',
+          'must not contain quotes, semicolons or newlines',
         );
       }
       return path;
@@ -205,11 +216,11 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
     return (
       extraCommands: <String>[
         if (snapshots[NetlistStage.proc] case final String path)
-          'write_json $path',
+          YosysScriptCommands.writeJson(path),
         ...flattenedPasses,
         if (wantsMapped) ...<String>[
           if (snapshots[NetlistStage.flattened] case final String path)
-            'write_json $path',
+            YosysScriptCommands.writeJson(path),
           '${family.synthCommand} -flatten$top',
         ],
       ],
@@ -390,21 +401,27 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
     );
     // The path [yosysPlan] would refuse, checked here so the refusal is a
     // finding, never a stream error. Only a run reading more than one stage
-    // writes an intermediate snapshot, and only a temp directory with white
-    // space in its path (a Windows user name with a space) is refused.
+    // writes an intermediate snapshot, and only a temp directory with a
+    // quote, a semicolon or a newline in its path is refused: white space is
+    // carried by the quoted `write_json`.
     if (selection.stages.length > 1 &&
         unsafeIntermediatePath.hasMatch(intermediate.path)) {
       yield didNotRun(
         'elaboration-failed',
         'Netlist rules did not run: the enabled rules need a second netlist '
             'snapshot, written to the temporary directory '
-            '${temp.path}, and that path contains white space, a quote or '
-            'a semicolon, which a Yosys command cannot carry. Point TMPDIR '
+            '${temp.path}, and that path contains a quote, a semicolon or a '
+            'newline, which a Yosys command cannot carry. Point TMPDIR '
             '(TEMP on Windows) at a directory whose path has none of them.',
         fallback,
       );
       return;
     }
+    // The black boxes a yosys-slang read needs for the flops a design
+    // instantiates by hand; removed with the other temporary files.
+    final flopStubs = File(
+      p.join(temp.path, 'lintcrux-netlist-$stamp-prims.v'),
+    );
     final plan = yosysPlan(
       selection.stages,
       intermediatePath: intermediate.path,
@@ -418,18 +435,31 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
     final blackBoxes =
         selection.enabled.contains(NetlistRules.iobFlop) ||
         selection.enabled.contains(NetlistRules.syncInSrl);
-    final elaborated = await elaborateDesign(
-      request,
-      engineId: id,
-      processRunner: processRunner,
-      tempDirectory: tempDirectory,
-      bundledBinaryResolver: bundledBinaryResolver,
-      extraCommands: plan.extraCommands,
-      frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
-      slangOptions: slang ? slangOptions : const <String>[],
-      keepNetlist: true,
-      allowUndefinedModules: blackBoxes,
-    );
+    final slangBlackBoxes = slang && blackBoxes;
+    if (slangBlackBoxes) flopStubs.writeAsStringSync(xilinxFlopBlackBoxes());
+    final DesignElaboration elaborated;
+    try {
+      elaborated = await elaborateDesign(
+        request,
+        engineId: id,
+        processRunner: processRunner,
+        tempDirectory: tempDirectory,
+        bundledBinaryResolver: bundledBinaryResolver,
+        extraCommands: plan.extraCommands,
+        frontend: slang ? YosysFrontend.slang : YosysFrontend.verilog,
+        slangOptions: slang ? slangOptions : const <String>[],
+        keepNetlist: true,
+        allowUndefinedModules: blackBoxes,
+        // yosys-slang refuses an instance of a module no source defines, so a
+        // vendor primitive has to be defined where it reads: as the black
+        // boxes Yosys ships for Xilinx, and the flops declared here.
+        blackboxVerilogFiles: slangBlackBoxes
+            ? <String>[slangBlackboxLibrary, flopStubs.path]
+            : const <String>[],
+      );
+    } finally {
+      _remove(flopStubs);
+    }
 
     final File? last;
     switch (elaborated) {
