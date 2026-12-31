@@ -115,7 +115,6 @@ import 'package:lintcrux/services/logging/severe_log_stderr_sink.dart';
 import 'package:lintcrux/services/persistence/engine_binary_overrides_settings_provider.dart';
 import 'package:lintcrux/services/persistence/panel_layout_settings_provider.dart';
 import 'package:lintcrux/services/persistence/restore_tabs_settings_provider.dart';
-import 'package:lintcrux/services/platform/bring_window_forward.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
 import 'package:lintcrux/services/platform/single_instance_handoff.dart';
 import 'package:lintcrux/services/project/authored_project_paths.dart';
