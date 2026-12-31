@@ -120,7 +120,7 @@ A query with `-quiet` says the author accepts no match, and is not reported. A q
 
 ### constraints/unknown-clock {#unknown-clock}
 
-A clock named in `get_clocks`, `-clock` or `-group` that no `create_clock` or `create_generated_clock` in the project's constraint files declares. A clock without `-name` takes the name of its source. When that source is a port wildcard (`get_ports sys*`), every port it matches counts as a declared clock name; when it is a pin or net wildcard, the clock's name cannot be known and no clock is reported. It is a note because a tool may derive clocks of its own from an MMCM or PLL output, which LintCrux does not see.
+A clock named in `get_clocks`, `-clock` or `-group` that no `create_clock` or `create_generated_clock` in the project's constraint files declares. A clock without `-name` takes the name of its source. When that source is a port wildcard (`get_ports sys*`), every port it matches counts as a declared clock name; when it is a pin or net wildcard, the clock's name cannot be known and no clock is reported. A clock an MMCM or PLL of the design derives is not reported when it is named the way the clock checks know it, after the net on the output pin (`clk_out1_clk_wiz_0`) or as the pin (`u_wiz/u_mmcm/CLKOUT0`); a misspelling of it still is. It is a note because a tool may derive clocks LintCrux does not see: from a primitive the clock checks do not list, or in a run where the flattened design could not be elaborated, when every derived clock is reported.
 
 ### constraints/missing-io-delay {#missing-io-delay}
 
