@@ -332,6 +332,29 @@ void main() {
       expect(result.success, isFalse);
       expect(launcher.calls, isEmpty);
     });
+
+    test('with no file system, as in the browser, it is refused', () async {
+      // The browser viewer gives every loaded report a sourceContext, and
+      // `dart:io` throws UnsupportedError there. The finding must still come
+      // back refused (the snackbar), not throw past the caller.
+      final v = await importOnly(sarifPath);
+      final web = ClickToSourceService(
+        commandFor: () => EditorCommand.vsCode,
+        launcher: launcher,
+        resolver: hostIndependentEditorResolver,
+        isFile: (_) => throw UnsupportedError('web'),
+      );
+      final result = await web.openFindingInEditor(
+        v.location,
+        sourceContext: v.sourceContext,
+      );
+      expect(result.success, isFalse);
+      expect(
+        result.errorMessage,
+        ClickToSourceService.refusedNonAbsolutePathMessage,
+      );
+      expect(launcher.calls, isEmpty);
+    });
   });
 
   // `%`, `#` and `?` are URI delimiters (RFC 3986 §2.1, §3.4, §3.5). The

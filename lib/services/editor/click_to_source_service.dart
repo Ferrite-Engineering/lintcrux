@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:crux_io/crux_io.dart';
+import 'package:lintcrux/core/platform/web_mode.dart';
 import 'package:lintcrux/domain/models/editor/editor_command.dart';
 import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
@@ -256,9 +257,11 @@ class ClickToSourceService {
   });
 
   /// Whether a regular file exists at an absolute path. Defaults to
-  /// [FileSystemEntity.isFileSync]; tests inject a fake. Consulted only to
-  /// find where a path from an imported report is on this machine
-  /// ([resolveReportedLocation]).
+  /// [FileSystemEntity.isFileSync], and to nothing in the browser, where no
+  /// path is looked up; tests inject a fake. Consulted only to find where a
+  /// path from an imported report is on this machine
+  /// ([resolveReportedLocation]). An [UnsupportedError] from it counts as
+  /// found nowhere.
   final bool Function(String path)? isFile;
 
   /// Thunk returning the active editor command on each invocation.
@@ -330,17 +333,28 @@ class ClickToSourceService {
     if (sourceContext == null || isAbsoluteSpawnPath(location.file)) {
       return location;
     }
-    final exists = isFile ?? FileSystemEntity.isFileSync;
+    // The browser viewer has no file system to look in: `dart:io` throws
+    // UnsupportedError there. The path stays as the report wrote it and the
+    // absolute-path gate refuses it, so the user gets the snackbar.
+    final exists = isFile ?? (isWebMode ? null : FileSystemEntity.isFileSync);
+    if (exists == null) return location;
     final candidates = SarifUriResolver().candidatePaths(
       file: location.file,
       uriBaseId: location.uriBaseId,
       sourceContext: sourceContext,
       sourceRoot: sourceRoot,
     );
-    for (final path in candidates) {
-      if (isAbsoluteSpawnPath(path) && exists(path)) {
-        return location.copyWith(file: path);
+    try {
+      for (final path in candidates) {
+        if (isAbsoluteSpawnPath(path) && exists(path)) {
+          return location.copyWith(file: path);
+        }
       }
+      // A file system that cannot be asked (`dart:io` in the browser) is
+      // found nowhere: the gate refuses the path, not a crash of the click.
+      // ignore: avoid_catching_errors
+    } on UnsupportedError {
+      return location;
     }
     return location;
   }
