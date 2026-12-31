@@ -1479,7 +1479,7 @@ class _LintcruxAppState extends ConsumerState<LintcruxApp> {
     // loaded the database: an export is a one-shot action and must not start
     // an asset load of its own. A database not yet loaded yields descriptors
     // derived from the run alone.
-    final rules = ref.exists(ruleDatabaseProvider)
+    final rules = ref.read(ruleDatabaseProvider.exists)
         ? ref.read(ruleDatabaseProvider).value
         : null;
     Rule? describeRule(String engineId, String localRuleId) =>

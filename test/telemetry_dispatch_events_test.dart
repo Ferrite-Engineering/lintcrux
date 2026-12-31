@@ -473,7 +473,7 @@ class _StubPicker extends ProjectPicker {
   }) {
     calls.add('export');
     exportButtons.add(confirmButtonText);
-    return exportAnswer?.future ?? Future<String?>.value(exportPath);
+    return exportAnswer?.future ?? Future<String?>.syncValue(exportPath);
   }
 
   @override

@@ -175,7 +175,7 @@ void main() {
         container.read(selectedViolationProvider)?.ruleId,
         'verilator/WIDTHTRUNC',
       );
-      expect(container.exists(workspaceProvider), isFalse);
+      expect(container.read(workspaceProvider.exists), isFalse);
     },
   );
 
