@@ -203,13 +203,16 @@ class _PresetSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10N.of(context);
-    return CruxListRow(
-      title: Text(l10n.settingsShortcutsPresetLabel),
-      subtitle: Text(l10n.settingsShortcutsPresetDescription),
+    // The sentence is the row's help, which wraps; a list row would cut it to
+    // one line. The pop-up names itself, so the row does not merge.
+    return CruxFormRow(
+      label: l10n.settingsShortcutsPresetLabel,
+      help: l10n.settingsShortcutsPresetDescription,
+      mergeSemantics: false,
       // `active == null` ("Custom") has no item; it is surfaced via the
       // placeholder, so the user can never *select* Custom, only land on it by
       // hand-editing.
-      trailing: CruxPopUpButton<KeymapPreset>(
+      child: CruxPopUpButton<KeymapPreset>(
         value: active,
         placeholder: l10n.settingsShortcutsPresetCustom,
         semanticLabel: l10n.settingsShortcutsPresetLabel,

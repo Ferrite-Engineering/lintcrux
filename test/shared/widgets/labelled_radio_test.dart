@@ -65,9 +65,11 @@ void main() {
     expect(find.byType(CruxRadio<_Pick>), findsNWidgets(2));
     final first = tester.getSemantics(find.byType(CruxRadio<_Pick>).first);
     final second = tester.getSemantics(find.byType(CruxRadio<_Pick>).last);
+    // The checked flag is read through SemanticsFlag, the only reader here.
     // ignore: deprecated_member_use
     expect(first.hasFlag(SemanticsFlag.isChecked), isTrue);
     expect(first.label, 'First');
+    // The checked flag is read through SemanticsFlag, the only reader here.
     // ignore: deprecated_member_use
     expect(second.hasFlag(SemanticsFlag.isChecked), isFalse);
     expect(second.label, 'Second. Careful');
@@ -97,5 +99,17 @@ void main() {
       isTrue,
       reason: 'the first Tab lands on the first radio',
     );
+
+    // A radio group is one Tab stop (the unselected radio is reached with the
+    // arrow keys), so a second Tab finds no other stop in the group: the text
+    // of the first choice is not one, and focus wraps back to the radio.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      inRadio(0),
+      isTrue,
+      reason: 'the text of the first choice is not a second Tab stop',
+    );
+    expect(inRadio(1), isFalse, reason: 'the group is one Tab stop');
   });
 }

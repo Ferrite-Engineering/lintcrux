@@ -239,6 +239,22 @@ void main() {
     expect(find.text('Custom'), findsNothing);
   });
 
+  testWidgets('the preset description is shown in full, not cut to a line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(wrap(await freshPrefs()));
+    await tester.pumpAndSettle();
+
+    final text = tester.widget<Text>(
+      find.text(
+        'Load a complete set of key bindings. You can still customize '
+        'individual shortcuts afterward.',
+      ),
+    );
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNot(TextOverflow.ellipsis));
+  });
+
   testWidgets('preset dropdown shows Custom after a hand edit', (tester) async {
     await tester.pumpWidget(wrap(await freshPrefs()));
     await tester.pumpAndSettle();
