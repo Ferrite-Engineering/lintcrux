@@ -70,6 +70,15 @@ class _AutoReloadHostState extends ConsumerState<AutoReloadHost> {
         } else {
           _hidePrompt();
         }
+      })
+      // A run the banner did not start (toolbar, menu) reads the sources the
+      // change is about, so it settles the pending change: clearing the flag
+      // closes the banner, and Re-run cannot start a second run. Re-run's own
+      // path clears the flag before it runs.
+      ..listen<bool>(lintRunProvider.select((s) => s.isRunning), (was, now) {
+        if (now && !(was ?? false) && ref.read(pendingReloadProvider)) {
+          ref.read(pendingReloadProvider.notifier).markPending(pending: false);
+        }
       });
     return widget.child;
   }

@@ -152,6 +152,25 @@ void main() {
     expect(svlintIn(store).ruleId, 'svlint/parse_error');
   });
 
+  test(
+    'a cancel that lands while the cache key is built starts no engine',
+    () async {
+      final store = InMemoryViolationStore();
+      final runner = ParallelEngineRunner(store, cache: _MemoryCache());
+      addTearDown(runner.dispose);
+      final slang = RecordedEngine('slang', hang: true);
+      // The run reaches its first await (the cache key) synchronously, so this
+      // cancel finds no process to kill: the runner itself must not start one.
+      final done = runner.runAll(<EngineRunPair>[
+        pair(slang, 'inside_generate_if'),
+      ]);
+      runner.cancel();
+      await done.timeout(const Duration(seconds: 10));
+      expect(slang.requests, isEmpty);
+      expect(runner.statusFor('slang')!.phase, EngineRunPhase.cancelled);
+    },
+  );
+
   test('a severity override on the note applies to it', () async {
     final store = InMemoryViolationStore();
     final runner = ParallelEngineRunner(
