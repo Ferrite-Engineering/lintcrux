@@ -928,9 +928,26 @@ void main() {
           expect(lines, containsAll(const {12, 13}));
           // Lines 10 and 11 declare `n1` and `n2`, the loop's wires.
           expect(const {10, 11, 12, 13}.containsAll(lines), isTrue);
-          final latch = only(violations, 'yosys/latch-inferred');
-          expect(latch.location.file, rtl);
-          expect(latch.location.line, 15);
+          // `check -assert` runs with `-q`, so a latch reaches the engine only
+          // when this Yosys prints its inference as a warning (0.70 does;
+          // 0.52, which Ubuntu 26.04 ships, logs it as plain text that
+          // `-q` hides). Asked of Yosys itself, so the test follows
+          // the binary on PATH, not a version number. With no warning there is
+          // no finding, and the test says so rather than passing silently.
+          final latches = violations.where(
+            (v) => v.ruleId == 'yosys/latch-inferred',
+          );
+          if (await _yosysWarnsOnLatch(rtl)) {
+            final latch = latches.single;
+            expect(latch.location.file, rtl);
+            expect(latch.location.line, 15);
+          } else {
+            expect(
+              latches,
+              isEmpty,
+              reason: 'this Yosys does not warn on a latch under -q',
+            );
+          }
         },
         skip: _yosysOnPath() ? false : 'yosys not on PATH',
       );
@@ -1071,6 +1088,17 @@ void main() {
       skip: _yosysOnPath() ? false : 'yosys not on PATH',
     );
   });
+}
+
+/// Whether the Yosys on PATH prints `Latch inferred` as a warning for [rtl]
+/// under `-q`, the way the check engine runs it.
+Future<bool> _yosysWarnsOnLatch(String rtl) async {
+  final r = await Process.run('yosys', [
+    '-q',
+    '-p',
+    'read_verilog "$rtl"; proc',
+  ]);
+  return '${r.stdout}${r.stderr}'.contains('Warning: Latch inferred');
 }
 
 bool _yosysOnPath() {
