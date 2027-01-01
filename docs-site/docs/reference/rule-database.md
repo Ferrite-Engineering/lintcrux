@@ -13,15 +13,18 @@ shows the engine's own message; it just has no tags or link.
 
 | File | Rules | Source of the ids |
 | --- | --- | --- |
-| `verilator.json` | 123 | Verilator warning codes, checked against 5.050 |
+| `verilator.json` | 124 | Verilator warning codes, checked against 5.050 |
 | `verible.json` | 61 | `verible-verilog-lint --generate_markdown` |
 | `slang.json` | 246 | slang 11.0 `-W` warning names |
 | `svlint.json` | 160 | `svlint --example` on 0.9.5, and from 2.1 `parse-limitation`, LintCrux's own note for a file svlint could not parse and another engine did. See [Svlint parse limitations](../projects-and-engines.md#svlint-parse-limitation) |
 | `ghdl.json` | 38 | `ghdl help-warnings` on 6.0.0 and 5.1.1 |
 | `yosys.json` | 17 | LintCrux's own ids: Yosys does not name its checks. From 1.2 this includes `frontend-failed` and `check-not-run`, which report a run that stopped before the check pass, and `unknown-port`, `unknown-parameter`, `module-not-found`, `bad-parameter-value` and `module-redefinition` for the design errors that stop it |
-| `cdc.json` | 10 | First-party CDC rules: every id the CDC engine emits |
-| `constraints.json` | 14 | From 1.2: first-party constraint rules, every id the `constraints` engine emits (four more from 2.1 for SDC and XDC). See [Pin constraints](../pin-constraints.md) |
+| `cdc.json` | 15 | First-party CDC rules: every id the CDC engine emits (five more from 2.1) |
+| `constraints.json` | 21 | From 1.2: first-party constraint rules, every id the `constraints` engine emits for pin files (`.pcf`, `.lpf`, `.cst`, and from 2.1 `.ccf`), with eleven more from 2.1 for SDC and XDC timing files, each checked against the elaborated design. See [Pin constraints](../pin-constraints.md) |
 | `checkrtl.json` | 51 | From 2.1: the 45 rules of the checkrtl plugin, with their severities, from the rule table of its [docs/rules.md](https://github.com/chipsalliance/uhdm2rtlil/blob/8c22b051c01ec2b2c998ef508f7d88abe91a363b/src/plugins/checkrtl/docs/rules.md#rules) at commit `8c22b051`, each linking to that table; and LintCrux's own six: `summary`, `elaboration-failed`, `unsupported-sources` and `bad-option`, which report the run itself, `reviewed-crossing`, a crossing checkrtl waived, and `intent-not-passed` (Pro), a `cdc.yaml` rule that could not be passed to checkrtl. See [checkrtl](../projects-and-engines.md#checkrtl) |
+| `netlist.json` | 13 | From 2.1: first-party netlist rules over the netlist Yosys elaborates, every id the `netlist` engine emits; all off until the project turns them on under `perEngineOptions.netlist.rules`. See [Netlist rules](../netlist-rules.md) |
+| `liberty.json` | 13 | From 2.1: first-party Liberty rules, every id LintCrux's own checks of Liberty (`.lib`) libraries emit, each file on its own and each library's corners against the first. See [Liberty libraries](../liberty.md) |
+| `gatelevel.json` | 6 | From 2.1: first-party gate-level rules, every id the gate-level netlist check emits against the run's Liberty cells. See [Gate-level netlists](../gate-level.md) |
 
 The database is community-extensible: pull requests adding or
 correcting rule metadata are welcome. `lib/data/rule_aliases.json`
