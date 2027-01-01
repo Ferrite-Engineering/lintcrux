@@ -603,7 +603,7 @@
   "@engineConfigRuleStrobeFromLogicHelp": {
     "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
   },
-  "engineConfigRuleEnableFromLogicHelp": "ロジックで駆動され、多数のレジスタのイネーブルになっているネットを、名前に関係なくそれぞれ報告します。フリップフロップと入力だけを組み合わせた使用箇所のロジック (tick がフリップフロップから来る場合の tick & run など) は報告しません。",
+  "engineConfigRuleEnableFromLogicHelp": "ロジックで駆動され、多数のレジスタのイネーブルになっているネットを、名前に関係なくそれぞれ報告します。カウンタ tick (カウンタを定数と比較するロジック) は 2 レジスタから報告します。フリップフロップと入力だけを組み合わせた使用箇所のロジック (tick がフリップフロップから来る場合の tick & run など) は報告しません。",
   "@engineConfigRuleEnableFromLogicHelp": {
     "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
   },
@@ -623,7 +623,7 @@
   "@engineConfigEnableFanOutLabel": {
     "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
   },
-  "engineConfigEnableFanOutHelp": "ロジックで駆動されるネットがこの数以上のレジスタのイネーブルである場合に、enable-from-logic が報告します。空欄の場合は既定値の {threshold} を使います。",
+  "engineConfigEnableFanOutHelp": "ロジックで駆動されるネットがこの数以上のレジスタのイネーブルである場合に、enable-from-logic が報告します。カウンタ tick はこの値に関係なく 2 レジスタから報告します。空欄の場合は既定値の {threshold} を使います。",
   "@engineConfigEnableFanOutHelp": {
     "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
     "placeholders": {

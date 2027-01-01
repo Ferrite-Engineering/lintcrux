@@ -832,15 +832,23 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
       final subject = named == null
           ? 'A net the design does not name, driven by $driver,'
           : '$named, driven by $driver,';
-      message =
+      const shared =
+          'A shared enable from logic puts that logic in the path of every '
+          'flip-flop it enables; a flop does not (compute it one cycle '
+          'early).';
+      final enablesWhat =
           '$subject is the enable of '
           '${_count(finding.registers, 'register')} '
-          '(${_count(finding.flipFlops, 'flip-flop')})$instances, at or '
-          'above the fan-out threshold of $threshold. A shared enable from '
-          'logic puts that logic in the path of every flip-flop it enables; '
-          'a flop does not (compute it one cycle early). $fanOut If this '
-          'enable is logic by design, such as a stall or a handshake, raise '
-          'perEngineOptions.netlist.${NetlistRules.enableFanOutOption}.';
+          '(${_count(finding.flipFlops, 'flip-flop')})$instances';
+      message = finding.counterTick
+          ? '$enablesWhat, and its logic compares a counter with a constant: '
+                'a counter tick, reported from '
+                '${_count(EnableFromLogicRule.counterTickThreshold, 'register')} '
+                'whatever the fan-out threshold. $shared $fanOut'
+          : '$enablesWhat, at or above the fan-out threshold of $threshold. '
+                '$shared $fanOut If this enable is logic by design, such as a '
+                'stall or a handshake, raise '
+                'perEngineOptions.netlist.${NetlistRules.enableFanOutOption}.';
     } else {
       message =
           '$named is driven by $driver$instances, not a flop. A tick, strobe '
@@ -869,6 +877,8 @@ class NetlistEngine implements LintEngine, SynthesizingEngine {
         'enable_flip_flops': finding.flipFlops,
         'instances': finding.instances,
         'threshold': ?threshold,
+        if (finding.rule == NetlistRules.enableFromLogic)
+          'counter_tick': finding.counterTick,
       },
     );
   }

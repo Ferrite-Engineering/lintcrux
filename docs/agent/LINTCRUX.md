@@ -254,8 +254,12 @@ a flop, a constant or an input; `netlist/enable-from-logic` reports a net
 driven by logic that is the enable of at least
 `perEngineOptions.netlist.enableFanOut` registers (4 by default), whatever
 its name, unless it only combines flops, constants and inputs (`tick_q & run`
-at the point of use). Each sits at the driving cell's line and gives the driver and the
-fan-out in `raw` (`driver`, `fan_out`, `enable_registers`). Neither says the
+at the point of use). A counter tick, a compare of a counter (a register that
+steps itself by a constant) with a constant, alone or ANDed with flops and
+inputs (`run & (cnt == 7)`), is reported from 2 registers whatever
+`enableFanOut` says; `raw.counter_tick` is true for it. Each sits at the
+driving cell's line and gives the driver and the fan-out in `raw` (`driver`,
+`fan_out`, `enable_registers`). Neither says the
 design fails timing; each says where a flop would take logic out of a shared
 path. A setting an enabled rule cannot use is `netlist/invalid-option`, an
 analysis failure.

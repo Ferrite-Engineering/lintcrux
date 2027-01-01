@@ -527,18 +527,24 @@ void main() {
   group('netlist/strobe-from-logic and netlist/enable-from-logic', () {
     late String strobeSv;
     late String fanoutSv;
+    late String decodeSv;
     final strobeJson = File(
       p.join(_strobeFixture, 'strobe.flat.json'),
     ).readAsStringSync();
     final fanoutJson = File(
       p.join(_strobeFixture, 'fanout.flat.json'),
     ).readAsStringSync();
+    final decodeJson = File(
+      p.join(_strobeFixture, 'decode.flat.json'),
+    ).readAsStringSync();
 
     setUp(() {
       strobeSv = p.join(root, 'strobe.sv');
       fanoutSv = p.join(root, 'fanout.sv');
+      decodeSv = p.join(root, 'decode.sv');
       File(p.join(_strobeFixture, 'strobe.sv')).copySync(strobeSv);
       File(p.join(_strobeFixture, 'fanout.sv')).copySync(fanoutSv);
+      File(p.join(_strobeFixture, 'decode.sv')).copySync(decodeSv);
     });
 
     test('the issue example in name mode is exactly one warning, on '
@@ -613,12 +619,12 @@ void main() {
       expect(violations, isEmpty);
     });
 
-    test('structural mode at the default threshold reports the compare that '
-        'is the enable of four registers', () async {
+    test('structural mode at the default threshold reports the state decode '
+        'that is the enable of five registers', () async {
       final violations = await run(
-        _FakeYosys(json: fanoutJson),
+        _FakeYosys(json: decodeJson),
         request(
-          sources: <String>[fanoutSv],
+          sources: <String>[decodeSv],
           options: const <String, Object?>{
             'rules': <String>['enable-from-logic'],
           },
@@ -627,34 +633,66 @@ void main() {
       expect(violations, hasLength(1));
       final v = violations.single;
       expect(v.ruleId, 'netlist/enable-from-logic');
-      expect(v.location.file, fanoutSv);
-      expect(v.location.line, 34);
+      expect(v.location.file, decodeSv);
+      expect(v.location.line, 20);
       expect(
         v.message,
         startsWith(
           r'A net the design does not name, driven by a compare (`$eq`), is '
-          'the enable of 4 registers (32 flip-flops), at or above the fan-out '
+          'the enable of 5 registers (40 flip-flops), at or above the fan-out '
           'threshold of 4.',
         ),
       );
       expect(v.message, contains('enableFanOut'));
+      expect(v.message, isNot(contains('—')), reason: 'no em dashes');
       expect(v.raw['threshold'], 4);
-      expect(v.raw['enable_registers'], 4);
+      expect(v.raw['enable_registers'], 5);
+      expect(v.raw['counter_tick'], isFalse);
       expect(v.raw.containsKey('signal'), isFalse);
     });
 
-    test('the project threshold is used: at five it is silent', () async {
+    test('the project threshold is used: at six the state decode is '
+        'silent', () async {
+      final violations = await run(
+        _FakeYosys(json: decodeJson),
+        request(
+          sources: <String>[decodeSv],
+          options: const <String, Object?>{
+            'rules': <String>['enable-from-logic'],
+            'enableFanOut': 6,
+          },
+        ),
+      );
+      expect(violations, isEmpty);
+    });
+
+    test('a counter tick is reported whatever the project threshold, and '
+        'says so', () async {
       final violations = await run(
         _FakeYosys(json: fanoutJson),
         request(
           sources: <String>[fanoutSv],
           options: const <String, Object?>{
             'rules': <String>['enable-from-logic'],
-            'enableFanOut': 5,
+            'enableFanOut': 8,
           },
         ),
       );
-      expect(violations, isEmpty);
+      expect(violations.map((v) => v.location.line), <int>[34, 41]);
+      final v = violations.last;
+      expect(
+        v.message,
+        startsWith(
+          r'A net the design does not name, driven by a compare (`$eq`), is '
+          'the enable of 3 registers (24 flip-flops), and its logic compares '
+          'a counter with a constant: a counter tick, reported from 2 '
+          'registers whatever the fan-out threshold.',
+        ),
+      );
+      expect(v.message, isNot(contains('enableFanOut')));
+      expect(v.message, isNot(contains('—')), reason: 'no em dashes');
+      expect(v.raw['counter_tick'], isTrue);
+      expect(v.raw['threshold'], 8);
     });
 
     test('both rules read one flattened netlist from one Yosys run', () async {

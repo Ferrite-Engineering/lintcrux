@@ -62,37 +62,48 @@ void main() {
         isEmpty,
       );
     });
+
+    test('tick_bad is a counter tick, but one register is below the two a '
+        'counter tick needs: silent at every threshold down to 2', () {
+      for (var n = 2; n <= 8; n++) {
+        expect(
+          EnableFromLogicRule.findings(scan, n),
+          isEmpty,
+          reason: 'threshold $n',
+        );
+      }
+    });
   });
 
   group('structural mode (fanout.sv)', () {
     final scan = _scan('fanout');
 
-    test('an unnamed compare that is the enable of four registers is '
-        'reported at a threshold of four', () {
+    test('an unnamed compare of the counter that is the enable of four '
+        'registers is reported at a threshold of four, as a counter tick', () {
       final findings = EnableFromLogicRule.findings(scan, 4);
-      expect(findings, hasLength(1));
-      final f = findings.single;
+      final f = findings.firstWhere((f) => f.span?.line == 34);
       expect(f.rule, NetlistRules.enableFromLogic);
       expect(f.signal, isNull, reason: 'the design never named it');
       expect(f.driverType, r'$eq');
-      // `if (cnt == 4'd9)` on line 34, the enable of r0..r3.
-      expect(f.span?.line, 34);
+      // `if (cnt == 4'd9)` on line 34, the enable of r0..r3; `cnt` steps
+      // itself (line 30).
       expect(f.registers, 4);
       expect(f.flipFlops, 32);
       expect(f.fanOut, 4);
+      expect(f.counterTick, isTrue);
     });
 
-    test('the same at five, one register short, is silent', () {
-      expect(EnableFromLogicRule.findings(scan, 5), isEmpty);
-    });
-
-    test('at three the compare with three registers is reported too, and '
-        'the flop and the input still are not', () {
-      final findings = EnableFromLogicRule.findings(scan, 3);
-      expect(
-        {for (final f in findings) f.span?.line: f.registers},
-        <int, int>{34: 4, 41: 3},
-      );
+    test('the compare of the counter with three registers is a counter tick '
+        'too: reported at four, and at every threshold up to eight', () {
+      for (var n = 2; n <= 8; n++) {
+        final findings = EnableFromLogicRule.findings(scan, n);
+        expect(
+          {for (final f in findings) f.span?.line: f.registers},
+          <int, int>{34: 4, 41: 3},
+          reason: 'threshold $n',
+        );
+        expect(findings.every((f) => f.counterTick), isTrue);
+      }
     });
 
     test('a flop-driven enable of eight registers is silent at every '
@@ -108,15 +119,22 @@ void main() {
       }
     });
 
-    test('the default threshold is four', () {
+    test('the default threshold is four, and a counter tick is reported '
+        'from two registers', () {
       expect(EnableFromLogicRule.defaultThreshold, 4);
+      expect(EnableFromLogicRule.counterTickThreshold, 2);
       expect(
         EnableFromLogicRule.findings(
           scan,
           EnableFromLogicRule.defaultThreshold,
         ).map((f) => f.span?.line),
-        <int?>[34],
+        <int?>[34, 41],
       );
+    });
+
+    test('the counter test finds `cnt` and only `cnt`', () {
+      final cnt = scan.nets.singleWhere((n) => n.name == 'cnt').bits.toSet();
+      expect(EnableDrivers.counterBits(scan), cnt);
     });
 
     test(
@@ -144,6 +162,7 @@ void main() {
       expect(f.driverType, r'$and');
       expect(f.registers, 4);
       expect(f.signal, isNull);
+      expect(f.counterTick, isTrue, reason: '`cnt` steps itself (line 22)');
     });
 
     test('the point-of-use enables are silent at every threshold', () {
@@ -160,6 +179,300 @@ void main() {
 
     test('name mode passes tick_ok, a flop, and names nothing else', () {
       expect(StrobeFromLogicRule.findings(scan, _defaults), isEmpty);
+    });
+  });
+
+  group('counter ticks (tick.sv)', () {
+    final scan = _scan('tick');
+
+    test('at the default threshold exactly the three counter ticks are '
+        'reported, each over two registers', () {
+      final findings = EnableFromLogicRule.findings(
+        scan,
+        EnableFromLogicRule.defaultThreshold,
+      );
+      // Line 30 `cnt == 4'd4`, line 35 `run & (cnt == 4'd7)`, line 40
+      // `down == 4'd0` (written by Yosys as `$logic_not`).
+      expect(
+        {for (final f in findings) f.span?.line: f.driverType},
+        <int, String>{30: r'$eq', 35: r'$and', 40: r'$logic_not'},
+      );
+      expect(findings.every((f) => f.counterTick), isTrue);
+      expect(findings.every((f) => f.registers == 2), isTrue);
+    });
+
+    test('at a threshold of two the other four enables are reported as '
+        'plain logic, not as ticks', () {
+      final findings = EnableFromLogicRule.findings(scan, 2);
+      expect(
+        {for (final f in findings) f.span?.line: f.counterTick},
+        <int, bool>{
+          30: true,
+          35: true,
+          40: true,
+          45: false, // `cnt == limit`: an input, not a constant
+          50: false, // `nxt == 4'd5`: `nxt` is `held` plus one
+          55: false, // `(cnt == 4'd2) | run`: an OR, not an AND
+          68: false, // `(mode == 2'd1) & (cnt == 4'd6)`: a state decode
+        },
+      );
+    });
+
+    test('the counter test finds `cnt` and `down`, not `held`, `nxt` or '
+        '`mode`', () {
+      Set<int> bits(String name) =>
+          scan.nets.singleWhere((n) => n.name == name).bits.toSet();
+      expect(EnableDrivers.counterBits(scan), <int>{
+        ...bits('cnt'),
+        ...bits('down'),
+      });
+    });
+
+    test('with no counter tick the rule is as before: nothing at three', () {
+      expect(
+        EnableFromLogicRule.findings(
+          scan,
+          3,
+          counterTick: (_, _, _) => false,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('a state decode (decode.sv)', () {
+    final scan = _scan('decode');
+
+    test('is the enable of five registers: reported at four and at five, '
+        'silent at six, and never a counter tick', () {
+      for (final n in <int>[4, 5]) {
+        final findings = EnableFromLogicRule.findings(scan, n);
+        expect(findings, hasLength(1), reason: 'threshold $n');
+        final f = findings.single;
+        // `if (state == S_LOAD)` on line 20, the enable of r0..r4.
+        expect(f.span?.line, 20);
+        expect(f.driverType, r'$eq');
+        expect(f.registers, 5);
+        expect(f.counterTick, isFalse);
+      }
+      expect(EnableFromLogicRule.findings(scan, 6), isEmpty);
+    });
+
+    test('the state register is loaded with constants: no counter', () {
+      expect(EnableDrivers.counterBits(scan), isEmpty);
+    });
+  });
+
+  group('the counter test, on netlists written by hand', () {
+    // Yosys JSON in the format write_json uses: `c` is a flip-flop whose Q
+    // is bits 10 and 11 and whose D is bits 20 and 21; `a` and `b` are a
+    // 2-bit and a 1-bit input (bits 3, 4 and 5). [cells] drive bits 20, 21.
+    EnableNetlistScan scan(String cells, {String? flop}) =>
+        const EnableNetlistReader().readString('''
+{"modules": {"m": {
+  "attributes": {"top": "1"},
+  "ports": {"clk": {"direction": "input", "bits": [2]},
+            "a": {"direction": "input", "bits": [3, 4]},
+            "b": {"direction": "input", "bits": [5]}},
+  "cells": {
+    ${flop ?? r'''
+    "c": {"type": "$dff",
+          "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+          "connections": {"CLK": [2], "D": [20, 21], "Q": [10, 11]}},'''}
+    $cells
+  },
+  "netnames": {}
+}}}''');
+    String cell(
+      String name,
+      String type,
+      Map<String, List<Object>> ins,
+      List<int> y,
+    ) {
+      final dirs = [for (final k in ins.keys) '"$k": "input"', '"Y": "output"'];
+      final pins = [
+        for (final MapEntry(:key, :value) in ins.entries) '"$key": $value',
+        '"Y": $y',
+      ];
+      return '"$name": {"type": "$type", '
+          '"port_directions": {${dirs.join(', ')}}, '
+          '"connections": {${pins.join(', ')}}}';
+    }
+
+    const one = <Object>['"1"', '"0"'];
+    final cases = <String, (String, String?, bool)>{
+      'its Q plus a constant': (
+        cell(
+          's',
+          r'$add',
+          {
+            'A': [10, 11],
+            'B': one,
+          },
+          [20, 21],
+        ),
+        null,
+        true,
+      ),
+      'a constant plus its Q': (
+        cell(
+          's',
+          r'$add',
+          {
+            'A': one,
+            'B': [10, 11],
+          },
+          [20, 21],
+        ),
+        null,
+        true,
+      ),
+      'its Q minus a constant': (
+        cell(
+          's',
+          r'$sub',
+          {
+            'A': [10, 11],
+            'B': one,
+          },
+          [20, 21],
+        ),
+        null,
+        true,
+      ),
+      'a constant minus its Q': (
+        cell(
+          's',
+          r'$sub',
+          {
+            'A': one,
+            'B': [10, 11],
+          },
+          [20, 21],
+        ),
+        null,
+        false,
+      ),
+      'its Q plus an input': (
+        cell(
+          's',
+          r'$add',
+          {
+            'A': [10, 11],
+            'B': [3, 4],
+          },
+          [20, 21],
+        ),
+        null,
+        false,
+      ),
+      'an input plus a constant': (
+        cell(
+          's',
+          r'$add',
+          {
+            'A': [3, 4],
+            'B': one,
+          },
+          [20, 21],
+        ),
+        null,
+        false,
+      ),
+      r'its Q plus a constant, through a $pmux and a $mux': (
+        '${cell('s', r'$add', {
+              'A': [10, 11],
+              'B': one,
+            }, [30, 31])}, '
+            '${cell('m', r'$mux', {
+              'A': [30, 31],
+              'B': <Object>['"0"', '"0"'],
+              'S': [5],
+            }, [32, 33])}, '
+            '${cell('p', r'$pmux', {
+              'A': [3, 4],
+              'B': [32, 33],
+              'S': [5],
+            }, [20, 21])}',
+        null,
+        true,
+      ),
+      r'its Q, through a $pos, plus a constant': (
+        '${cell('w', r'$pos', {
+              'A': [10, 11],
+            }, [30, 31])}, '
+            '${cell('s', r'$add', {
+              'A': [30, 31],
+              'B': one,
+            }, [20, 21])}',
+        null,
+        true,
+      ),
+      'a register split in two, each half its bits of one adder': (
+        cell(
+          's',
+          r'$add',
+          {
+            'A': [10, 11],
+            'B': one,
+          },
+          [20, 21],
+        ),
+        r'''
+    "c0": {"type": "$dff",
+           "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+           "connections": {"CLK": [2], "D": [20], "Q": [10]}},
+    "c1": {"type": "$dff",
+           "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+           "connections": {"CLK": [2], "D": [21], "Q": [11]}},''',
+        true,
+      ),
+    };
+    for (final MapEntry(key: what, value: (cells, flop, counts))
+        in cases.entries) {
+      test('a register loaded with $what ${counts ? 'is' : 'is not'} a '
+          'counter', () {
+        expect(
+          EnableDrivers.counterBits(scan(cells, flop: flop)),
+          counts ? <int>{10, 11} : isEmpty,
+        );
+      });
+    }
+
+    test('a counter compared through a wire with a constant is a counter '
+        'compare; compared with an input, or only partly a counter, it is '
+        'not', () {
+      final s = scan(
+        '${cell('s', r'$add', {
+          'A': [10, 11],
+          'B': one,
+        }, [20, 21])}, '
+        '${cell('w', r'$pos', {
+          'A': [10],
+        }, [40])}, '
+        '${cell('k', r'$eq', {
+          'A': [40, 11],
+          'B': one,
+        }, [41])}, '
+        '${cell('i', r'$eq', {
+          'A': [10, 11],
+          'B': [3, 4],
+        }, [42])}, '
+        '${cell('h', r'$eq', {
+          'A': [10, 5],
+          'B': one,
+        }, [43])}, '
+        '${cell('z', r'$reduce_or', {
+          'A': [10, 11],
+        }, [44])}',
+      );
+      final counters = EnableDrivers.counterBits(s);
+      bool compares(int bit) =>
+          EnableDrivers.isCounterCompare(s, s.driverOf[bit]!, counters);
+      expect(compares(41), isTrue);
+      expect(compares(42), isFalse);
+      expect(compares(43), isFalse);
+      expect(compares(44), isTrue);
     });
   });
 
@@ -246,6 +559,7 @@ void main() {
       expect(findings.single.signal, 'tick');
       expect(findings.single.instances, 2);
       expect(findings.single.registers, 4);
+      expect(findings.single.counterTick, isTrue);
     });
 
     test(
