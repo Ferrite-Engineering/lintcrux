@@ -85,7 +85,7 @@ You can also point the headless binary directly at loose files with `lintcrux fo
 
 ## Per-engine configuration {#per-engine}
 
-LintCrux registers seven engines. Six run a real tool as a subprocess and normalize its output; the seventh, CDC, is LintCrux's own analysis over a Yosys-elaborated netlist.
+LintCrux registers twelve engines. Six run a real tool as a subprocess and normalize its output; `checkrtl` runs a Yosys plugin; the other five, `cdc`, `constraints`, `netlist`, `liberty` and `gatelevel`, are LintCrux's own analyses. The table lists the engines configured here; the others are described [below](#binaries) and on their own pages.
 
 | Engine id | Tool and invocation | Languages | Options in `perEngineOptions` |
 |---|---|---|---|
@@ -109,6 +109,20 @@ From LintCrux 1.2, the `yosys` engine reads SystemVerilog sources with yosys-sla
 When Yosys cannot read the sources, LintCrux reports one `yosys/frontend-failed` finding instead of the parser error. That covers a source or include file Yosys could not open, a syntax error the built-in reader gave up on, and a construct the reader (or yosys-slang) does not support. The finding names where Yosys stopped, says that the check pass (logic loops, multiple drivers, latches) did not run, and, when the built-in reader stopped on SystemVerilog, says how to select a Yosys with yosys-slang. The design was not checked, so the headless binary exits `3`.
 
 When Yosys stops on an error in the design instead, the error is reported as a finding, with a `yosys/check-not-run` note saying the check pass did not run. Most of these come from `hierarchy -check`: a module that is not part of the design (`yosys/unknown-module`), a port or parameter the instantiated module does not have (`yosys/unknown-port`, `yosys/unknown-parameter`), a top module that does not exist (`yosys/module-not-found`), or a [`--param`](cli/invocation.md) value Yosys cannot decode (`yosys/bad-parameter-value`). A module defined twice (`yosys/module-redefinition`) and the design errors yosys-slang reports, such as an unknown module, are reported the same way. These are ordinary findings: the run is gated by `--exit-code` and `--fail-on-new-violations` as usual, and its export is written.
+
+### Where Yosys findings are located {#yosys-locations}
+
+From LintCrux 2.1, a logic loop (`yosys/logic-loop`) is reported at the source line of the first cell on the loop, with the loop's other cells and wires as related locations, and a latch (`yosys/latch-inferred`) at the `always` block that infers it. LintCrux 2.0 reported both at line 1 of a placeholder file, `<yosys>` or `<module:NAME>`; only a finding Yosys names no source for still goes there.
+
+The Yosys check also asks Yosys to warn about every latch it infers. A Yosys that logs latches as plain text (0.52, the Ubuntu package) showed none of them to LintCrux 2.0, so a design with a latch looked clean; it now reports them like any other Yosys. On such a Yosys a latch is a new finding against a baseline set with 2.0.
+
+The line `ERROR: Found N problems in 'check -assert'.` that ends a run with findings is reported as `yosys/check-summary`, a note, whatever Yosys labels it, because it counts findings reported on their own lines. LintCrux 2.0 reported it as `yosys/found-problems-in-check` at error severity, so a design with one logic loop had two errors.
+
+What you recorded against the 2.0 locations still applies:
+
+- **Baselines**: a baseline set with 2.0 still holds a moved loop, latch or check summary, so `--fail-on-new-violations` does not report them as new. The next baseline you set stores the new locations.
+- **Bookmarks**: a bookmark made in 2.0 on one of these findings shows on it at its new line, and after a run it moves to that line.
+- **Managed waivers** <span class="tier tier-pro">Pro</span>: a waiver recorded at `<yosys>` or `<module:NAME>` still matches the finding at its new line, and Waiver Review offers to move it there; a waiver written against `yosys/found-problems-in-check` matches `yosys/check-summary` through the rule-alias table. See [Matching scope](waivers.md#matching).
 
 ### Which engines run {#which-engines}
 
@@ -163,7 +177,9 @@ From LintCrux 1.2 there is an eighth engine, `constraints`, which checks FPGA pi
 
 From LintCrux 2.1 there is a ninth engine, `checkrtl`: see [checkrtl](#checkrtl) below. It is a Yosys plugin rather than a program, so its row in `Settings → Engines` names a plugin file, and it is off until you set one.
 
-From LintCrux 2.1 there is a ninth, `netlist`: LintCrux's own rules over the netlist Yosys elaborates: `netlist/initial-value`, `netlist/unreset-control`, `netlist/strobe-from-logic`, `netlist/enable-from-logic`, `netlist/iob-flop` and `netlist/sync-in-srl`, the last of which also synthesizes the design for the project's target family and is allowed more time for it (see [Netlist rules](netlist-rules.md#sync-in-srl)). Every netlist rule is off until the project turns it on with one line, `"perEngineOptions": {"netlist": {"rules": ["initial-value"]}}`, or with its switch under `Settings → Engines → Rules off by default`. With no rule on, the engine does not run at all; with one on, it runs whether or not `enabledEngineIds` names it. It uses the same `yosys` as CDC. See [Netlist rules](netlist-rules.md).
+From LintCrux 2.1 there is a tenth, `netlist`: LintCrux's own rules over the netlist Yosys elaborates: `netlist/initial-value`, `netlist/unreset-control`, `netlist/strobe-from-logic`, `netlist/enable-from-logic`, `netlist/iob-flop` and `netlist/sync-in-srl`, the last of which also synthesizes the design for the project's target family and is allowed more time for it (see [Netlist rules](netlist-rules.md#sync-in-srl)). Every netlist rule is off until the project turns it on with one line, `"perEngineOptions": {"netlist": {"rules": ["initial-value"]}}`, or with its switch under `Settings → Engines → Rules off by default`. With no rule on, the engine does not run at all; with one on, it runs whether or not `enabledEngineIds` names it. It uses the same `yosys` as CDC. See [Netlist rules](netlist-rules.md).
+
+From LintCrux 2.1 there are two more, and both run only when the run names Liberty files. The eleventh, `liberty`, checks the Liberty libraries themselves, each file and the corners of each library against each other, and starts no program (see [Liberty libraries](liberty.md)). The twelfth, `gatelevel`, checks a gate-level netlist against the run's Liberty cells, reading it with the same `yosys` as CDC (see [Gate-level netlists](gate-level.md)).
 
 The desktop app lists each engine's run status (Pending, Running, Completed, Failed, Binary not available, Canceled) in the **Details** pane while no violation is selected; one engine being unavailable does not stop the others. The headless binary is stricter: a missing engine fails the run unless you pass `--allow-missing-engines`: see [Missing engines](cli/invocation.md#missing-engines).
 
@@ -176,7 +192,7 @@ From LintCrux 1.2 those three engines are allowed time in proportion to the size
 `Settings → Engines → Yosys time limit` changes it for the next run: **Automatic** (the default), **Extended** (four times the automatic time) or **No limit** (the three engines run until they finish or you choose **Cancel Run**). In the headless binary, `--engine-timeout` names one limit for every engine and replaces the automatic one; see [Invocation](cli/invocation.md).
 
 !!! note "Every engine ships rule metadata"
-    All seven engines have entries in the bundled rule database: 646 rules with default severity, tags and documentation links, browsable from the **Rules** tab in the left dock. Where that metadata came from differs per engine: the Verilator, Verible, Slang and GHDL ids are checked against real releases; Svlint's 159 rules are enumerated from the binary itself; CDC's are LintCrux's own; and Yosys' come from LintCrux's message-pattern table, because Yosys does not name its checks. See the [rule database reference](reference/rule-database.md). From 1.2 an eighth engine, `constraints`, adds ten first-party rules and the other engines gain a few, 664 in all (see below). From 2.1 a ninth engine, `netlist`, adds thirteen first-party rules (see [Netlist rules](netlist-rules.md)), and Svlint's list also holds `parse-limitation`, the note described under [Svlint parse limitations](#svlint-parse-limitation).
+    Every engine has entries in the bundled rule database. The seven engines of LintCrux 1.1 had 646 rules with default severity, tags and documentation links, browsable from the **Rules** tab in the left dock. Where that metadata came from differs per engine: the Verilator, Verible, Slang and GHDL ids are checked against real releases; Svlint's 159 rules are enumerated from the binary itself; CDC's are LintCrux's own; and Yosys' come from LintCrux's message-pattern table, because Yosys does not name its checks. See the [rule database reference](reference/rule-database.md). From 1.2 an eighth engine, `constraints`, adds ten first-party rules and the other engines gain a few, 664 in all (see below). From 2.1 `netlist` adds thirteen first-party rules (see [Netlist rules](netlist-rules.md)), `checkrtl`, `liberty` and `gatelevel` bring their own, and Svlint's list also holds `parse-limitation`, the note described under [Svlint parse limitations](#svlint-parse-limitation).
 
 ### checkrtl {#checkrtl}
 

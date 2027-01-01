@@ -3,7 +3,7 @@
 LintCrux lints Verilog, SystemVerilog and VHDL with the engines a project
 configures (Verilator, Verible, Slang, Yosys, GHDL, svlint, from 2.1 the
 checkrtl Yosys plugin, and LintCrux's own structural CDC and pin-constraint
-checks) and answers over the Model Context
+checks, with netlist, Liberty and gate-level checks from 2.1) and answers over the Model Context
 Protocol (MCP), so a coding agent can lint a design instead of guessing whether
 it is clean. Every answer is also a command, with the same output.
 

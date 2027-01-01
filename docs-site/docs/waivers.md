@@ -42,11 +42,13 @@ A waiver matches a violation when all of these hold:
 - **Lines**, if the waiver has a line range, the violation's line falls inside it; a waiver without one covers the whole file.
 - **Not expired**: the waiver has no expiry date, or it has not passed.
 
+One exception to **File** and **Lines**, from LintCrux 2.1: Yosys logic loops (`yosys/logic-loop`) and latches (`yosys/latch-inferred`) now sit at their source lines, where LintCrux 2.0 reported them at line 1 of `<yosys>` or `<module:NAME>` (see [Where Yosys findings are located](projects-and-engines.md#yosys-locations)). A waiver recorded at that earlier location still matches the finding in its new file, whatever lines the waiver names, because every such finding was at line 1 there. The rule and the expiry still have to hold, and a waiver at another module's `<module:NAME>` does not match. Waiver Review marks such a waiver and offers to move it to the finding ([below](#review)); nothing moves it for you.
+
 Choosing the right breadth matters: a line-range waiver stops matching if the finding moves off those lines, while a whole-file waiver covers every occurrence of the rule in that file, including ones added later.
 
 ## The Waivers review screen {#review}
 
-Open the review screen with `Tools → Review Waivers…` or the command palette. It lists every waiver for the active project (rule, file, lines, reason, author and a status badge (Active, Expired, or *Expires in N d*)) with filter chips **All**, **Active**, **Expired** and **Expiring soon**. Each row can be copied as JSON or deleted.
+Open the review screen with `Tools → Review Waivers…` or the command palette. It lists every waiver for the active project (rule, file, lines, reason, author and a status badge (Active, Expired, or *Expires in N d*)) with filter chips **All**, **Active**, **Expired** and **Expiring soon**. Each row can be edited, copied as JSON or deleted.
 
 1. **Open the review screen.**
 
@@ -59,6 +61,8 @@ Open the review screen with `Tools → Review Waivers…` or the command palette
 3. **Act on a waiver.**
 
     **Edit** opens the waiver in the same form it was created with, so you can extend or remove its expiry, narrow or widen its line range, or update the justification. The waiver keeps its id and creation date, and the change is recorded in the audit log as a modification. **Delete** a waiver when the underlying issue is fixed or the decision no longer stands: the violation is reported again and the deletion is recorded in the audit log. **Copy as JSON** puts the waiver record on the clipboard.
+
+A waiver recorded where LintCrux 2.0 reported a Yosys logic loop or latch (see [Matching scope](#matching)) carries a notice on its row, worked out from the active project's last run: *Recorded at &lt;yosys&gt;, where an earlier LintCrux reported this finding. It still applies to the finding, now at rtl/top.sv:13.* **Move to finding** rewrites the waiver to that file and line. The waiver keeps its id, reason and expiry, and the audit log records the change as a modification. When the waiver covers several such findings, now each at its own line, the notice says how many and no move is offered: moving it to one would leave the others unwaived.
 
 ## Expiration & re-review {#expiration}
 
