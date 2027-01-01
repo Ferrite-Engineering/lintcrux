@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:convert' show utf8;
 import 'dart:io' show File, FileSystemException;
 
 import 'package:lintcrux/domain/enums/constraint_format.dart';
@@ -8,6 +9,8 @@ import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/domain/models/test_mode_pin.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_model.dart';
 import 'package:lintcrux/services/engines/constraints/constraint_parsers.dart';
+import 'package:lintcrux/services/engines/constraints/constraints_engine.dart'
+    show kMaxConstraintFileBytes;
 
 /// The test pins one run holds at a constant, port name to 0 or 1: what the
 /// cdc engine treats as constants and what the checkrtl engine is handed as
@@ -23,8 +26,11 @@ import 'package:lintcrux/services/engines/constraints/constraint_parsers.dart';
 /// 2. [LintRunRequest.testModePins]: the project's `testModePins`, with
 ///    `--test-mode` on top.
 ///
-/// A constraint file that cannot be read adds nothing: the constraints
-/// engine reports it.
+/// Each file is decoded as the constraints engine decodes it: UTF-8 with a
+/// malformed byte (a Latin-1 comment, say) read as U+FFFD, so one such byte
+/// never drops the file's pins. A file that is missing, cannot be read or is
+/// larger than [kMaxConstraintFileBytes] adds nothing: the constraints
+/// engine reports each of those.
 Map<String, int> heldTestPinsFor(LintRunRequest request) {
   final held = <String, int>{};
   for (final path in request.constraintFiles) {
@@ -32,7 +38,11 @@ Map<String, int> heldTestPinsFor(LintRunRequest request) {
     if (format == null || !format.isTcl) continue;
     final String text;
     try {
-      text = File(path).readAsStringSync();
+      final file = File(path);
+      if (!file.existsSync() || file.lengthSync() > kMaxConstraintFileBytes) {
+        continue;
+      }
+      text = utf8.decode(file.readAsBytesSync(), allowMalformed: true);
     } on FileSystemException {
       continue;
     }
