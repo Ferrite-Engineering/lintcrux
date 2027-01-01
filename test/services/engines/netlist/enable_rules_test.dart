@@ -439,9 +439,9 @@ void main() {
       });
     }
 
-    test('a counter compared through a wire with a constant is a counter '
-        'compare; compared with an input, or only partly a counter, it is '
-        'not', () {
+    test('a counter compared through a wire with a constant, on either side, '
+        'is a counter compare; compared with an input, or only partly a '
+        'counter, it is not', () {
       final s = scan(
         '${cell('s', r'$add', {
           'A': [10, 11],
@@ -464,7 +464,15 @@ void main() {
         }, [43])}, '
         '${cell('z', r'$reduce_or', {
           'A': [10, 11],
-        }, [44])}',
+        }, [44])}, '
+        '${cell('r', r'$eq', {
+          'A': one,
+          'B': [10, 11],
+        }, [45])}, '
+        '${cell('j', r'$eq', {
+          'A': one,
+          'B': [3, 4],
+        }, [46])}',
       );
       final counters = EnableDrivers.counterBits(s);
       bool compares(int bit) =>
@@ -473,6 +481,9 @@ void main() {
       expect(compares(42), isFalse);
       expect(compares(43), isFalse);
       expect(compares(44), isTrue);
+      // The constant on the A side, as `4'd1 == cnt` reads: the same compare.
+      expect(compares(45), isTrue);
+      expect(compares(46), isFalse);
     });
   });
 

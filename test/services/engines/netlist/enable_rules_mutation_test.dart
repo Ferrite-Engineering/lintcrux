@@ -480,6 +480,55 @@ void main() {
       expect(_tickOracle(tick, counterTick: withCompare(twoOperand)), isFalse);
     });
 
+    test("the constant on the B side only is caught (`2'd3 == cnt` over two "
+        'registers would be silent)', () {
+      // A netlist written by hand in the Yosys JSON format: `c` counts up,
+      // and its compare with the constant on the A side enables two
+      // registers. None of the recorded fixtures puts the constant there.
+      const json = r'''
+{"modules": {"m": {
+  "attributes": {"top": "1"},
+  "ports": {"clk": {"direction": "input", "bits": [2]},
+            "d": {"direction": "input", "bits": [4]}},
+  "cells": {
+    "c": {"type": "$dff",
+          "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+          "connections": {"CLK": [2], "D": [20, 21], "Q": [10, 11]}},
+    "s": {"type": "$add", "attributes": {"src": "m.sv:3.1"},
+          "port_directions": {"A": "input", "B": "input", "Y": "output"},
+          "connections": {"A": [10, 11], "B": ["1", "0"], "Y": [20, 21]}},
+    "k": {"type": "$eq", "attributes": {"src": "m.sv:5.1"},
+          "port_directions": {"A": "input", "B": "input", "Y": "output"},
+          "connections": {"A": ["1", "1"], "B": [10, 11], "Y": [40]}},
+    "r0": {"type": "$dffe", "attributes": {"src": "m.sv:6.1"},
+           "port_directions": {"CLK": "input", "D": "input", "EN": "input", "Q": "output"},
+           "connections": {"CLK": [2], "D": [4], "EN": [40], "Q": [50]}},
+    "r1": {"type": "$dffe", "attributes": {"src": "m.sv:6.1"},
+           "port_directions": {"CLK": "input", "D": "input", "EN": "input", "Q": "output"},
+           "connections": {"CLK": [2], "D": [50], "EN": [40], "Q": [51]}}
+  },
+  "netnames": {}
+}}}''';
+      final scan = const EnableNetlistReader().readString(json);
+      expect(_lines(scan, 4), <int>[5]);
+      // The mutant: a two-operand compare counts only with the constant on
+      // the B side (the A side a counter), as `cnt == 2'd3` reads.
+      bool constantOnB(EnableNetlistScan s, int index, Set<int> counters) {
+        final cell = s.cells[index];
+        final ops = cell.operands;
+        if (EnableNetlistScan.compareTypes.contains(cell.type) &&
+            ops.length == 2 &&
+            !ops[1].every(
+              (b) => ConstantBit.isConstant(EnableDrivers.root(s, b)),
+            )) {
+          return false;
+        }
+        return EnableDrivers.isCounterCompare(s, index, counters);
+      }
+
+      expect(_lines(scan, 4, counterTick: withCompare(constantOnB)), isEmpty);
+    });
+
     test('any cell taken for a counter compare is caught (the state decode '
         'would be a tick)', () {
       expect(
