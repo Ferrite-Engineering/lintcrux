@@ -437,12 +437,9 @@ void main() {
       )..createSync(recursive: true);
     });
 
-    test('a two-stage run writes both snapshots, quoted, and reports no '
-        'elaboration failure', () async {
-      // Read with the built-in reader: a `read_slang -f` command file cannot
-      // be named by a path with white space, a separate known limitation.
+    test('a two-stage yosys-slang run writes both snapshots, quoted, and '
+        'reports no elaboration failure', () async {
       final yosys = _FakeYosys(
-        slang: false,
         json: File(
           p.join(_unresetFixture, 'stall.flat.json'),
         ).readAsStringSync(),
@@ -476,6 +473,14 @@ void main() {
         reason: violations.map((v) => v.message).join('\n'),
       );
       expect(yosys.runs, 1);
+      // `read_slang -f` takes no quoted name, so its command file goes where
+      // the path has no white space.
+      final command = RegExp(
+        'read_slang -f ([^;]+);',
+      ).firstMatch(yosys.script!)!.group(1)!;
+      expect(command, isNot(contains(' ')));
+      expect(yosys.commandFile, contains('stall.sv'));
+      expect(File(command).existsSync(), isFalse);
       // The proc snapshot, then the run's own netlist: two paths, each under
       // the directory with the space and quoted in the script.
       expect(yosys.snapshotPaths, hasLength(2));

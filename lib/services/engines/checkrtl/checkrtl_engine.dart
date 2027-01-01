@@ -375,8 +375,8 @@ class CheckrtlEngine implements LintEngine {
           executableNameOverride: executable,
         ).probeSlang();
 
-    final work = _workDirectory();
     final workingDirectory = yosysWorkingDirectoryFor(request);
+    final work = _nameable(_workDirectory(), workingDirectory);
     try {
       final reportFile = File(p.join(work.path, 'report.json'));
       final logFile = File(p.join(work.path, 'yosys.log'));
@@ -627,8 +627,10 @@ class CheckrtlEngine implements LintEngine {
   /// absolute path has white space, the path relative to [workingDirectory]
   /// (where Yosys runs, so where checkrtl resolves it) is used instead: a
   /// project under the same profile shares the part with the space. Throws
-  /// [ArgumentError] when neither form is bare; the run is then not started,
-  /// never reported clean.
+  /// [ArgumentError] when neither form is bare. A run then makes its scratch
+  /// directory outside the profile instead
+  /// (`YosysScriptCommands.createBareDirectory`), and is not started, never
+  /// reported clean, when that cannot be done either.
   @visibleForTesting
   static String scriptPath(
     String path, {
@@ -993,6 +995,33 @@ endmodule
   Directory _workDirectory() {
     final base = tempDirectory ?? Directory.systemTemp;
     return base.createTempSync('lintcrux_checkrtl_');
+  }
+
+  /// [work], or a directory in its place whose files a Yosys script can name:
+  /// one whose own path has no white space, when [work]'s has and is not
+  /// reached without it from [workingDirectory] either (a project on another
+  /// drive than the temp directory). Returns [work] when no such directory
+  /// can be made, and [scriptPath] then stops the run.
+  static Directory _nameable(Directory work, String? workingDirectory) {
+    try {
+      // Stands for every file the script names in the directory: each is a
+      // fixed name without white space.
+      scriptPath(
+        p.join(work.path, 'report.json'),
+        workingDirectory: workingDirectory,
+        what: 'The checkrtl scratch directory',
+      );
+      return work;
+      // The directory's path cannot be named: make one whose path can.
+      // ignore: avoid_catching_errors
+    } on ArgumentError {
+      final bare = YosysScriptCommands.createBareDirectory(
+        'lintcrux_checkrtl_',
+      );
+      if (bare == null) return work;
+      _removeDirectory(work);
+      return bare;
+    }
   }
 
   static void _removeDirectory(Directory dir) {
