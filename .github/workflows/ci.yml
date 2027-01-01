@@ -97,6 +97,13 @@ jobs:
           key: pub-ubuntu-latest-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-ubuntu-latest-
 
+      # window_manager's native core (cnativeapi) is compiled from source by a
+      # build hook for the host whenever `dart run`, `dart build cli` or
+      # `flutter test` runs, and on Linux it reads GTK, X11 and Xi through
+      # pkg-config.
+      - name: Native window library build dependencies
+        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -196,6 +203,13 @@ jobs:
             .dart_tool/
           key: pub-${{ matrix.os }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-${{ matrix.os }}-
+
+      # window_manager's native core (cnativeapi) is compiled from source by a
+      # build hook for the host when `flutter test` runs; on Linux it reads
+      # GTK, X11 and Xi through pkg-config.
+      - name: Native window library build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
 
       - name: Install dependencies
         run: flutter pub get
@@ -385,7 +399,9 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y ninja-build libgtk-3-dev
+          # libx11-dev and libxi-dev: window_manager's native core
+          # (cnativeapi), compiled by its build hook.
+          sudo apt-get install -y ninja-build libgtk-3-dev libx11-dev libxi-dev
 
       - name: Install Flutter (pinned)
         id: flutter
@@ -458,6 +474,13 @@ jobs:
 
       - name: Enable Flutter web
         run: flutter config --enable-web
+
+      # `flutter test --platform chrome` still runs the build hooks for the
+      # host first, and window_manager's native core (cnativeapi) reads GTK,
+      # X11 and Xi through pkg-config on Linux. `flutter build web` builds no
+      # native code.
+      - name: Native window library build dependencies
+        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
 
       - name: Install dependencies
         run: flutter pub get
