@@ -9,7 +9,9 @@ import 'package:meta/meta.dart';
 // What the `netlist/strobe-from-logic` and `netlist/enable-from-logic` rules
 // (lintcrux#72) read from the flattened netlist: who drives each bit, which
 // flip-flops have an enable and on which bit, how many cell inputs read each
-// bit, and the design's named signals.
+// bit, and the design's named signals; for the counter-tick test, each
+// flip-flop's D and Q and the inputs of the gates, compares, adders and
+// multiplexers between them.
 //
 // The netlist is Yosys `write_json` after `proc; flatten; opt_clean;
 // opt_dff; opt_clean` (NetlistStage.flattened). `opt_dff` folds the hold
@@ -61,6 +63,8 @@ class ScannedCell {
     this.flipFlops = 0,
     this.enable,
     this.operands = const <List<int>>[],
+    this.d = const <int>[],
+    this.q = const <int>[],
   });
 
   /// The cell's name.
@@ -80,9 +84,16 @@ class ScannedCell {
   /// cell), the bit on it; `null` otherwise.
   final int? enable;
 
-  /// For a gate of [EnableNetlistScan.gateTypes], the bits on its `A` pin
-  /// and, for a two-input gate, its `B` pin; empty for anything else.
+  /// For a cell of [EnableNetlistScan.operandTypes], the bits on its `A` pin
+  /// and, for a two-input cell, its `B` pin (for a multiplexer, its data
+  /// inputs; the select is left out); empty for anything else.
   final List<List<int>> operands;
+
+  /// For a flip-flop, the bits on its `D` pin; empty for anything else.
+  final List<int> d;
+
+  /// For a flip-flop, the bits on its `Q` pin; empty for anything else.
+  final List<int> q;
 
   /// Whether the cell is a flip-flop.
   bool get isFlop => EnableNetlistScan.isFlopType(type);
@@ -168,6 +179,45 @@ class EnableNetlistScan {
     r'$not',
     r'$logic_not',
   };
+
+  /// The compares of a signal with another or with a constant.
+  static const Set<String> compareTypes = <String>{
+    r'$eq',
+    r'$ne',
+    r'$eqx',
+    r'$nex',
+    r'$lt',
+    r'$le',
+    r'$gt',
+    r'$ge',
+  };
+
+  /// The one-operand cells that compare a signal with zero or all ones:
+  /// `opt_expr` writes `cnt == 0` as `$logic_not`.
+  static const Set<String> reduceTypes = <String>{
+    r'$logic_not',
+    r'$reduce_or',
+    r'$reduce_bool',
+    r'$reduce_and',
+  };
+
+  /// The adders a counter's next value comes from.
+  static const Set<String> stepTypes = <String>{r'$add', r'$sub'};
+
+  /// The multiplexers between a counter's adder and its flip-flop (a wrap,
+  /// a load or a reset that `opt_dff` did not fold into the flip-flop).
+  static const Set<String> muxTypes = <String>{r'$mux', r'$pmux'};
+
+  /// The cells whose inputs the scan keeps ([ScannedCell.operands]): the
+  /// union of [gateTypes], [compareTypes], [reduceTypes], [stepTypes] and
+  /// [muxTypes] (a constant set cannot repeat `$logic_not`).
+  static final Set<String> operandTypes = Set<String>.unmodifiable(<String>{
+    ...gateTypes,
+    ...compareTypes,
+    ...reduceTypes,
+    ...stepTypes,
+    ...muxTypes,
+  });
 
   /// Whether [type] is a flip-flop: a coarse-grained one, or a
   /// fine-grained `$_DFF*`, `$_SDFF*`, `$_ALDFF*` or `$_FF_`. A latch is
@@ -348,7 +398,7 @@ class _Scanner {
     final isFlop = EnableNetlistScan.isFlopType(t);
     final enablePin = t.startsWith(r'$_') ? 'E' : 'EN';
     final enable = isFlop ? connections[enablePin] : null;
-    final isGate = EnableNetlistScan.gateTypes.contains(t);
+    final keepsOperands = EnableNetlistScan.operandTypes.contains(t);
     module.cells.add(
       ScannedCell(
         name: cell,
@@ -356,13 +406,19 @@ class _Scanner {
         src: src,
         flipFlops: isFlop ? (connections['Q']?.length ?? 0) : 0,
         enable: enable == null || enable.isEmpty ? null : enable.first,
-        operands: isGate
+        operands: keepsOperands
             ? List<List<int>>.unmodifiable(<List<int>>[
                 for (final pin in const <String>['A', 'B'])
                   if (connections[pin] case final bits?)
                     List<int>.unmodifiable(bits),
               ])
             : const <List<int>>[],
+        d: isFlop
+            ? List<int>.unmodifiable(connections['D'] ?? const <int>[])
+            : const <int>[],
+        q: isFlop
+            ? List<int>.unmodifiable(connections['Q'] ?? const <int>[])
+            : const <int>[],
       ),
     );
 

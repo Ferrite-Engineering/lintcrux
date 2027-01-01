@@ -276,19 +276,16 @@ void main() {
       LintRunRequest withLiberty(Map<String, List<String>> groups) =>
           request().copyWith(libertyGroups: groups);
 
-      test('a run with no Liberty file keeps the key it had', () {
-        // Before Liberty files existed the Yosys key was the engine-neutral
-        // one: no config files, no parser revision.
-        expect(
-          CacheFingerprint.configOf(request(), engineId: 'yosys'),
-          CacheFingerprint.configOf(request()),
-        );
+      test('a run with no Liberty file adds no config files to the key', () {
+        // The Yosys key also carries the check's parser revision (the
+        // `parser revision` group below), so it is compared with itself.
+        expect(CacheFingerprint.configFilesOf('yosys', request()), isEmpty);
         expect(
           CacheFingerprint.configOf(
             withLiberty(const <String, List<String>>{}),
             engineId: 'yosys',
           ),
-          CacheFingerprint.configOf(request()),
+          CacheFingerprint.configOf(request(), engineId: 'yosys'),
         );
       });
 
@@ -361,6 +358,28 @@ void main() {
       expect(
         CacheFingerprint.configOf(request(), engineId: 'verilator'),
         isNot(CacheFingerprint.configOf(request())),
+      );
+    });
+
+    // The Yosys check's key before its revision existed: the engine-neutral
+    // key of [request] (no Liberty file, no revision), as LintCrux 2.0
+    // stored it. Pinned so that dropping the revision, or a revision that
+    // stops reaching the key, goes red: an entry stored by 2.0 on a Yosys
+    // that only logs a latch (0.52) holds the run without its latch
+    // (lintcrux#81) and must never be replayed.
+    const yosysKeyBeforeRevision =
+        '99efe55f8a3cef5ded71f30c125bd8a2c02ac7ce4fa86f7b513264d3610c4e0e';
+
+    test('the pinned key is the one entries stored before carry', () {
+      expect(CacheFingerprint.configOf(request()), yosysKeyBeforeRevision);
+    });
+
+    test('a Yosys key differs from the key entries stored before '
+        'the latch warning carry', () {
+      expect(CacheFingerprint.parserRevisionOf('yosys'), isNotNull);
+      expect(
+        CacheFingerprint.configOf(request(), engineId: 'yosys'),
+        isNot(yosysKeyBeforeRevision),
       );
     });
 

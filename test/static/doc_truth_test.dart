@@ -34,6 +34,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lintcrux/services/engines/default_engine_registry.dart';
 import 'package:path/path.dart' as p;
 
 /// Documents whose claims are binding.
@@ -241,6 +242,13 @@ final _derivedQuantities = <_DerivedQuantity>[
     'ARB files under lib/l10n/',
     RegExp(r'\b([\w,]+) ARB files\b'),
     () => _arbFileCount('.'),
+  ),
+  // The status header's engine count. Scoped to that one phrase: other
+  // "N engines" sentences count a subset (the engines one rule spans).
+  _DerivedQuantity(
+    'the number of engines defaultEngineRegistry registers',
+    RegExp(r'tracking the shipped product \((\w+) engines\b'),
+    () => defaultEngineRegistry().length,
   ),
 ];
 

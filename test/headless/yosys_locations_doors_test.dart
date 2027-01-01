@@ -174,6 +174,40 @@ void main() {
     expect((latch['location']! as Map<String, Object?>)['line'], 15);
   });
 
+  // The design has one logic loop and one latch, both warnings. The line
+  // `ERROR: Found 1 problems in 'check -assert'.` counts them: a note, so no
+  // error-severity finding reaches either door and `--exit-code` sees the
+  // findings Yosys made on the design, not a second copy of them.
+  test('no error-severity finding: the check summary is a note', () async {
+    final (text, _) = await commandLine(<String>[...argv(), '--json']);
+    final body =
+        (jsonDecode(text) as Map<String, Object?>)['body']!
+            as Map<String, Object?>;
+    final findings = (body['findings']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    expect(
+      {for (final f in findings) f['ruleId']: f['severity']},
+      {
+        'yosys/latch-inferred': 'warning',
+        'yosys/logic-loop': 'warning',
+        'yosys/check-summary': 'note',
+      },
+    );
+
+    final out = p.join(tmp.path, 'levels.sarif');
+    await commandLine(<String>[...argv(), '--sarif', out]);
+    final sarif =
+        jsonDecode(File(out).readAsStringSync()) as Map<String, Object?>;
+    final levels = <Object?>{
+      for (final run in sarif['runs']! as List<Object?>)
+        for (final r
+            in ((run! as Map<String, Object?>)['results']! as List<Object?>)
+                .cast<Map<String, Object?>>())
+          r['level'],
+    };
+    expect(levels, isNot(contains('error')));
+  });
+
   test('--sarif cites the same lines', () async {
     final out = p.join(tmp.path, 'out.sarif');
     final (_, code) = await commandLine(<String>[...argv(), '--sarif', out]);
@@ -217,7 +251,10 @@ void main() {
 
   // LintCrux 2.0 had no location for either finding: it filed the loop under
   // `<yosys>` (its message quotes no `\NAME`) and the latch under
-  // `<module:loop_and_latch>`, and a 2.0 baseline froze them there. Each
+  // `<module:loop_and_latch>`, and a 2.0 baseline froze them there. It also
+  // knew no rule for the check summary, and named it
+  // `yosys/found-problems-in-check` from its words; 2.1 calls it
+  // `yosys/check-summary`, and the baseline entry still holds it. Each
   // fingerprint below is FNV-1a 64 over `<rule>|<file>|<message>` (the
   // crux-fnv1a64/1 layout), computed outside this code base from those
   // fields; the messages are the case's, with the project root removed.
@@ -290,7 +327,7 @@ void main() {
       expect(states, <String, String?>{
         'yosys/latch-inferred': 'existing',
         'yosys/logic-loop': 'existing',
-        'yosys/found-problems-in-check': 'existing',
+        'yosys/check-summary': 'existing',
       });
       expect(code, 0);
     });

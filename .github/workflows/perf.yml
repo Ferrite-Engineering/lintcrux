@@ -50,7 +50,7 @@ jobs:
 
       - name: Install Flutter (pinned)
         id: flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: '3.50.4'
@@ -64,6 +64,12 @@ jobs:
             .dart_tool/
           key: pub-ubuntu-bench-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-ubuntu-bench-
+
+      # window_manager's native core (cnativeapi) is compiled from source by a
+      # build hook for the host when `flutter test`, `dart run` or `dart build
+      # cli` runs; on Linux it reads GTK, X11 and Xi through pkg-config.
+      - name: Native window library build dependencies
+        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
 
       - name: Install dependencies
         run: flutter pub get

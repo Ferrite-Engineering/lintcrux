@@ -9,6 +9,8 @@ import 'package:lintcrux/domain/interfaces/lint_engine.dart';
 import 'package:lintcrux/services/engines/svlint/svlint_default_ruleset.dart';
 import 'package:lintcrux/services/engines/verilator/verilator_parser.dart'
     show kVerilatorParserRevision;
+import 'package:lintcrux/services/engines/yosys/yosys_check_engine.dart'
+    show kYosysCheckParserRevision;
 
 /// Pure-Dart fingerprint helpers for the lint-run cache.
 ///
@@ -122,6 +124,7 @@ class CacheFingerprint {
   /// a miss.
   static int? parserRevisionOf(String engineId) => switch (engineId) {
     'verilator' => kVerilatorParserRevision,
+    'yosys' => kYosysCheckParserRevision,
     _ => null,
   };
 

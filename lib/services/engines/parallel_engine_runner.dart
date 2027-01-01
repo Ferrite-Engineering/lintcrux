@@ -448,6 +448,19 @@ class ParallelEngineRunner {
       }
     }
 
+    // A cancel that landed while the key and the lookup were awaited found no
+    // process to kill; starting the engine now would leave Cancel waiting for
+    // a full run or the watchdog.
+    if (_cancelled) {
+      _emitPhase(
+        pair,
+        EngineRunPhase.cancelled,
+        startedAt: startedAt,
+        completedAt: DateTime.now(),
+      );
+      return;
+    }
+
     _emitPhase(pair, EngineRunPhase.running, startedAt: startedAt);
 
     // Capture the pre-transformer violations for the cache store below.

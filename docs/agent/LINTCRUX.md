@@ -177,7 +177,10 @@ baseline set by an earlier release still matches a finding whose message has
 since been reworded; that finding's `signature` is the one its current words
 give. It also still matches a Yosys logic loop or latch that 2.0 placed at
 `<yosys>` or `<module:name>` and 2.1 places at its source line, whose
-`signature` changed with its file.
+`signature` changed with its file, and the Yosys check summary (`Found N
+problems in 'check -assert'.`), which 2.0 reported as an error under
+`yosys/found-problems-in-check` and 2.1 reports as a `yosys/check-summary`
+note, whose `signature` changed with its rule.
 
 **Liberty findings.** A project that lists Liberty files (`libertyFiles`, or
 `libertyGroups` for several libraries) gets `liberty/...` findings, each at a
@@ -251,8 +254,12 @@ a flop, a constant or an input; `netlist/enable-from-logic` reports a net
 driven by logic that is the enable of at least
 `perEngineOptions.netlist.enableFanOut` registers (4 by default), whatever
 its name, unless it only combines flops, constants and inputs (`tick_q & run`
-at the point of use). Each sits at the driving cell's line and gives the driver and the
-fan-out in `raw` (`driver`, `fan_out`, `enable_registers`). Neither says the
+at the point of use). A counter tick, a compare of a counter (a register that
+steps itself by a constant) with a constant, alone or ANDed with flops and
+inputs (`run & (cnt == 7)`), is reported from 2 registers whatever
+`enableFanOut` says; `raw.counter_tick` is true for it. Each sits at the
+driving cell's line and gives the driver and the fan-out in `raw` (`driver`,
+`fan_out`, `enable_registers`). Neither says the
 design fails timing; each says where a flop would take logic out of a shared
 path. A setting an enabled rule cannot use is `netlist/invalid-option`, an
 analysis failure.
@@ -268,6 +275,16 @@ kept no name, and the stages are the synchronizer flops that are no longer
 flops and that no other LUT accounts for). It synthesizes the design, so it
 runs only with `perEngineOptions.netlist.targetFamily` set (`"xilinx"`);
 without it the run reports `netlist/needs-target-family` instead.
+
+Both rules keep a vendor primitive the sources do not define (`ODDR`,
+`IBUFDS`, `FDRE`) as a cell of its own type. Read with yosys-slang, which
+refuses an unknown module, the run first reads Yosys's Xilinx black boxes for
+the DDR, differential-buffer and clocking primitives and declarations of the
+`FD*` flops and of `IBUF`, `IBUFG`, `OBUF`, `OBUFT`, `IOBUF`, `BUFG`,
+`BUFGCTRL` and `BUFHCE` (which that library lacks); other
+primitives instantiated by hand without a definition still stop a slang read,
+with slang's `unknown module` message as a `netlist/elaboration-failed`
+finding.
 
 **Waivers.** Each waiver gives its `kind`, the `rule`, its `scope` (where it is
 written, as `file:line`) and a `pattern`: the lines an inline pragma covers,

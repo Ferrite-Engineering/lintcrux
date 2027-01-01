@@ -14,12 +14,20 @@ import 'package:meta/meta.dart';
 //   flip-flop's Q, a constant or an input.
 // - `netlist/enable-from-logic` finds them by structure: a net that is the
 //   enable of at least N flip-flop cells (N a project setting) and is driven
-//   by logic.
+//   by logic. A counter tick, a compare of a counter with a constant (alone,
+//   or ANDed with flops and inputs), is reported from two registers: a
+//   register count cannot tell a tick from a state or write decode, which
+//   often enables more registers than a tick does, but the register the
+//   compare reads can (a counter steps itself; a state register is loaded
+//   with constants).
 //
 // Both rest on one decision, what drives a bit (EnableDrivers.classify), and
-// the structural rule on two more, the threshold comparison
-// (EnableFromLogicRule.meetsThreshold) and the point-of-use exemption
-// (EnableDrivers.isGateAtUse). Each has a permanent mutation test
+// the structural rule on more: the threshold comparison
+// (EnableFromLogicRule.meetsThreshold), the point-of-use exemption
+// (EnableDrivers.isGateAtUse), the counter test (EnableDrivers.counterBits),
+// the counter compare (EnableDrivers.isCounterCompare), the counter-tick
+// test (EnableDrivers.isCounterTick) and the tick threshold
+// (EnableFromLogicRule.counterTickThreshold). Each has a permanent mutation test
 // (test/services/engines/netlist/enable_rules_mutation_test.dart).
 //
 // Logic at the point of use (`if (tick & run)`) is a net of its own for
@@ -49,6 +57,18 @@ enum DriverKind {
 
   /// Any other cell: a compare, a gate, a multiplexer, an adder, a latch.
   logic,
+}
+
+/// What a term of an enable is to the counter-tick test.
+enum _TickTerm {
+  /// A counter compare, or an AND with one and nothing but [gate] terms.
+  tick,
+
+  /// A flop, a constant, an input, an inverted one, or an AND of such.
+  gate,
+
+  /// Anything else: it makes the enable plain logic.
+  other,
 }
 
 /// What drives one bit, after looking through `$pos` and `$buf`.
@@ -153,6 +173,228 @@ abstract final class EnableDrivers {
         );
       default:
         return false;
+    }
+  }
+
+  /// The most cells the counter test walks back from one flip-flop's D
+  /// through multiplexers before it gives up: a register whose adder is
+  /// further away is not taken for a counter.
+  static const int maxStepSearch = 64;
+
+  /// The **counter test**: the Q bits of every counter register in [scan].
+  ///
+  /// A counter is a flip-flop whose next value is its own value plus or
+  /// minus a constant: walking back from its D pin through multiplexers
+  /// (a wrap, a load, a reset `opt_dff` left outside the flip-flop) reaches
+  /// an `$add` of its own Q and a constant, or a `$sub` of a constant from
+  /// its own Q. The adder's other bits may be constants (a narrower
+  /// constant, zero-extended) or the Q of other flip-flops (a register
+  /// Yosys split in two); at least one must be its own. A state register
+  /// loaded with constants, and a register loaded with another register
+  /// plus one, are not counters.
+  ///
+  /// [isStep] exists for the mutation proof only.
+  static Set<int> counterBits(
+    EnableNetlistScan scan, {
+    @visibleForTesting
+    bool Function(EnableNetlistScan, ScannedCell, Set<int>, Set<int>) isStep =
+        EnableDrivers.isStepOf,
+  }) {
+    final flopQ = <int>{
+      for (final cell in scan.cells)
+        if (cell.isFlop)
+          for (final b in cell.q)
+            if (!ConstantBit.isConstant(b)) b,
+    };
+    final out = <int>{};
+    for (final cell in scan.cells) {
+      if (!cell.isFlop || cell.d.isEmpty) continue;
+      final own = <int>{
+        for (final b in cell.q)
+          if (!ConstantBit.isConstant(b)) b,
+      };
+      if (own.isEmpty) continue;
+      if (_stepsItself(scan, cell, own, flopQ, isStep)) out.addAll(own);
+    }
+    return out;
+  }
+
+  static bool _stepsItself(
+    EnableNetlistScan scan,
+    ScannedCell flop,
+    Set<int> own,
+    Set<int> flopQ,
+    bool Function(EnableNetlistScan, ScannedCell, Set<int>, Set<int>) isStep,
+  ) {
+    final pending = <int>[...flop.d];
+    final seen = <int>{};
+    while (pending.isNotEmpty) {
+      final b = root(scan, pending.removeLast());
+      if (ConstantBit.isConstant(b)) continue;
+      final index = scan.driverOf[b];
+      if (index == null || !seen.add(index)) continue;
+      if (seen.length > maxStepSearch) return false;
+      final cell = scan.cells[index];
+      if (EnableNetlistScan.muxTypes.contains(cell.type)) {
+        cell.operands.forEach(pending.addAll);
+      } else if (isStep(scan, cell, own, flopQ)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// The **step test**: whether [cell] is the flip-flop whose Q bits are
+  /// [own] plus or minus a constant: an `$add` with one operand constant,
+  /// or a `$sub` of a constant, whose other operand is bits of [flopQ] (the
+  /// Q bits of every flip-flop) and constants, at least one bit in [own].
+  static bool isStepOf(
+    EnableNetlistScan scan,
+    ScannedCell cell,
+    Set<int> own,
+    Set<int> flopQ,
+  ) {
+    final ops = cell.operands;
+    if (!EnableNetlistScan.stepTypes.contains(cell.type) || ops.length != 2) {
+      return false;
+    }
+    if (_allConstant(scan, ops[1]) && _readsItself(scan, ops[0], own, flopQ)) {
+      return true;
+    }
+    // A constant minus the register counts the other way round, but is not
+    // the register stepping; an addition is the same either way round.
+    return cell.type == r'$add' &&
+        _allConstant(scan, ops[0]) &&
+        _readsItself(scan, ops[1], own, flopQ);
+  }
+
+  static bool _allConstant(EnableNetlistScan scan, List<int> bits) =>
+      bits.isNotEmpty &&
+      bits.every((b) => ConstantBit.isConstant(root(scan, b)));
+
+  /// Whether [bits] are flip-flop Qs and constants, at least one of them in
+  /// [own].
+  static bool _readsItself(
+    EnableNetlistScan scan,
+    List<int> bits,
+    Set<int> own,
+    Set<int> flopQ,
+  ) {
+    var itself = false;
+    for (final bit in bits) {
+      final b = root(scan, bit);
+      if (ConstantBit.isConstant(b)) continue;
+      if (!flopQ.contains(b)) return false;
+      if (own.contains(b)) itself = true;
+    }
+    return itself;
+  }
+
+  /// The **counter compare**: whether the cell at [index] compares counter
+  /// bits ([counters], from [counterBits]) with a constant: a compare
+  /// (`$eq`, `$ne`, `$lt` and the rest) with one side a constant and the
+  /// other counter bits and constants only, or a compare with zero or all
+  /// ones (`$logic_not`, `$reduce_or`, `$reduce_bool`, `$reduce_and`) of
+  /// counter bits. `cnt == 4'd9` and `!cnt` are; `cnt == limit` (a
+  /// signal) and `state == S_LOAD` (not a counter) are not.
+  static bool isCounterCompare(
+    EnableNetlistScan scan,
+    int index,
+    Set<int> counters,
+  ) {
+    final cell = scan.cells[index];
+    final ops = cell.operands;
+    if (EnableNetlistScan.compareTypes.contains(cell.type) && ops.length == 2) {
+      return (_allConstant(scan, ops[1]) &&
+              _onlyCounter(scan, ops[0], counters)) ||
+          (_allConstant(scan, ops[0]) && _onlyCounter(scan, ops[1], counters));
+    }
+    if (EnableNetlistScan.reduceTypes.contains(cell.type) && ops.length == 1) {
+      return _onlyCounter(scan, ops.single, counters);
+    }
+    return false;
+  }
+
+  /// Whether [bits] are counter bits and constants, at least one a counter
+  /// bit.
+  static bool _onlyCounter(
+    EnableNetlistScan scan,
+    List<int> bits,
+    Set<int> counters,
+  ) {
+    var any = false;
+    for (final bit in bits) {
+      final b = root(scan, bit);
+      if (ConstantBit.isConstant(b)) continue;
+      if (!counters.contains(b)) return false;
+      any = true;
+    }
+    return any;
+  }
+
+  /// The **counter-tick test**: whether [bit], driven by logic, is a
+  /// counter compare ([isCounterCompare]), or a one-bit AND (`$and`,
+  /// `$logic_and`) with a counter compare among its terms and every other
+  /// term a flop, a constant, an input, an inverted one, another counter
+  /// compare or another such AND, up to [maxGateDepth] deep: a counter
+  /// compare gated the way [isGateAtUse] allows. `cnt == 4'd9`,
+  /// `run & (cnt == 4'd9)` and `(cnt == '0) & ~bclk_q` are;
+  /// `(cnt == 4'd9) | run`, `(state == S_RUN) & (cnt == 4'd9)` (a state
+  /// decode qualified by a count) and `state == S_LOAD` are not.
+  ///
+  /// [classify] and [compare] exist for the mutation proof only.
+  static bool isCounterTick(
+    EnableNetlistScan scan,
+    int bit,
+    Set<int> counters, {
+    @visibleForTesting
+    BitDriver Function(EnableNetlistScan, int) classify =
+        EnableDrivers.classify,
+    @visibleForTesting
+    bool Function(EnableNetlistScan, int, Set<int>) compare =
+        EnableDrivers.isCounterCompare,
+  }) =>
+      _tickTerm(scan, classify(scan, bit), 0, counters, classify, compare) ==
+      _TickTerm.tick;
+
+  static _TickTerm _tickTerm(
+    EnableNetlistScan scan,
+    BitDriver d,
+    int depth,
+    Set<int> counters,
+    BitDriver Function(EnableNetlistScan, int) classify,
+    bool Function(EnableNetlistScan, int, Set<int>) compare,
+  ) {
+    if (_isLeaf(d.kind)) return _TickTerm.gate;
+    final index = d.cell;
+    if (d.kind != DriverKind.logic || index == null) return _TickTerm.other;
+    if (compare(scan, index, counters)) return _TickTerm.tick;
+    final cell = scan.cells[index];
+    final ops = cell.operands;
+    if (ops.any((o) => o.length != 1)) return _TickTerm.other;
+    switch (cell.type) {
+      case r'$not' || r'$logic_not' when ops.length == 1:
+        return _isLeaf(classify(scan, ops.single.single).kind)
+            ? _TickTerm.gate
+            : _TickTerm.other;
+      case r'$and' || r'$logic_and' when ops.length == 2:
+        if (depth >= maxGateDepth) return _TickTerm.other;
+        var found = _TickTerm.gate;
+        for (final o in ops) {
+          final term = _tickTerm(
+            scan,
+            classify(scan, o.single),
+            depth + 1,
+            counters,
+            classify,
+            compare,
+          );
+          if (term == _TickTerm.other) return _TickTerm.other;
+          if (term == _TickTerm.tick) found = _TickTerm.tick;
+        }
+        return found;
+      default:
+        return _TickTerm.other;
     }
   }
 
@@ -378,6 +620,7 @@ class EnableFinding {
     this.span,
     this.declaration,
     this.instances = 1,
+    this.counterTick = false,
   });
 
   /// `netlist/strobe-from-logic` or `netlist/enable-from-logic`.
@@ -414,6 +657,11 @@ class EnableFinding {
   /// How many instances of the same source line it stands for: after
   /// flattening each instance has its own copy.
   final int instances;
+
+  /// For `netlist/enable-from-logic`, whether the enable is a counter tick
+  /// ([EnableDrivers.isCounterTick]), reported from
+  /// [EnableFromLogicRule.counterTickThreshold] registers.
+  final bool counterTick;
 }
 
 /// `netlist/strobe-from-logic`: the name mode.
@@ -489,13 +737,27 @@ abstract final class EnableFromLogicRule {
   static bool meetsThreshold(int registers, int threshold) =>
       registers >= threshold;
 
+  /// The registers a counter tick ([EnableDrivers.isCounterTick]) is
+  /// reported from. Chosen on two open designs (25 tops): their three
+  /// counter ticks enable three and four registers, while the state-machine
+  /// and register-write decodes a fan-out threshold alone cannot tell them
+  /// from reach 28 and 64; a tick that paces a pair of registers is the
+  /// issue's pattern as much as one that paces eight. On cv32e40p no enable
+  /// is a counter tick. A single register behind a compare is left to the
+  /// name rule, and to a project threshold of 1.
+  static const int counterTickThreshold = 2;
+
   /// The findings for [scan] at [threshold].
   ///
   /// An enable that is logic at the point of use
   /// ([EnableDrivers.isGateAtUse]) is never reported, whatever its fan-out.
+  /// Any other enable driven by logic is reported from [threshold]
+  /// registers, and a counter tick ([EnableDrivers.isCounterTick]) also
+  /// from [tickThreshold] ([counterTickThreshold]), whichever is lower.
   ///
-  /// [classify], [meets] and [gateAtUse] exist for the mutation proof only;
-  /// every caller leaves them at their defaults.
+  /// [classify], [meets], [gateAtUse], [tickThreshold], [counters] and
+  /// [counterTick] exist for the mutation proof only; every caller leaves
+  /// them at their defaults.
   static List<EnableFinding> findings(
     EnableNetlistScan scan,
     int threshold, {
@@ -505,15 +767,26 @@ abstract final class EnableFromLogicRule {
     @visibleForTesting bool Function(int, int) meets = meetsThreshold,
     @visibleForTesting
     bool Function(EnableNetlistScan, int) gateAtUse = EnableDrivers.isGateAtUse,
+    @visibleForTesting int tickThreshold = counterTickThreshold,
+    @visibleForTesting
+    Set<int> Function(EnableNetlistScan) counters = EnableDrivers.counterBits,
+    @visibleForTesting
+    bool Function(EnableNetlistScan, int, Set<int>) counterTick =
+        EnableDrivers.isCounterTick,
   }) {
     final enables = EnableDrivers.enables(scan);
-    final flagged = <int, int?>{}; // enable bit -> driving cell
+    Set<int>? counterSet; // computed once, when first needed
+    // enable bit -> driving cell, and whether it is a counter tick
+    final flagged = <int, ({int? cell, bool tick})>{};
     for (final MapEntry(key: bit, value: count) in enables.entries) {
-      if (!meets(count.registers, threshold)) continue;
+      final atThreshold = meets(count.registers, threshold);
+      if (!atThreshold && !meets(count.registers, tickThreshold)) continue;
       final d = classify(scan, bit);
       if (d.kind != DriverKind.logic) continue;
       if (gateAtUse(scan, bit)) continue;
-      flagged[bit] = d.cell;
+      final tick = counterTick(scan, bit, counterSet ??= counters(scan));
+      if (!atThreshold && !tick) continue;
+      flagged[bit] = (cell: d.cell, tick: tick);
     }
     if (flagged.isEmpty) return const <EnableFinding>[];
 
@@ -525,20 +798,22 @@ abstract final class EnableFromLogicRule {
         final r = EnableDrivers.root(scan, b);
         if (!flagged.containsKey(r)) continue;
         final held = names[r];
-        if (held == null || _better(net, held, _spanOf(scan, flagged[r]))) {
+        if (held == null ||
+            _better(net, held, _spanOf(scan, flagged[r]!.cell))) {
           names[r] = net;
         }
       }
     }
     final raw = <EnableFinding>[
-      for (final MapEntry(key: bit, value: cellIndex) in flagged.entries)
+      for (final MapEntry(key: bit, value: hit) in flagged.entries)
         _finding(
           NetlistRules.enableFromLogic,
           scan,
-          cellIndex,
+          hit.cell,
           names[bit],
           _fanOut(scan, <int>[bit]),
           enables[bit]!,
+          counterTick: hit.tick,
         ),
     ];
     return _collapseInstances(raw);
@@ -555,8 +830,9 @@ EnableFinding _finding(
   int? cellIndex,
   ScannedNet? net,
   int fanOut,
-  ({int registers, int flipFlops}) enables,
-) {
+  ({int registers, int flipFlops}) enables, {
+  bool counterTick = false,
+}) {
   final cell = cellIndex == null ? null : scan.cells[cellIndex];
   final declaration = CdcSourceSpan.parse(net?.src);
   return EnableFinding(
@@ -572,6 +848,7 @@ EnableFinding _finding(
     fanOut: fanOut,
     registers: enables.registers,
     flipFlops: enables.flipFlops,
+    counterTick: counterTick,
   );
 }
 
@@ -679,6 +956,7 @@ List<EnableFinding> _collapseInstances(List<EnableFinding> findings) {
               registers: kept.registers,
               flipFlops: kept.flipFlops,
               instances: group.length,
+              counterTick: kept.counterTick,
             ),
     );
   }

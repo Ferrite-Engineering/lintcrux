@@ -107,6 +107,12 @@ class RecordedEngine implements LintEngine {
   final List<LintRunRequest> requests = <LintRunRequest>[];
 
   StreamController<Violation>? _hung;
+  final Completer<void> _started = Completer<void>();
+
+  /// Completes when [run] is first called. A test that cancels a hanging
+  /// engine waits on this, not on the clock: [cancel] before [run] closes
+  /// nothing, and the stream [run] then creates never ends.
+  Future<void> get started => _started.future;
 
   @override
   String get displayName => id;
@@ -122,6 +128,7 @@ class RecordedEngine implements LintEngine {
   @override
   Stream<Violation> run(LintRunRequest request) {
     requests.add(request);
+    if (!_started.isCompleted) _started.complete();
     if (hang) {
       return (_hung = StreamController<Violation>()).stream;
     }

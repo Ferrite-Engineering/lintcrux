@@ -47,14 +47,27 @@ const _project = LintProject(
 
 void main() {
   late _FakeWatch watch;
+  late ValueNotifier<bool> hostMounted;
 
-  setUp(() => watch = _FakeWatch());
+  setUp(() {
+    watch = _FakeWatch();
+    hostMounted = ValueNotifier<bool>(true);
+  });
+  tearDown(() => hostMounted.dispose());
 
   Future<ProviderContainer> pump(
     WidgetTester tester, {
     AutoReloadMode mode = AutoReloadMode.prompt,
     Locale locale = const Locale('en'),
+    bool screenReader = false,
   }) async {
+    if (screenReader) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
     final container = ProviderContainer(
       overrides: [
         ...telemetryDeclinedOverrides(),
@@ -79,7 +92,14 @@ void main() {
             cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
-          home: const Scaffold(body: AutoReloadHost(child: SizedBox())),
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: hostMounted,
+              builder: (_, mounted, _) => mounted
+                  ? const AutoReloadHost(child: SizedBox())
+                  : const SizedBox(),
+            ),
+          ),
         ),
       ),
     );
@@ -143,6 +163,120 @@ void main() {
     expect(container.read(pendingReloadProvider), isFalse);
     expect(container.read(lintRunProvider).runFinishedAt, isNull);
     expect(tester.takeException(), isNull);
+  });
+
+  group('the banner follows its host', () {
+    Future<void> raise(WidgetTester tester) async {
+      watch.modify('/proj/a.sv');
+      await settleWatch(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('shown when pending turns true', (tester) async {
+      final container = await pump(tester);
+      await raise(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+      expect(container.read(pendingReloadProvider), isTrue);
+    });
+
+    testWidgets('hidden when pending clears elsewhere', (tester) async {
+      final container = await pump(tester);
+      await raise(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+
+      container
+          .read(pendingReloadProvider.notifier)
+          .markPending(pending: false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(kCruxReloadPromptKey), findsNothing);
+      expect(container.read(lintRunProvider).runFinishedAt, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a manual run closes the banner, so Re-run cannot start a '
+        'second run', (tester) async {
+      final container = await pump(tester);
+      await raise(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+
+      // The toolbar's Run path: nothing but the run itself touches the flag.
+      await container.read(lintRunProvider.notifier).runAll(_project);
+      await tester.pumpAndSettle();
+      expect(container.read(pendingReloadProvider), isFalse);
+      expect(find.byKey(kCruxReloadPromptKey), findsNothing);
+      expect(container.read(lintRunProvider).runFinishedAt, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('hidden when the host unmounts', (tester) async {
+      await pump(tester);
+      await raise(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+
+      hostMounted.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byKey(kCruxReloadPromptKey), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('hidden when the host unmounts with a screen reader on '
+        '(the banner closes without animating, inside the dispose)', (
+      tester,
+    ) async {
+      await pump(tester, screenReader: true);
+      await raise(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+
+      hostMounted.value = false;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(kCruxReloadPromptKey), findsNothing);
+    });
+
+    testWidgets("another tab's banner stays when this host clears or "
+        'unmounts', (tester) async {
+      final container = await pump(tester);
+      // Another tab's host got there first.
+      final context = tester.element(find.byType(AutoReloadHost));
+      expect(
+        showCruxReloadPrompt(
+          context,
+          message: 'other tab',
+          reloadLabel: 'Re-run',
+          ignoreLabel: 'Ignore',
+          onReload: () {},
+          onIgnore: () {},
+        ),
+        isTrue,
+      );
+      await raise(tester);
+      expect(find.text('other tab'), findsOneWidget);
+
+      container
+          .read(pendingReloadProvider.notifier)
+          .markPending(pending: false);
+      await tester.pumpAndSettle();
+      expect(find.text('other tab'), findsOneWidget);
+
+      hostMounted.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('other tab'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a banner already used is not hidden again on unmount', (
+      tester,
+    ) async {
+      await pump(tester);
+      await raise(tester);
+      await tester.tap(find.byKey(kCruxReloadPromptIgnoreKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(kCruxReloadPromptKey), findsNothing);
+
+      hostMounted.value = false;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('auto mode re-runs without asking', (tester) async {

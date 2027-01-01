@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/models/editor/editor_command.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/features/violations/providers/selected_violation_provider.dart';
@@ -21,6 +22,7 @@ import 'package:lintcrux/plugins/violation_context_menu_provider.dart';
 import 'package:lintcrux/services/editor/click_to_source_service.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
 import 'package:lintcrux/shared/widgets/lintcrux_feature_tier_badge.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../support/host_independent_editor_resolver.dart';
 
@@ -76,6 +78,7 @@ Widget _harness({
   Locale locale = const Locale('en'),
   List<ViolationContextMenuEntry>? entries,
   EditorLauncher? launcher,
+  Violation? violation,
 }) {
   return ProviderScope(
     overrides: [
@@ -107,7 +110,7 @@ Widget _harness({
         body: Center(
           child: SizedBox(
             width: 800,
-            child: ViolationTableRow(violation: _v()),
+            child: ViolationTableRow(violation: violation ?? _v()),
           ),
         ),
       ),
@@ -248,6 +251,57 @@ void main() {
       expect(launcher.launches, hasLength(1));
       expect(launcher.launches.single.join(' '), contains('/x/y.sv'));
       expect(tester.takeException(), isNull);
+    });
+
+    // lintcrux#77: a finding imported from `lintcrux --sarif` keeps its path
+    // relative to `%SRCROOT%`; double-click opens the file the report names,
+    // found through the run's base table, as the source preview finds it.
+    testWidgets('double-click on an imported finding opens the file the '
+        'report names', (tester) async {
+      final tmp = Directory.systemTemp.createTempSync('lintcrux_row_sarif_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final source = p.normalize(p.join(tmp.path, 'design', 'rtl', 'top.sv'));
+      File(source)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('module top; endmodule\n');
+      final imported = Violation(
+        engineId: 'verilator',
+        ruleId: 'verilator/WIDTH',
+        severity: Severity.warning,
+        message: 'width mismatch',
+        location: const SourceLocation(
+          file: 'rtl/top.sv',
+          line: 3,
+          column: 1,
+          uriBaseId: '%SRCROOT%',
+        ),
+        sourceContext: SarifSourceContext(
+          originalUriBaseIds: <String, SarifArtifactBase>{
+            '%SRCROOT%': SarifArtifactBase(
+              uri: Uri.directory(p.join(tmp.path, 'design')).toString(),
+            ),
+          },
+        ),
+      );
+      final launcher = _RecordingLauncher();
+      await tester.pumpWidget(
+        _harness(
+          platform: TargetPlatform.macOS,
+          launcher: launcher,
+          violation: imported,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final center = tester.getCenter(find.byType(ViolationTableRow));
+      await tester.tapAt(center);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tapAt(center);
+      await tester.pumpAndSettle();
+
+      expect(launcher.launches, <List<String>>[
+        <String>['code', '-g', '$source:3:1'],
+      ]);
     });
 
     testWidgets('right-click still selects the row', (tester) async {

@@ -190,6 +190,106 @@ void main() {
       );
     });
 
+    test('the black boxes read for yosys-slang declare every table flop with '
+        'the ports and parameters of the Xilinx library', () {
+      // Declarations as in Yosys's own techlibs/xilinx/cells_sim.v (UG953):
+      // FDRE has C, CE, D, R, Q and INIT, IS_C_INVERTED, IS_D_INVERTED and
+      // IS_R_INVERTED; the `_1` falling-edge forms have INIT only.
+      final text = xilinxFlopBlackBoxes();
+      for (final name in FlopPrimitives.xilinx.keys) {
+        expect(text, contains('module $name(output Q, '), reason: name);
+      }
+      expect(
+        text,
+        contains(
+          'module FDRE(output Q, input C, input CE, input D, input R);\n'
+          "  parameter [0:0] INIT = 1'b0;\n"
+          "  parameter [0:0] IS_C_INVERTED = 1'b0;\n"
+          "  parameter [0:0] IS_D_INVERTED = 1'b0;\n"
+          "  parameter [0:0] IS_R_INVERTED = 1'b0;\n"
+          'endmodule\n',
+        ),
+      );
+      expect(
+        text,
+        contains(
+          'module FDCE_1(output Q, input C, input CE, input D, '
+          'input CLR);\n'
+          "  parameter [0:0] INIT = 1'b0;\n"
+          'endmodule\n',
+        ),
+      );
+      expect(
+        text,
+        contains("parameter [0:0] IS_PRE_INVERTED = 1'b0;"),
+        reason: 'FDPE',
+      );
+      expect('(* blackbox *)'.allMatches(text), hasLength(8));
+      // cells_sim.v: the set and preset flops power up at 1.
+      expect(
+        text,
+        contains(
+          'module FDSE(output Q, input C, input CE, input D, input S);\n'
+          "  parameter [0:0] INIT = 1'b1;\n",
+        ),
+      );
+      expect(
+        text,
+        contains(
+          'module FDPE_1(output Q, input C, input CE, input D, '
+          'input PRE);\n'
+          "  parameter [0:0] INIT = 1'b1;\n",
+        ),
+      );
+    });
+
+    test("every table primitive is defined by Yosys's cells_xtra.v or by the "
+        'black boxes the engine adds', () {
+      // The module list of Yosys 0.69's techlibs/xilinx/cells_xtra.v, recorded
+      // in the fixture directory (PROVENANCE.md), not read from the code.
+      final xtra = File(
+        'test/fixtures/systemverilog/netlist_mapped/cells_xtra_modules.txt',
+      ).readAsLinesSync().where((l) => l.isNotEmpty).toSet();
+      final stubs = <String>{
+        for (final m in RegExp(
+          r'^module (\w+)',
+          multiLine: true,
+        ).allMatches(xilinxPrimitiveBlackBoxes()))
+          m.group(1)!,
+      };
+      expect(stubs.intersection(xtra), isEmpty, reason: 'declared twice');
+      for (final name in <String>[
+        ...IoPrimitives.xilinx,
+        ...FlopPrimitives.xilinx.keys,
+      ]) {
+        expect(
+          xtra.contains(name) || stubs.contains(name),
+          isTrue,
+          reason: name,
+        );
+      }
+      expect(
+        stubs.containsAll(<String>[
+          'IBUF',
+          'IBUFG',
+          'OBUF',
+          'OBUFT',
+          'IOBUF',
+          'BUFG',
+          'BUFGCTRL',
+          'BUFHCE',
+        ]),
+        isTrue,
+      );
+      const text = xilinxIoBlackBoxes;
+      expect(
+        text,
+        contains('module IOBUF(inout IO, output O, input I, input T);'),
+      );
+      expect(text, contains('module OBUFT(output O, input I, input T);'));
+      expect(text, contains('parameter IOSTANDARD = "DEFAULT";'));
+    });
+
     test('an FDRE whose CE is tied to 1 through IS_CE_INVERTED is gated', () {
       final inverted = module.copyWith(
         cells: <String, Cell>{

@@ -11,9 +11,11 @@ import 'package:lintcrux/core/cli/cli_args.dart';
 import 'package:lintcrux/domain/enums/hdl_language.dart';
 import 'package:lintcrux/domain/enums/severity.dart';
 import 'package:lintcrux/domain/interfaces/lint_engine.dart';
+import 'package:lintcrux/domain/models/editor/editor_command.dart';
 import 'package:lintcrux/domain/models/engine_config.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
+import 'package:lintcrux/services/editor/click_to_source_service.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/headless/headless_runner.dart';
 import 'package:lintcrux/services/sarif/sarif_file_loader.dart';
@@ -21,6 +23,9 @@ import 'package:lintcrux/services/source_preview/source_preview_provider.dart';
 import 'package:lintcrux/services/source_preview/source_preview_service.dart';
 import 'package:lintcrux/services/violations/in_memory_violation_store.dart';
 import 'package:path/path.dart' as p;
+
+import '../../support/host_independent_editor_resolver.dart';
+import '../../support/noop_process.dart';
 
 /// Reports one finding on line [line] of [file].
 class _OneFindingEngine implements LintEngine {
@@ -62,6 +67,21 @@ class _OneFindingEngine implements LintEngine {
 
   @override
   void cancel() {}
+}
+
+/// Records the argv of every editor launch and spawns nothing.
+class _RecordingLauncher implements EditorLauncher {
+  final List<List<String>> calls = <List<String>>[];
+
+  @override
+  Future<Process> launch(
+    String executable,
+    List<String> arguments, {
+    Map<String, String>? environment,
+  }) async {
+    calls.add(arguments);
+    return const NoopProcess();
+  }
 }
 
 /// Serves nothing, as the browser's reader does: the web viewer has no file
@@ -224,6 +244,118 @@ void main() {
       expect(window.lines[12 - window.startLine], '  logic line_12;');
     },
   );
+
+  // Open in editor on the same imported finding opens the file the preview
+  // shows. The expected argv is the VS Code preset's (`-g file:line:col`)
+  // with the path the test wrote the source to.
+  group('Open in editor', () {
+    late _RecordingLauncher launcher;
+    late ClickToSourceService service;
+
+    setUp(() {
+      launcher = _RecordingLauncher();
+      service = ClickToSourceService(
+        commandFor: () => EditorCommand.vsCode,
+        launcher: launcher,
+        resolver: hostIndependentEditorResolver,
+      );
+    });
+
+    test('opens the file through %SRCROOT%', () async {
+      final v = await importOnly(sarifPath);
+      final result = await service.openFindingInEditor(
+        v.location,
+        sourceContext: v.sourceContext,
+      );
+      expect(result.success, isTrue, reason: result.errorMessage);
+      expect(launcher.calls, <List<String>>[
+        <String>['-g', '$sourcePath:12:3'],
+      ]);
+      expect(result.command.arguments, <String>['-g', '$sourcePath:12:3']);
+    });
+
+    test('a missing %SRCROOT% opens the copy beside the report', () async {
+      final elsewhere = p.join(tmp.path, 'elsewhere');
+      Directory(p.join(elsewhere, 'rtl')).createSync(recursive: true);
+      File(sarifPath).copySync(p.join(elsewhere, 'lint.sarif'));
+      File(sourcePath).copySync(p.join(elsewhere, 'rtl', 'top.sv'));
+      Directory(projectDir).deleteSync(recursive: true);
+
+      final v = await importOnly(p.join(elsewhere, 'lint.sarif'));
+      final result = await service.openFindingInEditor(
+        v.location,
+        sourceContext: v.sourceContext,
+      );
+      expect(result.success, isTrue, reason: result.errorMessage);
+      expect(launcher.calls.single, <String>[
+        '-g',
+        '${p.join(elsewhere, 'rtl', 'top.sv')}:12:3',
+      ]);
+    });
+
+    test('the relative path without its report is refused', () async {
+      final v = await importOnly(sarifPath);
+      final result = await service.openFindingInEditor(v.location);
+      expect(result.success, isFalse);
+      expect(
+        result.errorMessage,
+        ClickToSourceService.refusedNonAbsolutePathMessage,
+      );
+      expect(launcher.calls, isEmpty);
+    });
+
+    test('a report whose file is found nowhere is refused', () async {
+      Directory(projectDir).deleteSync(recursive: true);
+      final v = await importOnly(sarifPath);
+      final result = await service.openFindingInEditor(
+        v.location,
+        sourceContext: v.sourceContext,
+      );
+      expect(result.success, isFalse);
+      expect(
+        result.errorMessage,
+        ClickToSourceService.refusedNonAbsolutePathMessage,
+      );
+      expect(launcher.calls, isEmpty);
+    });
+
+    test('a directory where the file should be is not opened', () async {
+      // Only a regular file is opened: an editor handed a folder opens a
+      // workspace the report chose.
+      File(sourcePath).deleteSync();
+      Directory(sourcePath).createSync();
+      final v = await importOnly(sarifPath);
+      final result = await service.openFindingInEditor(
+        v.location,
+        sourceContext: v.sourceContext,
+      );
+      expect(result.success, isFalse);
+      expect(launcher.calls, isEmpty);
+    });
+
+    test('with no file system, as in the browser, it is refused', () async {
+      // The browser viewer gives every loaded report a sourceContext, and
+      // `dart:io` throws UnsupportedError there. The finding must still come
+      // back refused (the snackbar), not throw past the caller.
+      final v = await importOnly(sarifPath);
+      final web = ClickToSourceService(
+        commandFor: () => EditorCommand.vsCode,
+        launcher: launcher,
+        resolver: hostIndependentEditorResolver,
+        isFile: (_) => throw UnsupportedError('web'),
+      );
+      final result = await web.openFindingInEditor(
+        v.location,
+        sourceContext: v.sourceContext,
+      );
+      expect(result.success, isFalse);
+      expect(
+        result.errorMessage,
+        ClickToSourceService.refusedNonAbsolutePathMessage,
+      );
+      expect(launcher.calls, isEmpty);
+    });
+  });
 
   // `%`, `#` and `?` are URI delimiters (RFC 3986 §2.1, §3.4, §3.5). The
   // writer puts the relative path into `artifactLocation.uri` as it is, so

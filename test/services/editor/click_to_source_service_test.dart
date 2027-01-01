@@ -86,7 +86,9 @@ void main() {
         const SourceLocation(file: '/x/a.sv', line: 1, column: 1),
       );
       expect(result.success, isFalse);
-      expect(result.errorMessage, contains('Failed to launch code'));
+      // The diagnostic opens as the snackbar does (`editorLaunchFailed`),
+      // never "Failed to" (D-32).
+      expect(result.errorMessage, startsWith('Could not launch editor code'));
     });
 
     test(
@@ -197,7 +199,10 @@ void main() {
         expect(result.success, isFalse);
         // Falls through to the bare name, so the failure names `code`.
         expect(launcher.calls.single.executable, 'code');
-        expect(result.errorMessage, contains('Failed to launch code'));
+        expect(
+          result.errorMessage,
+          startsWith('Could not launch editor code'),
+        );
       },
     );
 

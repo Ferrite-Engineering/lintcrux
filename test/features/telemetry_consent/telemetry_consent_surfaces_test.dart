@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
@@ -13,7 +14,6 @@ import 'package:lintcrux/features/beta_expiry/beta_expiry_metrics.dart';
 import 'package:lintcrux/features/settings/screens/settings_screen.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 
-import '../../support/crux_finders.dart';
 import '../../support/telemetry_test_store.dart';
 
 /// The two consent surfaces, in LintCrux's own copy and at LintCrux's own

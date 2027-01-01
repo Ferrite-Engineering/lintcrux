@@ -523,6 +523,71 @@ const List<_Case> _cases = <_Case>[
       'endmodule',
     ],
   ),
+  // The same RTL (`../loop_and_latch/loop_and_latch.v`) under the script the
+  // Yosys check builds now, with `logger -warn "Latch inferred"` before
+  // `proc` so a latch is a warning on every Yosys (lintcrux#81). Captured,
+  // not typed, as `loop_and_latch` above, with the same Yosys 0.70+post:
+  // 0.70 already warns, so the logger repeats the latch warning under its
+  // `Found log message matching -W regex:` header. The golden has one latch.
+  _Case(
+    engineId: 'yosys',
+    name: 'loop_and_latch_logger',
+    cmdline:
+        'yosys -q -p \'read_verilog "loop_and_latch.v"; '
+        'hierarchy -check -top loop_and_latch; '
+        'logger -warn "Latch inferred"; proc; check -assert; '
+        'write_json "loop_and_latch.json"\'',
+    output: <String>[
+      r"Warning: Latch inferred for signal `\loop_and_latch.\q' from process "
+          r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
+          r'$auto$proc_dlatch.cc:559:proc_dlatch$17',
+      'Warning: Found log message matching -W regex:',
+      r"Warning: Latch inferred for signal `\loop_and_latch.\q' from process "
+          r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
+          r'$auto$proc_dlatch.cc:559:proc_dlatch$17',
+      'Warning: found logic loop in module loop_and_latch:',
+      r'    cell $or$loop_and_latch.v:13$2 ($or) source: '
+          'loop_and_latch.v:13.15-13.21',
+      '      B[0] --> Y[0]',
+      r'    cell $and$loop_and_latch.v:12$1 ($and) source: '
+          'loop_and_latch.v:12.15-12.21',
+      '      B[0] --> Y[0]',
+      "ERROR: Found 1 problems in 'check -assert'.",
+    ],
+  ),
+  // Typed, not captured: no Yosys 0.52 was at hand. The latch lines Yosys
+  // 0.52 (Ubuntu's package, the Linux CI runner's) prints for the same RTL
+  // under the same script, from the transcript in lintcrux#81: 0.52 logs the
+  // inference as plain text, which `-q` hides, so the logger's warning is the
+  // only latch output and its second line has no `Warning: ` prefix. Process
+  // and cell names as 0.70 gives them, with 0.52's `proc_dlatch.cc:432`.
+  // `check` still reports the loop as a warning on 0.52 (lintcrux#81), so
+  // the logger's lines are followed by the loop and the check summary
+  // exactly as in the captured `loop_and_latch` (exit status 1 there too):
+  // `proc` runs before `check`.
+  _Case(
+    engineId: 'yosys',
+    name: 'loop_and_latch_logger_0_52',
+    cmdline:
+        'yosys -q -p \'read_verilog "loop_and_latch.v"; '
+        'hierarchy -check -top loop_and_latch; '
+        'logger -warn "Latch inferred"; proc; check -assert; '
+        'write_json "loop_and_latch.json"\'',
+    output: <String>[
+      'Warning: Found log message matching -W regex:',
+      r"Latch inferred for signal `\loop_and_latch.\q' from process "
+          r"`\loop_and_latch.$proc$loop_and_latch.v:15$3': "
+          r'$auto$proc_dlatch.cc:432:proc_dlatch$17',
+      'Warning: found logic loop in module loop_and_latch:',
+      r'    cell $or$loop_and_latch.v:13$2 ($or) source: '
+          'loop_and_latch.v:13.15-13.21',
+      '      B[0] --> Y[0]',
+      r'    cell $and$loop_and_latch.v:12$1 ($and) source: '
+          'loop_and_latch.v:12.15-12.21',
+      '      B[0] --> Y[0]',
+      "ERROR: Found 1 problems in 'check -assert'.",
+    ],
+  ),
 ];
 
 void main() {

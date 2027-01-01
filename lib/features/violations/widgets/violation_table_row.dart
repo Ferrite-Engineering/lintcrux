@@ -127,16 +127,19 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
   }
 
   /// Selects the violation and opens it in the editor — the double-click
-  /// action — reporting a launch failure the way the Details pane's Open in
-  /// editor button does.
+  /// and Enter action — reporting a launch failure the way the Details
+  /// pane's Open in editor button does. A path an imported report wrote
+  /// relative to its base opens the file the source preview shows.
   Future<void> _openInEditor() async {
     final l10n = L10N.of(context);
     ref.read(selectedViolationProvider.notifier).select(widget.violation);
     // A finding with no source file has nothing to open.
     if (widget.violation.location.file.isEmpty) return;
-    final result = await ref
-        .read(clickToSourceServiceProvider)
-        .openInEditor(widget.violation.location);
+    final result = await openFindingInEditor(
+      ref,
+      widget.violation,
+      widget.violation.location,
+    );
     if (!mounted || result.success) return;
     showCruxErrorSnack(context, l10n.editorLaunchFailed('${result.command}'));
   }
@@ -215,13 +218,11 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
       height: kCruxTableRowHeight,
       child: DecoratedBox(
         key: const ValueKey('violationRowBackground'),
-        decoration: BoxDecoration(
-          color: isInspected
-              ? scheme.primaryContainer
-              : (selected ? scheme.secondaryContainer : null),
-          border: Border(
-            bottom: BorderSide(color: scheme.outlineVariant.withAlpha(96)),
-          ),
+        decoration: violationRowDecoration(
+          scheme,
+          highContrast: MediaQuery.highContrastOf(context),
+          inspected: isInspected,
+          checked: selected,
         ),
         child: Row(
           children: [
@@ -298,10 +299,9 @@ class _ViolationTableRowState extends ConsumerState<ViolationTableRow> {
                     // menu on touch hosts (the suite gesture-bubbling rule).
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onDoubleTap: () async {
+                      onDoubleTap: () {
                         if (!hasFile) return;
-                        final svc = ref.read(clickToSourceServiceProvider);
-                        await svc.openInEditor(violation.location);
+                        unawaited(_openInEditor());
                       },
                       // The visual cells stay exactly as they are: excluding
                       // them changes what is announced, not what is drawn.
@@ -463,6 +463,39 @@ class _LeadingCells extends StatelessWidget {
       child: cells,
     );
   }
+}
+
+/// The background of a violation row that is [inspected] (the Details pane
+/// shows it) or [checked] (its check box is ticked), under [scheme].
+///
+/// The standard theme fills the inspected row with the primary container and
+/// a checked row with the secondary container, under the cells' text, which
+/// is the surface's (`onSurface`). Under [highContrast] those containers run
+/// the other way from that text (light on dark, dark on light) and it falls
+/// to about 2:1, so the row keeps the surface: the inspected row gets a 2 px
+/// ring in the text colour, and a checked row's check box marks it.
+BoxDecoration violationRowDecoration(
+  ColorScheme scheme, {
+  required bool highContrast,
+  required bool inspected,
+  required bool checked,
+}) {
+  final divider = Border(
+    bottom: BorderSide(color: scheme.outlineVariant.withAlpha(96)),
+  );
+  if (highContrast) {
+    return BoxDecoration(
+      border: inspected
+          ? Border.all(color: scheme.onSurface, width: 2)
+          : divider,
+    );
+  }
+  return BoxDecoration(
+    color: inspected
+        ? scheme.primaryContainer
+        : (checked ? scheme.secondaryContainer : null),
+    border: divider,
+  );
 }
 
 /// [file] relative to [projectRoot] when it lies inside it, else [file]

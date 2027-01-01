@@ -17,6 +17,19 @@ import 'package:lintcrux/services/engines/yosys/yosys_engine_support.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+/// The revision of what [YosysCheckEngine] reports for the same sources and
+/// the same Yosys.
+///
+/// The lint-run cache stores the violations and replays them as they were
+/// stored, and its key holds the Yosys version string but neither the script
+/// this engine builds nor how `crux_yosys` parses the output. So the revision
+/// is part of every Yosys cache key (`CacheFingerprint.parserRevisionOf`).
+/// Bump it whenever the script or the parsing changes the findings for the
+/// same Yosys output. Revision 1 added `logger -warn "Latch inferred"` before
+/// `proc`: without it, an entry stored before on a Yosys that only logs a
+/// latch (0.52) would replay the run without its latch.
+const int kYosysCheckParserRevision = 1;
+
 /// LintCrux lint adapter around Yosys's `check -assert` synthesis-time
 /// diagnostics.
 ///
@@ -29,8 +42,14 @@ import 'package:path/path.dart' as p;
 /// read_liberty -lib … (the run's Liberty files, when it names any)
 /// read_verilog … (sources, +incdir+, +define+ translation)
 /// hierarchy -check -top <top>
+/// logger -warn "Latch inferred"
+/// proc
 /// check -assert
 /// ```
+///
+/// The `logger` statement makes `proc`'s latch inference a warning on every
+/// Yosys: Yosys runs with `-q`, which shows warnings and errors only, and
+/// Yosys 0.52 logs `Latch inferred` as plain text where 0.70 warns.
 ///
 /// SystemVerilog sources are read with `read_slang` instead when the Yosys
 /// in use has the yosys-slang frontend, and with `read_verilog -sv`
@@ -49,6 +68,10 @@ import 'package:path/path.dart' as p;
 /// - [YosysDiagnosticSeverity.error] → [Severity.error]
 /// - [YosysDiagnosticSeverity.warning] → [Severity.warning]
 /// - [YosysDiagnosticSeverity.info] → [Severity.note]
+///
+/// except a summary line (`yosys/check-summary`, such as `ERROR: Found 1
+/// problems in 'check -assert'.`, and `yosys/run-summary`), which counts the
+/// findings above it and is a note whatever Yosys labels it.
 ///
 /// Locations: a diagnostic's [YosysDiagnostic.filePath], line and column,
 /// under the project's name for the file. `crux_yosys` finds them for a
@@ -186,6 +209,12 @@ class YosysCheckEngine implements LintEngine {
           // -check` knows them and `check` sees which pins drive. The cache
           // key covers these files (`CacheFingerprint.configFilesOf`).
           libertyFiles: request.libertyFiles,
+          // `logger -warn "Latch inferred"` before `proc`: Yosys runs with
+          // `-q`, and a Yosys that logs latch inference as plain text
+          // (0.52, the Ubuntu package) would otherwise report a design with
+          // a latch as clean. crux_yosys drops the repeat on a Yosys that
+          // already warns (0.70).
+          warnOnLatchInference: true,
         ),
       );
 
@@ -481,9 +510,12 @@ class YosysCheckEngine implements LintEngine {
   }
 
   Violation _toViolation(YosysDiagnostic d, [YosysSpanPathResolver? paths]) {
-    final severity = _mapSeverity(d.severity);
+    final rule = _inferRuleId(d);
+    final severity = _noteRules.contains(rule)
+        ? Severity.note
+        : _mapSeverity(d.severity);
     final location = _resolveLocation(d, paths);
-    final ruleId = 'yosys/${_inferRuleId(d)}';
+    final ruleId = 'yosys/$rule';
     return Violation(
       engineId: id,
       ruleId: ruleId,
@@ -539,9 +571,26 @@ class YosysCheckEngine implements LintEngine {
     ('not found!', 'module-not-found'),
     ('is implicitly declared', 'implicit-declaration'),
     ('Replacing memory', 'memory-replaced'),
+    // `check -assert` ends a run that found problems with `ERROR: Found N
+    // problems in 'check -assert'.`; older Yosys ended `check` with `Found
+    // and reported N problems.`. Either counts the findings above it.
+    ("problems in 'check -assert'", 'check-summary'),
     ('Found and reported', 'check-summary'),
     ('Successfully finished', 'run-summary'),
   ];
+
+  /// Rules reported at note severity whatever label Yosys gave the line.
+  ///
+  /// A summary counts findings that are reported on their own lines, at their
+  /// own severity. `check -assert` prints its count as `ERROR:`, which made a
+  /// design with one logic loop report two errors, one of them a count of the
+  /// other, and the count's error decided `--exit-code` and the error totals.
+  /// At note (the catalogue default for both ids) it is still reported, so a
+  /// check finding the parser could not read is never a silent clean run.
+  static const Set<String> _noteRules = <String>{
+    'check-summary',
+    'run-summary',
+  };
 
   /// Punctuation stripped from a token's edges before it is judged.
   static final RegExp _edgePunctuation = RegExp(

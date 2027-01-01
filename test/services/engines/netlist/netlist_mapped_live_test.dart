@@ -10,7 +10,8 @@
 //
 // Needs a Yosys: set OSS_CAD_SUITE to the directory holding its bin/, or
 // put one on PATH. With or without yosys-slang (the engine reads with it
-// when it is there). Tagged `oss-cad-live`, which the CI `Test` job
+// when it is there, and gives it the Xilinx black boxes it needs for the
+// primitives these designs instantiate without defining). Tagged `oss-cad-live`, which the CI `Test` job
 // excludes; NETLIST_LIVE_REQUIRED=1 turns a missing Yosys into a failure.
 
 import 'dart:io';
@@ -150,16 +151,6 @@ void main() {
     () async {
       final violations = await runOn('fd_prims');
       if (violations == null) return;
-      // yosys-slang refuses an instance of a module no source defines, and
-      // crux_yosys passes it no option that keeps one,
-      // so the Yosys that reads SystemVerilog with slang cannot run this
-      // design. The built-in reader's Yosys does.
-      if (violations.any((v) => v.message.contains("unknown module 'FD"))) {
-        markTestSkipped(
-          'this Yosys reads with yosys-slang, which refuses FDRE',
-        );
-        return;
-      }
       final failures = violations.where((v) => v.isAnalysisFailure);
       expect(failures, isEmpty, reason: failures.map((v) => v.message).join());
       expect(
@@ -168,6 +159,41 @@ void main() {
             if (v.ruleId == 'netlist/iob-flop') v.raw['port']: v.location.line,
         },
         <String, int>{'din_en': 6, 'dshared': 8, 'nshared': 9},
+      );
+    },
+    tags: 'oss-cad-live',
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'io_prims: IBUFDS, ODDR and STARTUPE2 stay cells of their own type, so '
+    'no pin is a finding (the fixture PROVENANCE.md answer)',
+    () async {
+      final violations = await runOn('io_prims');
+      if (violations == null) return;
+      final failures = violations.where((v) => v.isAnalysisFailure);
+      expect(failures, isEmpty, reason: failures.map((v) => v.message).join());
+      expect(
+        violations.where((v) => v.ruleId == 'netlist/iob-flop'),
+        isEmpty,
+      );
+    },
+    tags: 'oss-cad-live',
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'buf_prims: IBUF and OBUF (with an IOSTANDARD parameter) and BUFG, which '
+    'Yosys ships only as whiteboxes, stay cells of their own type, so no pin '
+    'is a finding',
+    () async {
+      final violations = await runOn('buf_prims');
+      if (violations == null) return;
+      final failures = violations.where((v) => v.isAnalysisFailure);
+      expect(failures, isEmpty, reason: failures.map((v) => v.message).join());
+      expect(
+        violations.where((v) => v.ruleId == 'netlist/iob-flop'),
+        isEmpty,
       );
     },
     tags: 'oss-cad-live',

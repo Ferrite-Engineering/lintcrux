@@ -9,6 +9,16 @@ import 'package:lintcrux/domain/interfaces/violation_bookmark_store.dart';
 import 'package:lintcrux/domain/models/bookmarked_violation.dart';
 import 'package:lintcrux/services/persistence/atomic_json_file.dart';
 
+/// A finding as a run reports it now, for a bookmark an earlier release keyed
+/// by the fingerprint the finding had then: what
+/// [JsonFileViolationBookmarkStore.updateLastSeenForRun] re-keys it to.
+typedef BookmarkRelocation = ({
+  String fingerprint,
+  String ruleId,
+  String filePath,
+  int lineNumber,
+});
+
 /// The [ViolationBookmarkStore] backed by a versionable JSON file
 /// alongside the project source tree (typically
 /// `<project-root>/.lintcrux-bookmarks.json`).
@@ -44,7 +54,9 @@ import 'package:lintcrux/services/persistence/atomic_json_file.dart';
 /// `updatedAt` bump — stale-detection is informational). Bookmarks
 /// whose fingerprint does NOT appear simply keep their previous
 /// `lastSeenRunId`, which the panel renders as a "stale" indicator
-/// when it lags behind the latest run.
+/// when it lags behind the latest run. A bookmark keyed by the fingerprint
+/// an earlier release gave a finding that fired is seen too, and re-keyed to
+/// the finding's current fingerprint (see [updateLastSeenForRun]).
 ///
 /// Atomic writes (temp file + rename) keep the store crash-safe.
 ///
@@ -246,9 +258,20 @@ class JsonFileViolationBookmarkStore implements ViolationBookmarkStore {
   /// set; the store does not depend on the fingerprint algorithm
   /// directly. This keeps the store testable without dragging in the
   /// `BaselineFingerprint` machinery.
+  ///
+  /// [relocatedFingerprints] maps a fingerprint an earlier release gave a
+  /// finding that fired in this run to the finding as it is now
+  /// (`earlierBaselineFingerprintFor`). A bookmark keyed by such a
+  /// fingerprint was made in that release on this finding: it is seen too,
+  /// and is re-keyed to the current fingerprint, rule, file and line, so
+  /// every later lookup finds it by the finding's own fingerprint. When
+  /// another bookmark already holds the current fingerprint, the older one is
+  /// only marked seen: two bookmarks may not share a fingerprint.
   Future<void> updateLastSeenForRun({
     required String runId,
     required Set<String> firingFingerprints,
+    Map<String, BookmarkRelocation> relocatedFingerprints =
+        const <String, BookmarkRelocation>{},
   }) async {
     // Automatic bookkeeping after every run: with the file unreadable there
     // is nothing loaded to update, and nothing may be written.
@@ -256,7 +279,29 @@ class JsonFileViolationBookmarkStore implements ViolationBookmarkStore {
     var mutated = false;
     for (final entry in _byId.entries.toList()) {
       final bm = entry.value;
-      if (!firingFingerprints.contains(bm.fingerprint)) continue;
+      if (!firingFingerprints.contains(bm.fingerprint)) {
+        final now = relocatedFingerprints[bm.fingerprint];
+        if (now == null) continue;
+        final BookmarkedViolation updated;
+        if (_byFingerprint.containsKey(now.fingerprint)) {
+          if (bm.lastSeenRunId == runId) continue;
+          updated = bm.copyWith(lastSeenRunId: runId);
+        } else {
+          // Re-keyed in place: same id, note, color and timestamps.
+          updated = bm.copyWith(
+            fingerprint: now.fingerprint,
+            ruleId: now.ruleId,
+            filePath: now.filePath,
+            lineNumber: now.lineNumber,
+            lastSeenRunId: runId,
+          );
+          _byFingerprint.remove(bm.fingerprint);
+        }
+        _byId[entry.key] = updated;
+        _byFingerprint[updated.fingerprint] = updated;
+        mutated = true;
+        continue;
+      }
       if (bm.lastSeenRunId == runId) continue;
       // Stale-detection touches lastSeenRunId only — NOT updatedAt
       // (updatedAt is reserved for user-initiated edits).

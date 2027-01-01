@@ -21,7 +21,7 @@ writes, beside the design:
                             netlist the `netlist/unreset-control` rule reads
 
 For each design in test/fixtures/systemverilog/netlist_strobe/ (strobe.sv,
-fanout.sv, hier.sv, gate.sv) it writes the same `<design>.flat.json`, the netlist the
+fanout.sv, hier.sv, gate.sv, tick.sv, decode.sv) it writes the same `<design>.flat.json`, the netlist the
 `netlist/strobe-from-logic` and `netlist/enable-from-logic` rules read.
 
 Each tool runs from the fixture directory with relative file names, so no
@@ -56,7 +56,7 @@ UNRESET_CONTROL_DESIGNS = (
 )
 
 STROBE = os.path.join(FIXTURES, "netlist_strobe")
-STROBE_DESIGNS = ("strobe", "fanout", "hier", "gate")
+STROBE_DESIGNS = ("strobe", "fanout", "hier", "gate", "tick", "decode")
 
 # The passes the netlist engine runs after `proc` for a rule that reads the
 # flattened netlist (NetlistEngine.flattenedPasses).

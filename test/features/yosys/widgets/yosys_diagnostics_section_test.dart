@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_yosys/crux_yosys.dart';
@@ -12,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/features/yosys/widgets/yosys_diagnostics_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/yosys/yosys_diagnostics_provider.dart';
-import '../../../support/crux_finders.dart';
 
 /// Seeds [YosysDiagnosticsNotifier] with a fixed snapshot for a widget
 /// test — mirrors the `_SeedProjectNotifier extends CurrentProjectNotifier`

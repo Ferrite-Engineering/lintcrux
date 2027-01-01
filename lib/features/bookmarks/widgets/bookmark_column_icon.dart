@@ -48,14 +48,13 @@ class BookmarkColumnIcon extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lookup = ref.watch(violationBookmarkLookupMapProvider);
     final latestRunId = ref.watch(bookmarkFreshnessProvider);
-    final fingerprint = computeBookmarkFingerprint(
-      violation,
-      projectRoot: ref.watch(
-        currentProjectProvider.select((p) => p?.rootPath ?? ''),
-      ),
+    final projectRoot = ref.watch(
+      currentProjectProvider.select((p) => p?.rootPath ?? ''),
     );
+    // Also a bookmark an earlier release keyed by the finding's old
+    // fingerprint, so its row shows it and a tap removes it.
     final bookmark = lookup.maybeWhen(
-      data: (m) => m[fingerprint],
+      data: (m) => bookmarkForViolation(m, violation, projectRoot: projectRoot),
       orElse: () => null,
     );
     final l10n = L10N.of(context);

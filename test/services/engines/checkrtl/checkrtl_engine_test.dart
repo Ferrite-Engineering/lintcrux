@@ -931,22 +931,21 @@ void main() {
       expect(yosys.workingDirectories.single, contains('First Last'));
     });
 
-    test('with nothing in common, the run is not started', () async {
+    test('with nothing in common, the scratch files go where a script can '
+        'name them', () async {
       final yosys = _StubYosys(<_Answer>[_twoFlop]);
-      await expectLater(
-        CheckrtlEngine(
-          processRunner: yosys,
-          tempDirectory: temp,
-        ).run(_request()).toList(),
-        throwsA(
-          isA<EngineRunFailedException>().having(
-            (e) => e.reason,
-            'reason',
-            allOf(contains('not started'), contains('TMP')),
-          ),
-        ),
-      );
-      expect(yosys.calls, isEmpty);
+      final out = await CheckrtlEngine(
+        processRunner: yosys,
+        tempDirectory: temp,
+      ).run(_request()).toList();
+      expect(out.where((v) => v.ruleId == 'checkrtl/cdc'), hasLength(1));
+      final report = yosys.reportArguments.single;
+      expect(report, isNot(contains(' ')));
+      expect(p.isAbsolute(report), isTrue);
+      // Both the directory made under the temp directory and the one used
+      // instead are gone.
+      expect(temp.listSync(), isEmpty);
+      expect(Directory(p.dirname(report)).existsSync(), isFalse);
     });
 
     test('scriptPath keeps a bare path and refuses what it cannot carry', () {

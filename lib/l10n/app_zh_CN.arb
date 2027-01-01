@@ -603,7 +603,7 @@
   "@engineConfigRuleStrobeFromLogicHelp": {
     "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
   },
-  "engineConfigRuleEnableFromLogicHelp": "报告由逻辑驱动、且是许多寄存器使能的每个网络，无论其名称如何。使用处仅组合触发器和输入的逻辑（例如 tick 来自触发器时的 tick & run）不会被报告。",
+  "engineConfigRuleEnableFromLogicHelp": "报告由逻辑驱动、且是许多寄存器使能的每个网络，无论其名称如何。计数器节拍（将计数器与常量比较的逻辑）从 2 个寄存器起即会报告。使用处仅组合触发器和输入的逻辑（例如 tick 来自触发器时的 tick & run）不会被报告。",
   "@engineConfigRuleEnableFromLogicHelp": {
     "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
   },
@@ -623,7 +623,7 @@
   "@engineConfigEnableFanOutLabel": {
     "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
   },
-  "engineConfigEnableFanOutHelp": "当由逻辑驱动的网络至少是这么多寄存器的使能时，enable-from-logic 会报告它。留空则使用默认值 {threshold}。",
+  "engineConfigEnableFanOutHelp": "当由逻辑驱动的网络至少是这么多寄存器的使能时，enable-from-logic 会报告它。无论此值为多少，计数器节拍从 2 个寄存器起即会报告。留空则使用默认值 {threshold}。",
   "@engineConfigEnableFanOutHelp": {
     "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
     "placeholders": {
@@ -689,7 +689,7 @@
   "@searchNoResults": {
     "description": "Empty-state body shown in the search dialog when no violations match the active pattern."
   },
-  "exportSuccess": "已导出 {n} 条违规到 {path}",
+  "exportSuccess": "{n, plural, =1{已导出 1 条违规到 {path}} other{已导出 {n} 条违规到 {path}}}",
   "@exportSuccess": {
     "description": "Snackbar text shown after a successful export.",
     "placeholders": {
@@ -1710,6 +1710,7 @@
   "settingsDiagnosticsEnabledLabel": "启用诊断",
   "settingsDiagnosticsEnabledDescription": "在“工具”菜单中启用“标签页诊断”和“应用诊断”。调试版本和性能分析版本中始终启用。",
   "incomingFileNotSupported": "LintCrux 无法打开 {fileName}。",
+  "launchFilelistNeedsImport": "{fileName} 是文件列表。要用它创建项目，请使用 --import-filelist {fileName} 启动 LintCrux。",
   "diagnosticsDisabledSnack": "诊断已关闭。可在设置 > {section}中启用。",
   "inspectorClearSelection": "返回引擎状态",
   "dockTabSources": "源文件",

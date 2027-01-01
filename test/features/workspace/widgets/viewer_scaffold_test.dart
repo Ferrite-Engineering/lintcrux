@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
@@ -24,7 +25,6 @@ import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../support/crux_finders.dart';
 import '../../../support/in_memory_recent_store.dart';
 import '../../../support/telemetry_test_store.dart';
 

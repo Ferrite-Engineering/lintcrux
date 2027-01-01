@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_a11y/crux_a11y.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/domain/models/lint_project.dart';
 import 'package:lintcrux/features/engine_config/widgets/project_rule_toggles.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
+import 'package:lintcrux/services/engines/netlist/netlist_rules.dart';
 import 'package:lintcrux/services/project/current_project_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -205,6 +208,38 @@ void main() {
     expect(tester.widget<TextField>(fanOutField).enabled, isFalse);
   });
 
+  testWidgets('without a project the target family pop-up is disabled: it '
+      'is announced as not enabled and opens no menu', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, withProject: false);
+    final l10n = L10N.of(tester.element(find.byType(ProjectRuleToggles)));
+    final picker = find.byKey(const ValueKey('projectRule-targetFamily'));
+    expect(
+      tester.widget<CruxPopUpButton<NetlistTargetFamily?>>(picker).onChanged,
+      isNull,
+    );
+    await tester.ensureVisible(picker);
+    await tester.pumpAndSettle();
+    final button = find
+        .descendant(of: picker, matching: find.byType(CruxPressable))
+        .first;
+    expect(
+      tester.getSemantics(button),
+      isSemantics(
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+
+    await tester.tap(picker, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.engineConfigTargetFamilyXilinx), findsNothing);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
   testWidgets('the lintcrux#72 rules have a switch each, and their settings '
       'a field beside them', (tester) async {
     await pump(tester);
@@ -352,6 +387,21 @@ void main() {
 
     await tester.ensureVisible(picker);
     await tester.pumpAndSettle();
+    // The same node the no-project test reads: here enabled, with a tap.
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      tester.getSemantics(
+        find.descendant(of: picker, matching: find.byType(CruxPressable)).first,
+      ),
+      isSemantics(
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
     await tester.tap(picker);
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.engineConfigTargetFamilyXilinx).last);

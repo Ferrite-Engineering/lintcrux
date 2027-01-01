@@ -171,6 +171,92 @@ void main() {
     expect((await byId())['bm-1']?.lastSeenRunId, isNull);
   });
 
+  // LintCrux 2.0 filed a Yosys logic loop under `<yosys>` and a latch under
+  // `<module:NAME>`; 2.1 reports both at their RTL lines, which changes their
+  // fingerprint. A bookmark made in 2.0 is keyed by the old one. Each
+  // fingerprint is FNV-1a 64 over `<rule>|<file>|<message>`, computed outside
+  // this code base (the same entries as the 2.0 baseline in
+  // test/headless/yosys_locations_doors_test.dart).
+  group('a bookmark LintCrux 2.0 made on a Yosys finding', () {
+    const loopMessage = 'found logic loop in module loop_and_latch:';
+    const loopFingerprintIn20 = 'f5e7bb1f43d7557f';
+
+    Violation loop() => Violation(
+      engineId: 'yosys',
+      ruleId: 'yosys/logic-loop',
+      severity: Severity.warning,
+      message: loopMessage,
+      location: SourceLocation(
+        file: p.join(tmp.path, 'loop_and_latch.v'),
+        line: 13,
+        column: 15,
+      ),
+    );
+
+    BookmarkedViolation loopBookmarkIn20() => BookmarkedViolation(
+      id: 'bm-20',
+      fingerprint: loopFingerprintIn20,
+      ruleId: 'yosys/logic-loop',
+      filePath: '<yosys>',
+      lineNumber: 1,
+      snippet: loopMessage,
+      note: 'ask about this loop',
+      createdAt: DateTime.utc(2026, 11),
+      updatedAt: DateTime.utc(2026, 11),
+      lastSeenRunId: 'a-run-in-2.0',
+    );
+
+    test('is seen by the run, so it is not stale, and is re-keyed to the '
+        'loop at its RTL line', () async {
+      await store.addOrUpdate(loopBookmarkIn20());
+      violations.replaceFromEngine('yosys', [loop()]);
+      final container = tab();
+
+      final wrote = store.changed.first;
+      await completeRun(container);
+      await wrote.timeout(const Duration(seconds: 5));
+
+      final runId = container.read(bookmarkFreshnessProvider);
+      final all = await store.listAll();
+      expect(all, hasLength(1), reason: 'one bookmark, not a second one');
+      final bm = all.single;
+      expect(bm.id, 'bm-20');
+      expect(bm.lastSeenRunId, runId, reason: 'not stale');
+      expect(
+        bm.fingerprint,
+        computeBookmarkFingerprint(loop(), projectRoot: tmp.path),
+      );
+      expect(bm.filePath, p.join(tmp.path, 'loop_and_latch.v'));
+      expect(bm.lineNumber, 13);
+      expect(bm.note, 'ask about this loop');
+    });
+
+    test('a 2.0 bookmark on another module is not seen', () async {
+      // `<module:other>`: the latch of loop_and_latch never sat there.
+      await store.addOrUpdate(
+        BookmarkedViolation(
+          id: 'bm-other',
+          fingerprint: 'fp-latch-in-another-module',
+          ruleId: 'yosys/latch-inferred',
+          filePath: '<module:other>',
+          lineNumber: 1,
+          snippet: 'Latch inferred for signal',
+          createdAt: DateTime.utc(2026, 11),
+          updatedAt: DateTime.utc(2026, 11),
+        ),
+      );
+      violations.replaceFromEngine('yosys', [loop()]);
+      final container = tab();
+
+      await completeRun(container);
+
+      expect(container.read(bookmarkFreshnessProvider), isNotNull);
+      final bm = (await byId())['bm-other']!;
+      expect(bm.lastSeenRunId, isNull);
+      expect(bm.fingerprint, 'fp-latch-in-another-module');
+    });
+  });
+
   test('with no project (the no-op store) recordRun still publishes the '
       'run id', () {
     final container = ProviderContainer(

@@ -158,6 +158,48 @@ void main() {
     expect(out.last.ruleId, 'checkrtl/summary');
   });
 
+  test('a temp directory with a space and a project outside it, read with '
+      'yosys-slang', () async {
+    // A project on another drive than the temp directory: no relative path
+    // reaches the scratch files without the space.
+    final skip = _skip();
+    if (skip != null) {
+      markTestSkipped(skip);
+      return;
+    }
+    final temp = Directory(p.join(_work.path, 'First Last'))..createSync();
+    final project = Directory(p.join(_work.path, 'project'))..createSync();
+    final source = File(
+      p.join(_fixtures, 'cdc_two_flop.v'),
+    ).copySync(p.join(project.path, 'cdc_two_flop.sv')).path;
+    final out = await CheckrtlEngine(tempDirectory: temp)
+        .run(
+          LintRunRequest(
+            sourceFiles: <String>[source],
+            sourceLanguages: <String, HdlLanguage>{
+              source: HdlLanguage.systemVerilog,
+            },
+            binary: EngineBinaryConfig(
+              source: EngineBinarySource.custom,
+              path: _plugin,
+            ),
+            hostBinary: EngineBinaryConfig(
+              source: EngineBinarySource.custom,
+              path: _yosys,
+            ),
+            language: HdlLanguage.systemVerilog,
+            topModule: 'cdc_two_flop',
+            projectRoot: project.path,
+          ),
+        )
+        .toList();
+    expect(out.where((v) => v.isAnalysisFailure), isEmpty);
+    final v = out.singleWhere((v) => v.ruleId == 'checkrtl/cdc');
+    expect(v.location.file, source);
+    expect(v.location.line, 14);
+    expect(temp.listSync(), isEmpty);
+  });
+
   test('an argument checkrtl refuses is a bad option, not the RTL', () async {
     final skip = _skip();
     if (skip != null) {

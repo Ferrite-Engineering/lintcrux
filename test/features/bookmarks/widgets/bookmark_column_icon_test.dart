@@ -394,6 +394,72 @@ void main() {
       expect(swatches, isNotEmpty);
     });
 
+    // LintCrux 2.0 filed a Yosys logic loop under `<yosys>`; 2.1 reports it at
+    // its RTL line. A bookmark made in 2.0 is keyed by FNV-1a 64 over
+    // `yosys/logic-loop|<yosys>|found logic loop in module loop_and_latch:`,
+    // computed outside this code base.
+    group('a bookmark LintCrux 2.0 made on a Yosys logic loop', () {
+      const loop = Violation(
+        engineId: 'yosys',
+        ruleId: 'yosys/logic-loop',
+        severity: Severity.warning,
+        message: 'found logic loop in module loop_and_latch:',
+        location: SourceLocation(
+          file: '/proj/loop_and_latch.v',
+          line: 13,
+          column: 15,
+        ),
+      );
+      final in20 = BookmarkedViolation(
+        id: 'bm-20',
+        fingerprint: 'f5e7bb1f43d7557f',
+        ruleId: 'yosys/logic-loop',
+        filePath: '<yosys>',
+        lineNumber: 1,
+        snippet: 'found logic loop in module loop_and_latch:',
+        createdAt: DateTime.utc(2026, 11),
+        updatedAt: DateTime.utc(2026, 11),
+      );
+
+      testWidgets('shows on the loop row', (tester) async {
+        await _pump(
+          tester,
+          violation: loop,
+          overrides: [
+            violationBookmarkStoreProvider.overrideWithValue(
+              _FakeBookmarkStore(initial: [in20]),
+            ),
+          ],
+        );
+        expect(
+          find.byKey(const ValueKey('bookmarkColumnIcon-on')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('a tap removes it and leaves no bookmark', (tester) async {
+        final store = _FakeBookmarkStore(initial: [in20]);
+        await _pump(
+          tester,
+          violation: loop,
+          overrides: [
+            violationBookmarkStoreProvider.overrideWithValue(store),
+          ],
+        );
+        await tester.tap(find.byKey(const ValueKey('bookmarkColumnIcon-on')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(store.removed, isTrue);
+        expect(store.addedOrUpdated, isFalse);
+        expect(find.byType(BookmarkDialog), findsNothing);
+        expect(await store.listAll(), isEmpty);
+        expect(
+          find.byKey(const ValueKey('bookmarkColumnIcon-off')),
+          findsOneWidget,
+        );
+      });
+    });
+
     group('locale sweep', () {
       for (final loc in const [
         Locale('en'),

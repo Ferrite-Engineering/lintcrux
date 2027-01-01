@@ -10,7 +10,8 @@
       "summary": "A Liberty file cannot be read, so its library was not checked; the run does not pass.",
       "tags": [
         "liberty",
-        "analysis"
+        "analysis",
+        "tooling"
       ]
     },
     {

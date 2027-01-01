@@ -4,9 +4,12 @@
 import 'dart:io';
 
 import 'package:crux_io/crux_io.dart';
+import 'package:lintcrux/core/platform/web_mode.dart';
 import 'package:lintcrux/domain/models/editor/editor_command.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/services/engines/clean_engine_environment.dart';
+import 'package:lintcrux/services/sarif/sarif_uri_resolver.dart';
 
 /// Result of a click-to-source launch attempt.
 class ClickToSourceResult {
@@ -27,8 +30,12 @@ class ClickToSourceResult {
   /// The materialized executable + args that were invoked.
   final RenderedEditorCommand command;
 
-  /// Human-readable failure cause when [success] is `false`. English-
-  /// only; the snackbar translation wraps this.
+  /// Why the editor did not open, when [success] is `false`: either
+  /// [ClickToSourceService.refusedNonAbsolutePathMessage] or a diagnostic
+  /// naming the executable and the operating system's text. English and
+  /// never shown as it is: every surface tells the user with the
+  /// `editorLaunchFailed` string and [command], and a CXP peer gets a fixed
+  /// sentence.
   final String? errorMessage;
 }
 
@@ -246,7 +253,16 @@ class ClickToSourceService {
     this.resolver = const MacOsBundleEditorResolver(),
     this.environmentBuilder,
     this.onLaunched,
+    this.isFile,
   });
+
+  /// Whether a regular file exists at an absolute path. Defaults to
+  /// [FileSystemEntity.isFileSync], and to nothing in the browser, where no
+  /// path is looked up; tests inject a fake. Consulted only to find where a
+  /// path from an imported report is on this machine
+  /// ([resolveReportedLocation]). An [UnsupportedError] from it counts as
+  /// found nowhere.
+  final bool Function(String path)? isFile;
 
   /// Thunk returning the active editor command on each invocation.
   final EditorCommand Function() commandFor;
@@ -269,6 +285,80 @@ class ClickToSourceService {
   /// bare command is not on `PATH`. See [MacOsBundleEditorResolver].
   final MacOsBundleEditorResolver resolver;
 
+  /// The reason given when a location is refused for not carrying an
+  /// absolute path. A fixed sentence: it travels back to a CXP peer as a
+  /// `request_open_source` reason, and a refusal must not repeat the string
+  /// it refused (CXP §11.3). The user sees the "Could not launch editor"
+  /// snackbar, as for any launch that failed.
+  static const String refusedNonAbsolutePathMessage =
+      'Refusing to open the location: click-to-source only opens absolute '
+      'file paths, and this location did not carry one.';
+
+  /// Opens [location] of a finding in the user's configured editor, finding
+  /// a path an imported report wrote relative to its base first
+  /// ([resolveReportedLocation]). The inspector and the violation table call
+  /// this; everything else goes through [openInEditor] as before.
+  Future<ClickToSourceResult> openFindingInEditor(
+    SourceLocation location, {
+    SarifSourceContext? sourceContext,
+    String? sourceRoot,
+  }) => openInEditor(
+    resolveReportedLocation(
+      location,
+      sourceContext: sourceContext,
+      sourceRoot: sourceRoot,
+    ),
+  );
+
+  /// [location] with its file replaced by the absolute path, on this
+  /// machine, of the file an imported SARIF report names; [location]
+  /// unchanged when there is nothing to resolve or nowhere it resolves.
+  ///
+  /// A report from `lintcrux --sarif` names each file relative to
+  /// `%SRCROOT%`, and an imported finding keeps that path, so waivers and
+  /// baselines match it. Only a finding read from a report has a
+  /// [sourceContext]; for one, the places [SarifUriResolver.candidatePaths]
+  /// lists (through the location's `uriBaseId` and the run's
+  /// `originalUriBaseIds`, beside the report, under the [sourceRoot] the user
+  /// chose) are tried in order, the same places the source preview reads,
+  /// and the first that is an existing regular file at an absolute path is
+  /// taken. An engine path and a CXP peer's path have no context and are
+  /// judged by [openInEditor]'s absolute-path gate exactly as before; a
+  /// report path found nowhere stays relative and is refused there.
+  SourceLocation resolveReportedLocation(
+    SourceLocation location, {
+    SarifSourceContext? sourceContext,
+    String? sourceRoot,
+  }) {
+    if (sourceContext == null || isAbsoluteSpawnPath(location.file)) {
+      return location;
+    }
+    // The browser viewer has no file system to look in: `dart:io` throws
+    // UnsupportedError there. The path stays as the report wrote it and the
+    // absolute-path gate refuses it, so the user gets the snackbar.
+    final exists = isFile ?? (isWebMode ? null : FileSystemEntity.isFileSync);
+    if (exists == null) return location;
+    final candidates = SarifUriResolver().candidatePaths(
+      file: location.file,
+      uriBaseId: location.uriBaseId,
+      sourceContext: sourceContext,
+      sourceRoot: sourceRoot,
+    );
+    try {
+      for (final path in candidates) {
+        if (isAbsoluteSpawnPath(path) && exists(path)) {
+          return location.copyWith(file: path);
+        }
+      }
+      // A file system that cannot be asked (`dart:io` in the browser) is
+      // found nowhere: the gate refuses the path, not a crash of the click.
+      // ignore: avoid_catching_errors
+    } on UnsupportedError {
+      return location;
+    }
+    return location;
+  }
+
   /// Opens [location] in the user's configured editor.
   ///
   /// The spawn is routed through the augmented environment built by
@@ -282,14 +372,6 @@ class ClickToSourceService {
   /// "Could not launch editor" unless the app was started from a
   /// terminal. If the editor genuinely is not installed / on `PATH`,
   /// the launch still throws and surfaces the clear failure snackbar.
-  /// The reason given when a location is refused for not carrying an
-  /// absolute path. A fixed sentence: it is shown in the snackbar and
-  /// travels back to a CXP peer as a `request_open_source` reason, and a
-  /// refusal must not repeat the string it refused (CXP §11.3).
-  static const String refusedNonAbsolutePathMessage =
-      'Refusing to open the location: click-to-source only opens absolute '
-      'file paths, and this location did not carry one.';
-
   Future<ClickToSourceResult> openInEditor(SourceLocation location) async {
     final command = commandFor();
     // The last gate before a string the app did not author becomes argv.
@@ -358,10 +440,14 @@ class ClickToSourceService {
       return ClickToSourceResult(success: true, command: rendered);
     } on ProcessException catch (e) {
       _report(command.preset, ok: false);
+      // A diagnostic, never shown as it is: the surfaces say
+      // `editorLaunchFailed` with the command, and a CXP peer gets a fixed
+      // sentence, because the operating system's text can carry a path.
       return ClickToSourceResult(
         success: false,
         command: rendered,
-        errorMessage: 'Failed to launch ${rendered.executable}: ${e.message}',
+        errorMessage:
+            'Could not launch editor ${rendered.executable}: ${e.message}',
       );
     }
   }

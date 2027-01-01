@@ -603,7 +603,7 @@
   "@engineConfigRuleStrobeFromLogicHelp": {
     "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
   },
-  "engineConfigRuleEnableFromLogicHelp": "로직이 구동하고 여러 레지스터의 인에이블인 네트를 이름과 관계없이 각각 보고합니다. 플립플롭과 입력만 조합한 사용 지점의 로직(예: tick이 플립플롭에서 올 때의 tick & run)은 보고하지 않습니다.",
+  "engineConfigRuleEnableFromLogicHelp": "로직이 구동하고 여러 레지스터의 인에이블인 네트를 이름과 관계없이 각각 보고합니다. 카운터 틱(카운터를 상수와 비교하는 로직)은 레지스터 2개부터 보고합니다. 플립플롭과 입력만 조합한 사용 지점의 로직(예: tick이 플립플롭에서 올 때의 tick & run)은 보고하지 않습니다.",
   "@engineConfigRuleEnableFromLogicHelp": {
     "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
   },
@@ -623,7 +623,7 @@
   "@engineConfigEnableFanOutLabel": {
     "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
   },
-  "engineConfigEnableFanOutHelp": "로직이 구동하는 네트가 이 수 이상의 레지스터의 인에이블이면 enable-from-logic이 보고합니다. 비워 두면 기본값 {threshold}을(를) 사용합니다.",
+  "engineConfigEnableFanOutHelp": "로직이 구동하는 네트가 이 수 이상의 레지스터의 인에이블이면 enable-from-logic이 보고합니다. 카운터 틱은 이 값과 관계없이 레지스터 2개부터 보고합니다. 비워 두면 기본값 {threshold}을(를) 사용합니다.",
   "@engineConfigEnableFanOutHelp": {
     "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
     "placeholders": {
@@ -689,7 +689,7 @@
   "@searchNoResults": {
     "description": "Empty-state body shown in the search dialog when no violations match the active pattern."
   },
-  "exportSuccess": "{n}개의 위반을 {path}(으)로 내보냄",
+  "exportSuccess": "{n, plural, =1{1개의 위반을 {path}(으)로 내보냄} other{{n}개의 위반을 {path}(으)로 내보냄}}",
   "@exportSuccess": {
     "description": "Snackbar text shown after a successful export.",
     "placeholders": {
@@ -1710,6 +1710,7 @@
   "settingsDiagnosticsEnabledLabel": "진단 사용",
   "settingsDiagnosticsEnabledDescription": "도구 메뉴에서 탭 진단과 앱 진단을 사용할 수 있게 합니다. 디버그 및 프로파일 빌드에서는 항상 켜져 있습니다.",
   "incomingFileNotSupported": "LintCrux에서 {fileName}을(를) 열 수 없습니다.",
+  "launchFilelistNeedsImport": "{fileName}은(는) 파일 목록입니다. 이 파일로 프로젝트를 만들려면 --import-filelist {fileName} 옵션으로 LintCrux를 시작하세요.",
   "diagnosticsDisabledSnack": "진단이 꺼져 있습니다. 설정 > {section}에서 켜세요.",
   "inspectorClearSelection": "엔진 상태로 돌아가기",
   "dockTabSources": "소스",

@@ -10,7 +10,6 @@ import 'package:lintcrux/domain/models/editor/editor_command.dart';
 import 'package:lintcrux/features/settings/widgets/settings_section_card.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/editor/editor_command_provider.dart';
-import 'package:lintcrux/shared/widgets/labelled_radio.dart';
 
 /// Settings → Editors page.
 ///
@@ -133,23 +132,23 @@ class _SettingsEditorsSectionState
               },
               child: Column(
                 children: [
-                  LabelledRadio<EditorPreset>(
+                  CruxLabelledRadio<EditorPreset>(
                     value: EditorPreset.vsCode,
                     title: l10n.settingsEditorPresetVsCode,
                   ),
-                  LabelledRadio<EditorPreset>(
+                  CruxLabelledRadio<EditorPreset>(
                     value: EditorPreset.sublime,
                     title: l10n.settingsEditorPresetSublime,
                   ),
-                  LabelledRadio<EditorPreset>(
+                  CruxLabelledRadio<EditorPreset>(
                     value: EditorPreset.vim,
                     title: l10n.settingsEditorPresetVim,
                   ),
-                  LabelledRadio<EditorPreset>(
+                  CruxLabelledRadio<EditorPreset>(
                     value: EditorPreset.emacs,
                     title: l10n.settingsEditorPresetEmacs,
                   ),
-                  LabelledRadio<EditorPreset>(
+                  CruxLabelledRadio<EditorPreset>(
                     value: EditorPreset.custom,
                     title: l10n.settingsEditorPresetCustom,
                   ),

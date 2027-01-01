@@ -642,7 +642,7 @@
   "@engineConfigRuleStrobeFromLogicHelp": {
     "description": "Help under the switch for the netlist/strobe-from-logic rule (the rule id is the switch label and is not translated). A tick, strobe or clock enable is a one-cycle pulse that paces other logic; a flop is a flip-flop."
   },
-  "engineConfigRuleEnableFromLogicHelp": "Reports each net that logic drives and that is the enable of many registers, whatever it is called. Logic at the point of use that combines only flops and inputs, such as tick & run with tick from a flop, is not reported.",
+  "engineConfigRuleEnableFromLogicHelp": "Reports each net that logic drives and that is the enable of many registers, whatever it is called. A counter tick, logic that compares a counter with a constant, is reported from 2 registers. Logic at the point of use that combines only flops and inputs, such as tick & run with tick from a flop, is not reported.",
   "@engineConfigRuleEnableFromLogicHelp": {
     "description": "Help under the switch for the netlist/enable-from-logic rule (the rule id is the switch label and is not translated). 'tick & run' is a Verilog expression and stays untranslated."
   },
@@ -662,7 +662,7 @@
   "@engineConfigEnableFanOutLabel": {
     "description": "Label of the field under the netlist/enable-from-logic switch that holds how many registers a net must enable to be reported."
   },
-  "engineConfigEnableFanOutHelp": "enable-from-logic reports a net that logic drives when it is the enable of at least this many registers. Empty uses the default, {threshold}.",
+  "engineConfigEnableFanOutHelp": "enable-from-logic reports a net that logic drives when it is the enable of at least this many registers. A counter tick is reported from 2 registers whatever this value. Empty uses the default, {threshold}.",
   "@engineConfigEnableFanOutHelp": {
     "description": "Help under the fan-out threshold field. enable-from-logic is a rule id and stays untranslated.",
     "placeholders": {
@@ -728,7 +728,7 @@
   "@searchNoResults": {
     "description": "Empty-state body shown in the search dialog when no violations match the active pattern."
   },
-  "exportSuccess": "Exported {n} violations to {path}",
+  "exportSuccess": "{n, plural, =1{Exported 1 violation to {path}} other{Exported {n} violations to {path}}}",
   "@exportSuccess": {
     "description": "Snackbar text shown after a successful export.",
     "placeholders": {
@@ -2183,6 +2183,15 @@
   "incomingFileNotSupported": "LintCrux cannot open {fileName}.",
   "@incomingFileNotSupported": {
     "description": "Snackbar shown when macOS opens LintCrux with a file it has no way to open (for example Open With on a file type LintCrux does not handle). The placeholder is the file's name.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "launchFilelistNeedsImport": "{fileName} is a filelist. To make a project from it, start LintCrux with --import-filelist {fileName}.",
+  "@launchFilelistNeedsImport": {
+    "description": "Snackbar shown when LintCrux is started with a Vivado .f filelist as a plain command-line argument. It is not imported (importing writes a project file beside it); the message names the option that imports it. The placeholder is the file's name. Keep --import-filelist as it is: it is the command-line option.",
     "placeholders": {
       "fileName": {
         "type": "String"

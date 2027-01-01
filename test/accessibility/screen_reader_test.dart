@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/core/shortcuts/shortcut_manager_widget.dart';
 import 'package:lintcrux/core/telemetry/lintcrux_telemetry_config.dart';
 import 'package:lintcrux/core/telemetry/lintcrux_telemetry_strings.dart';
+import 'package:lintcrux/domain/models/sarif_source_context.dart';
 import 'package:lintcrux/domain/models/source_location.dart';
 import 'package:lintcrux/domain/models/violation.dart';
 import 'package:lintcrux/features/import_viewer/providers/imported_sarif_providers.dart';
@@ -367,6 +368,14 @@ class _RecordingEditor implements ClickToSourceService {
       command: RenderedEditorCommand(executable: 'code', arguments: []),
     );
   }
+
+  // These findings carry absolute paths, so a finding opens as it is.
+  @override
+  Future<ClickToSourceResult> openFindingInEditor(
+    SourceLocation location, {
+    SarifSourceContext? sourceContext,
+    String? sourceRoot,
+  }) => openInEditor(location);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

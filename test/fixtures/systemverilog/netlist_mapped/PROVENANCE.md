@@ -101,5 +101,16 @@ at all is tested on a copy of the `srl_port` mapped netlist with the port
 - `test/services/engines/netlist/netlist_mapped_engine_test.dart` runs the
   engine over a stand-in Yosys that hands back these netlists.
 - `test/services/engines/netlist/netlist_mapped_live_test.dart` runs the real
-  engine and a real Yosys over `iob_srl.sv`, `srl_port.sv` and
-  `fd_prims.sv` (tagged `oss-cad-live`).
+  engine and a real Yosys over `iob_srl.sv`, `srl_port.sv`, `fd_prims.sv` and
+  `io_prims.sv` (tagged `oss-cad-live`), with yosys-slang when the Yosys has
+  it: yosys-slang refuses an unknown module, so the engine reads the Xilinx
+  black boxes first, and `io_prims` and `fd_prims` come out as in the
+  recordings above (checked on the OSS CAD Suite's Yosys 0.69). `buf_prims.sv`
+  (`IBUF` and `OBUF` with an `IOSTANDARD` parameter, and `BUFG`) gives no
+  `netlist/iob-flop` finding: every pad pin is wired to an I/O primitive.
+- `cells_xtra_modules.txt` is the module list of Yosys 0.69's
+  `techlibs/xilinx/cells_xtra.v` (OSS CAD Suite 2026-10-13, `grep '^module '`).
+  `iob_flop_rule_test.dart` checks every `IoPrimitives.xilinx` and
+  `FlopPrimitives.xilinx` name is in it or in the engine's own declarations;
+  `IBUF`, `IBUFG`, `OBUF`, `OBUFT`, `IOBUF`, `BUFG`, `BUFGCTRL` and `BUFHCE`
+  are not in it (Yosys ships them in `cells_sim.v`).

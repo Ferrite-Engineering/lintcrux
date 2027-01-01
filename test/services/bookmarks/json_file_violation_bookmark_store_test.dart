@@ -367,6 +367,94 @@ void main() {
       },
     );
 
+    group('a bookmark keyed by a fingerprint an earlier release gave', () {
+      const now = (
+        fingerprint: 'fp_now',
+        ruleId: 'yosys/logic-loop',
+        filePath: '/p/loop.v',
+        lineNumber: 13,
+      );
+
+      test('is seen and re-keyed to the finding as it is now', () async {
+        final store = JsonFileViolationBookmarkStore(
+          file,
+          projectRoot: tmp.path,
+        );
+        addTearDown(store.dispose);
+        await store.load();
+        await store.addOrUpdate(
+          _bm(
+            id: 'bm_20',
+            fingerprint: 'fp_then',
+            ruleId: 'yosys/logic-loop',
+            filePath: '<yosys>',
+            line: 1,
+            note: 'ask about this loop',
+            color: '#FF5722',
+            lastSeenRunId: 'run-1',
+          ),
+        );
+        await store.addOrUpdate(_bm(id: 'bm_other', fingerprint: 'fp_b'));
+
+        await store.updateLastSeenForRun(
+          runId: 'run-2',
+          firingFingerprints: {'fp_now'},
+          relocatedFingerprints: {'fp_then': now},
+        );
+
+        final byId = {for (final b in await store.listAll()) b.id: b};
+        expect(byId, hasLength(2));
+        final moved = byId['bm_20']!;
+        expect(moved.fingerprint, 'fp_now');
+        expect(moved.ruleId, 'yosys/logic-loop');
+        expect(moved.filePath, '/p/loop.v');
+        expect(moved.lineNumber, 13);
+        expect(moved.lastSeenRunId, 'run-2');
+        expect(moved.note, 'ask about this loop');
+        expect(moved.color, '#FF5722');
+        expect(moved.updatedAt, DateTime.utc(2026, 5, 25, 12));
+        expect(await store.lookupByFingerprint('fp_now'), moved);
+        expect(await store.lookupByFingerprint('fp_then'), isNull);
+        expect(byId['bm_other']!.lastSeenRunId, isNull);
+
+        // Written: a store reading the file finds it under its new key.
+        final reread = JsonFileViolationBookmarkStore(
+          file,
+          projectRoot: tmp.path,
+        );
+        addTearDown(reread.dispose);
+        await reread.load();
+        expect((await reread.lookupByFingerprint('fp_now'))?.id, 'bm_20');
+      });
+
+      test('when another bookmark holds the current fingerprint, is only '
+          'marked seen', () async {
+        final store = JsonFileViolationBookmarkStore(
+          file,
+          projectRoot: tmp.path,
+        );
+        addTearDown(store.dispose);
+        await store.load();
+        await store.addOrUpdate(
+          _bm(id: 'bm_20', fingerprint: 'fp_then', filePath: '<yosys>'),
+        );
+        await store.addOrUpdate(_bm(id: 'bm_21', fingerprint: 'fp_now'));
+
+        await store.updateLastSeenForRun(
+          runId: 'run-2',
+          firingFingerprints: {'fp_now'},
+          relocatedFingerprints: {'fp_then': now},
+        );
+
+        final byId = {for (final b in await store.listAll()) b.id: b};
+        expect(byId['bm_20']!.fingerprint, 'fp_then');
+        expect(byId['bm_20']!.lastSeenRunId, 'run-2');
+        expect(byId['bm_21']!.fingerprint, 'fp_now');
+        expect(byId['bm_21']!.lastSeenRunId, 'run-2');
+        expect((await store.lookupByFingerprint('fp_now'))?.id, 'bm_21');
+      });
+    });
+
     test(
       'atomic write leaves no .tmp file behind on success',
       () async {

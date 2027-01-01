@@ -67,8 +67,9 @@ class BaselineFilter {
         continue;
       }
       // A finding an earlier release filed at a synthetic location (a Yosys
-      // logic loop or latch at `<module:X>` or `<yosys>`) matches the entry
-      // that release froze for it.
+      // logic loop or latch at `<module:X>` or `<yosys>`) or under another
+      // rule id (the Yosys check summary) matches the entry that release
+      // froze for it.
       final earlier = earlierBaselineFingerprintFor(
         v,
         projectRoot: projectRoot,

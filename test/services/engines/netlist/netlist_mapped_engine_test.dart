@@ -65,8 +65,8 @@ class _FakeYosys implements ProcessRunner {
     final s = arguments.last;
     script = s;
     final targets = RegExp(
-      r'write_json (?:"([^"]+)"|([^\s;]+))',
-    ).allMatches(s).map((m) => m.group(1) ?? m.group(2)!).toList();
+      'write_json "([^"]+)"',
+    ).allMatches(s).map((m) => m.group(1)!).toList();
     for (var i = 0; i < targets.length && i < snapshots.length; i++) {
       File(targets[i]).writeAsStringSync(snapshots[i]);
     }
@@ -186,7 +186,7 @@ void main() {
         yosys.script,
         matches(
           RegExp(
-            r'opt_clean; write_json \S+-flat\.json; '
+            r'opt_clean; write_json "[^"]+-flat\.json"; '
             'synth_xilinx -flatten -top iob_srl; write_json "',
           ),
         ),
@@ -359,13 +359,13 @@ void main() {
         topModule: 'top',
       );
       expect(plan.extraCommands, <String>[
-        'write_json /tmp/a.json',
+        'write_json "/tmp/a.json"',
         'flatten',
         'opt_expr',
         'opt_clean',
         'opt_dff',
         'opt_clean',
-        'write_json /tmp/b.json',
+        'write_json "/tmp/b.json"',
         'synth_xilinx -flatten -top top',
       ]);
       expect(plan.snapshots, <NetlistStage, String>{

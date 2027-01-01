@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lintcrux/app.dart';
+import 'package:lintcrux/core/cli/cli_args.dart';
+import 'package:lintcrux/core/cli/cli_args_provider.dart';
 import 'package:lintcrux/features/project/services/open_project_service.dart';
 import 'package:lintcrux/features/workspace/providers/workspace_provider.dart';
 import 'package:lintcrux/features/workspace/services/incoming_file_kind.dart';
@@ -19,6 +21,7 @@ import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/platform/incoming_file_source.dart';
 import 'package:lintcrux/services/workspace/lintcrux_workspace_codec.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/telemetry_test_store.dart';
@@ -399,6 +402,213 @@ void main() {
         findsOneWidget,
       );
       expect(opener.calls, isEmpty);
+    });
+  });
+
+  // A cold launch from a file manager (the Linux desktop entry's `%F`, a
+  // Windows file association) or `lintcrux top.sv` names its files on the
+  // command line. Each opens as the same file double-clicked on a running
+  // LintCrux does, refusals included, never dropped without a word.
+  group('LintcruxApp opens the files a first launch names', () {
+    late Directory tempDir;
+    late _FakeIncomingFiles incoming;
+    late _RecordingOpener opener;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      PackageInfo.setMockInitialValues(
+        appName: 'lintcrux',
+        packageName: 'com.ferrite.lintcrux',
+        version: '0.0.0',
+        buildNumber: '0',
+        buildSignature: '',
+      );
+      tempDir = await Directory.systemTemp.createTemp('lintcrux_launch_');
+      incoming = _FakeIncomingFiles();
+      opener = _RecordingOpener();
+    });
+
+    tearDown(() async {
+      await incoming.close();
+      if (tempDir.existsSync()) await tempDir.delete(recursive: true);
+    });
+
+    Future<void> boot(
+      WidgetTester tester,
+      CliArgs args, {
+      bool settle = true,
+    }) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...telemetryDeclinedOverrides(),
+            ...lintcruxPhase5Overrides(),
+            cliArgsProvider.overrideWithValue(args),
+            workspaceServiceProvider.overrideWithValue(
+              WorkspaceService(
+                codec: const LintcruxWorkspaceCodec(),
+                directoryFactory: () async => tempDir,
+              ),
+            ),
+            incomingFileSourceProvider.overrideWithValue(incoming),
+            cruxCxpRuntimeProvider.overrideWith((_) async => null),
+            openProjectInWorkspaceProvider.overrideWithValue((_) => opener),
+          ],
+          child: const LintcruxApp(),
+        ),
+      );
+      // A SARIF report loading animates its progress until the real event
+      // loop delivers the file, so that case pumps frames instead.
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+        await tester.pump();
+      }
+    }
+
+    L10N l10nOf(WidgetTester tester) =>
+        L10N.of(tester.element(find.byType(Navigator).first));
+
+    /// Advances real time until [text] shows: a SARIF report is read from
+    /// disk, which only completes on the real event loop.
+    Future<void> waitFor(WidgetTester tester, String text) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (find.text(text).evaluate().isEmpty) {
+        if (DateTime.now().isAfter(deadline)) break;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+    }
+
+    /// The snackbar showing now, by its text, then dismissed so the next one
+    /// queued shows.
+    Future<void> expectSnackThenDismiss(
+      WidgetTester tester,
+      String text,
+    ) async {
+      expect(find.text(text), findsOneWidget);
+      ScaffoldMessenger.of(
+        tester.element(find.text(text)),
+      ).removeCurrentSnackBar();
+      // Frames for the next snackbar's entrance, without settling: the
+      // report still loading keeps a progress animation running.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets(
+      'a workspace, a session, a SARIF report, an HDL source and a text file '
+      'each reach their opener or the refusal, in the order named',
+      (tester) async {
+        final report = File('${tempDir.path}/ci.sarif')
+          ..writeAsBytesSync(
+            File(
+              'test/fixtures/sarif/verilator_basic.sarif.json',
+            ).readAsBytesSync(),
+          );
+        await boot(
+          tester,
+          CliArgs(
+            paths: <String>[
+              '/w/team.lintcrux-workspace',
+              '/w/review.lintcrux-session',
+              report.path,
+              '/w/top.sv',
+              '/w/notes.txt',
+            ],
+          ),
+          settle: false,
+        );
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(opener.calls, <String>[
+          'openWorkspace /w/team.lintcrux-workspace',
+          'openSession /w/review.lintcrux-session',
+        ]);
+        // The recording opener fails the session, which is reported first.
+        expect(find.textContaining('recorded'), findsOneWidget);
+        ScaffoldMessenger.of(
+          tester.element(find.textContaining('recorded')),
+        ).removeCurrentSnackBar();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        // The report opens in the read-only viewer, as File > Import SARIF
+        // report does; it is read on the real event loop, and the files
+        // after it wait for it.
+        await waitFor(tester, 'ci.sarif');
+        expect(find.text('ci.sarif'), findsWidgets);
+        // Then the HDL source: no project is open, so File > Open Source
+        // Files' message; then the text file's refusal, queued behind it.
+        final l10n = l10nOf(tester);
+        await waitFor(tester, l10n.openSourcesNoActiveProject);
+        await expectSnackThenDismiss(tester, l10n.openSourcesNoActiveProject);
+        await expectSnackThenDismiss(
+          tester,
+          l10n.incomingFileNotSupported('notes.txt'),
+        );
+        expect(opener.calls, hasLength(2));
+      },
+    );
+
+    testWidgets(
+      'projects keep opening as positional arguments, in order with the '
+      'other files, between --workspace and --session',
+      (tester) async {
+        await boot(
+          tester,
+          const CliArgs(
+            workspacePath: '/w/flag.lintcrux-workspace',
+            paths: <String>[
+              '/w/team.lintcrux-workspace',
+              '/w/top.lintcrux',
+              '/w/soc.crux-project',
+            ],
+            sessionPath: '/w/flag.lintcrux-session',
+          ),
+        );
+        expect(opener.calls, <String>[
+          'openWorkspace /w/flag.lintcrux-workspace',
+          'openWorkspace /w/team.lintcrux-workspace',
+          'openProject /w/top.lintcrux',
+          'openProject /w/soc.crux-project',
+          'openSession /w/flag.lintcrux-session',
+        ]);
+      },
+    );
+
+    testWidgets(
+      'a filelist is not imported unless --import-filelist names it, and '
+      'says so',
+      (tester) async {
+        final filelist = File('${tempDir.path}/files.f')
+          ..writeAsStringSync('top.sv\n');
+        await boot(tester, CliArgs(paths: <String>[filelist.path]));
+        expect(opener.calls, isEmpty);
+        expect(
+          File('${tempDir.path}/files.lintcrux').existsSync(),
+          isFalse,
+          reason: 'importing writes a project beside the filelist',
+        );
+        expect(
+          find.text(l10nOf(tester).launchFilelistNeedsImport('files.f')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a relative argument opens against the working directory', (
+      tester,
+    ) async {
+      await boot(
+        tester,
+        const CliArgs(paths: <String>['team.lintcrux-workspace']),
+      );
+      expect(opener.calls, <String>[
+        'openWorkspace ${p.join(Directory.current.path, 'team.lintcrux-workspace')}',
+      ]);
     });
   });
 }
