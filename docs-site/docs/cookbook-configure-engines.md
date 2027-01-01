@@ -11,7 +11,7 @@ Out of the box, LintCrux runs every engine that has a source file in a language 
 
 1. **Choose the engines in the project file.**
 
-    Open the project's `.lintcrux` file in your editor and set `enabledEngineIds` to the engines you want, for example `["verilator", "verible", "slang"]` on a pure-SystemVerilog design. An empty or missing list means *every* engine, so list only the ones you have installed. Engines left out never launch and never produce findings. For a one-off headless run, `--engine <id>` (repeatable) does the same without editing the file.
+    Open the project's `.lintcrux` file in your editor and set `enabledEngineIds` to the engines you want, for example `["verilator", "verible", "slang"]` on a pure-SystemVerilog design. An empty or missing list means *every* engine, so list only the ones you have installed. Engines left out do not run, with two exceptions from LintCrux 2.1: the `netlist` engine joins the run whenever the project turns one of its [rules](netlist-rules.md#turning-on) on, and the `liberty` and `gatelevel` engines join it whenever the project names [Liberty files](liberty.md#naming), whatever `enabledEngineIds` says. `netlist` and `gatelevel` run Yosys, so a machine without Yosys reports them as unavailable. `liberty` starts no program. For a one-off headless run, `--engine <id>` (repeatable) replaces the whole selection without editing the file, these engines included, so `--engine verilator` runs Verilator alone.
 
 2. **Pin the binaries.**
 

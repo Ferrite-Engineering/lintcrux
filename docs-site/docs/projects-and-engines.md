@@ -126,7 +126,7 @@ What you recorded against the 2.0 locations still applies:
 
 ### Which engines run {#which-engines}
 
-`enabledEngineIds` selects the engines. **An empty list means every registered engine**, which is what a new or imported project starts with, so list only the engines you have installed if you do not want the rest reported as unavailable. On the command line, `--engine <id>` (repeatable) narrows a headless run without editing the file.
+`enabledEngineIds` selects the engines. From LintCrux 2.1, three engines are added to the list when the project asks for them another way: `netlist` when a rule under `perEngineOptions.netlist.rules` is on (see [Netlist rules](netlist-rules.md#turning-on)), and `liberty` and `gatelevel` when the project names Liberty files (see [Liberty libraries](liberty.md#naming) and [Gate-level netlists](gate-level.md#running)). `netlist` and `gatelevel` need Yosys; `liberty` starts no program. **An empty list means every registered engine**, which is what a new or imported project starts with, so list only the engines you have installed if you do not want the rest reported as unavailable, keeping in mind that a project with a netlist rule on or with Liberty files still needs Yosys for the engines it adds. On the command line, `--engine <id>` (repeatable) replaces the whole selection for one headless run without editing the file, so it leaves those three engines out unless it names them. `--allow-missing-engines` lets a headless run go ahead without an engine that is not installed.
 
 ### Verible rule profiles
 
