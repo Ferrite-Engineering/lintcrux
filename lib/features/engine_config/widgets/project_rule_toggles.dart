@@ -99,21 +99,20 @@ class ProjectRuleToggles extends ConsumerWidget {
             expand: true,
             semanticLabel: l10n.engineConfigTargetFamilyLabel,
             placeholder: l10n.engineConfigTargetFamilyNone,
-            onChanged: (family) {
-              if (project == null) return;
-              unawaited(_saveFamily(context, ref, family));
-            },
+            // No project: disabled like the switches, so it is no Tab stop
+            // and is not announced as a control that can be used.
+            onChanged: project == null
+                ? null
+                : (family) => unawaited(_saveFamily(context, ref, family)),
             items: [
               CruxPopUpItem<NetlistTargetFamily?>(
                 value: null,
                 label: l10n.engineConfigTargetFamilyNone,
-                enabled: project != null,
               ),
               for (final family in NetlistTargetFamily.values)
                 CruxPopUpItem<NetlistTargetFamily?>(
                   value: family,
                   label: _familyLabel(l10n, family),
-                  enabled: project != null,
                 ),
             ],
           ),
