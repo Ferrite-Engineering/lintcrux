@@ -10,7 +10,8 @@
       "summary": "The netlist connects power and ground pins, which Yosys does not read from Liberty, so it was not checked; the run does not pass.",
       "tags": [
         "gatelevel",
-        "analysis"
+        "analysis",
+        "tooling"
       ]
     },
     {
@@ -19,7 +20,8 @@
       "summary": "Yosys could not elaborate the netlist over the Liberty cells, or a Liberty file or cell list could not be read, so nothing was checked.",
       "tags": [
         "gatelevel",
-        "analysis"
+        "analysis",
+        "tooling"
       ]
     },
     {
