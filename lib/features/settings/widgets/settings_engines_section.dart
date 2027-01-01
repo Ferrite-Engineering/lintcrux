@@ -79,8 +79,8 @@ class SettingsEnginesSection extends ConsumerWidget {
               if (hasOwnBinary(engine.id)) _EngineRow(engine: engine),
             const SizedBox(height: 16),
             // How long the engines that elaborate with Yosys (yosys, cdc,
-            // constraints, netlist) may run; the others keep the fixed
-            // watchdog.
+            // constraints, netlist, checkrtl, gatelevel) may run; the others
+            // keep the fixed watchdog.
             const ElaborationTimeLimitTile(),
             const SizedBox(height: 32),
             const Divider(),

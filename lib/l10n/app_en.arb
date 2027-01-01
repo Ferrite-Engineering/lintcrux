@@ -2538,11 +2538,11 @@
   },
   "settingsElaborationTimeLimitLabel": "Yosys time limit",
   "@settingsElaborationTimeLimitLabel": {
-    "description": "Settings > Engines row label for how long an engine that elaborates the design with Yosys (Yosys check, CDC, Constraints, Netlist) may run before LintCrux stops it."
+    "description": "Settings > Engines row label for how long an engine that elaborates the design with Yosys (Yosys check, CDC, Constraints, Netlist, checkrtl, Gate-level) may run before LintCrux stops it."
   },
-  "settingsElaborationTimeLimitDescription": "How long the Yosys check, CDC, Constraints and Netlist engines may run before LintCrux stops them. Automatic allows time in proportion to the size of the sources; Extended allows four times that; No limit lets them run until they finish or you choose Cancel Run. The other engines are not affected.",
+  "settingsElaborationTimeLimitDescription": "How long the Yosys check, CDC, Constraints, Netlist, checkrtl and Gate-level engines may run before LintCrux stops them. Automatic allows time in proportion to the size of the sources; Extended allows four times that; No limit lets them run until they finish or you choose Cancel Run. The other engines are not affected.",
   "@settingsElaborationTimeLimitDescription": {
-    "description": "Help text under the Yosys time limit row in Settings > Engines. Automatic, Extended and No limit are the three choices of the control. Yosys check, CDC, Constraints and Netlist are engine names and stay untranslated."
+    "description": "Help text under the Yosys time limit row in Settings > Engines. Automatic, Extended and No limit are the three choices of the control. Yosys check, CDC, Constraints, Netlist, checkrtl and Gate-level are engine names and stay untranslated."
   },
   "settingsElaborationTimeLimitAutomatic": "Automatic",
   "@settingsElaborationTimeLimitAutomatic": {

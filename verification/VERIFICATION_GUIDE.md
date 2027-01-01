@@ -1166,7 +1166,8 @@ SARIF model, and aggregates the results. Two subsystems are hardened here:
   not just the awaited one.
 - **The Yosys time limit** (from 1.2). An engine that elaborates the design
   with Yosys (`EngineCapabilities.elaboratesWithYosys`: `yosys`, `cdc`,
-  `constraints`) streams nothing until Yosys is done, so it gets a budget that
+  `constraints`, and from 2.1 `netlist`, `checkrtl` and `gatelevel`) streams
+  nothing until Yosys is done, so it gets a budget that
   grows with the size of its request's source files instead
   (`YosysEngineBudget`): 256 KB of source per second, never less than the
   engine timeout every other engine gets (120 s in the app, 300 s headless),
@@ -1174,9 +1175,9 @@ SARIF model, and aggregates the results. Two subsystems are hardened here:
   it: **Automatic** (1), **Extended** (4) or **No limit** (no watchdog at all
   for those engines). It is read when a run starts, so a change takes effect
   on the next run, and it is persisted. Headless, an explicit
-  `--engine-timeout` applies to every engine; without it the three engines
-  get the scaled budget over the 300 s default. Verilator, Verible, Slang,
-  Svlint and GHDL keep the fixed budget whatever is chosen.
+  `--engine-timeout` applies to every engine; without it these engines get
+  the scaled budget over the 300 s default. Verilator, Verible, Slang,
+  Svlint, GHDL and Liberty keep the fixed budget whatever is chosen.
 
 ### 10.2 Setup
 
@@ -1208,8 +1209,9 @@ The committed corpus lives at `test/fixtures/engines/<engine>/generated/<case>/`
    limit**, relaunch → it is still selected. Point the `yosys` binary at a
    wrapper that sleeps for three minutes before running Yosys and run a
    small project → under **Automatic** the Yosys check, CDC and Constraints
-   rows fail as timed out after two minutes, as before; under **No limit**
-   they complete, and Verilator's watchdog is unchanged.
+   rows (and Netlist, checkrtl and Gate-level where the project runs them)
+   fail as timed out after two minutes, as before; under **No limit** they
+   complete, and Verilator's watchdog is unchanged.
 
 ### 10.4 Diagnostics-assisted verification
 

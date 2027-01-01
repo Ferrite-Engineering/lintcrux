@@ -18,6 +18,7 @@ import 'package:lintcrux/features/settings/providers/app_settings_provider.dart'
 import 'package:lintcrux/features/settings/widgets/settings_engines_section.dart';
 import 'package:lintcrux/l10n/generated/app_localizations.dart';
 import 'package:lintcrux/services/engines/checkrtl/checkrtl_engine.dart';
+import 'package:lintcrux/services/engines/default_engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry.dart';
 import 'package:lintcrux/services/engines/engine_registry_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -443,6 +444,20 @@ void main() {
           l10n.settingsElaborationTimeLimitNone,
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
+        }
+
+        // The help text names exactly the engines the control governs: the
+        // ones that elaborate with Yosys (ParallelEngineRunner.timeoutFor).
+        // Engine names stay untranslated in every locale.
+        final description = l10n.settingsElaborationTimeLimitDescription;
+        for (final e in defaultEngineRegistry().engines) {
+          expect(
+            description.contains(e.displayName),
+            e.capabilities.elaboratesWithYosys,
+            reason:
+                '$locale: ${e.displayName} '
+                '(elaboratesWithYosys: ${e.capabilities.elaboratesWithYosys})',
+          );
         }
 
         await switchToCustom(tester);
